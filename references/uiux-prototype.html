@@ -1,0 +1,3270 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Rumah Tumbuh AI — Prototype UI/UX</title>
+  <link rel="stylesheet" href="uiux.css">
+  <link rel="stylesheet" href="uiux-pages.css">
+</head>
+<body>
+
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M16 12h4v4h-4a2 2 0 0 1 0-4Z"/><path d="M3 8h16"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="m3 17 14-14 4 4L7 21Z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></symbol>
+  <symbol id="i-money" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.8M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 3h6"/><path d="M9 13h.01M15 13h.01M9 17h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20Z"/><path d="M12 9v5M12 18h.01"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5"/><path d="M4 3h16"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="14" r="3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15 6L3 15"/><path d="M3 12a9 9 0 0 1 15-6l3 3"/><path d="M21 4v5h-5M3 20v-5h5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.2-1.5 2.5M12 17h.01"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 12-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L16 7"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2h16v20l-4-2-4 2-4-2-4 2Z"/><path d="M8 7h8M8 11h8M8 15h5"/></symbol>
+</svg>
+
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Buka menu navigasi">
+
+<div class="app">
+  <label for="nav-toggle" class="nav-backdrop" aria-hidden="true"></label>
+
+  <aside class="sidebar">
+    <label class="nav-close" for="nav-toggle" aria-label="Tutup menu navigasi">
+      <svg class="icon"><use href="#i-x"/></svg>
+    </label>
+
+    <a class="brand" href="#dashboard">
+      <span class="brand-mark">RT</span>
+      <span class="brand-text">Rumah Tumbuh<span>AI Workspace</span></span>
+    </a>
+
+    <nav class="nav" aria-label="Navigasi utama">
+      <p class="nav-label">Ruang Kerja</p>
+      <a class="nav-item is-active" href="#dashboard">
+        <svg class="icon"><use href="#i-grid"/></svg>
+        Dashboard
+      </a>
+      <a class="nav-item" href="#projects">
+        <svg class="icon"><use href="#i-folder"/></svg>
+        Proyek
+        <span class="badge badge-success" style="margin-left:auto;padding:1px 5px">3</span>
+      </a>
+      <a class="nav-item" href="#ai-workspace">
+        <svg class="icon"><use href="#i-sparkles"/></svg>
+        AI Workspace
+      </a>
+
+      <p class="nav-label">Perencanaan</p>
+      <a class="nav-item" href="#house-plan">
+        <svg class="icon"><use href="#i-plan"/></svg>
+        House Plan
+      </a>
+      <a class="nav-item" href="#budget">
+        <svg class="icon"><use href="#i-wallet"/></svg>
+        Budget &amp; RAB
+      </a>
+      <a class="nav-item" href="#construction">
+        <svg class="icon"><use href="#i-building"/></svg>
+        Construction
+      </a>
+
+      <p class="nav-label">Analisis</p>
+      <a class="nav-item" href="#reports">
+        <svg class="icon"><use href="#i-file"/></svg>
+        Reports
+      </a>
+      <a class="nav-item" href="#notifications">
+        <svg class="icon"><use href="#i-bell"/></svg>
+        Notifikasi
+        <span class="badge badge-warning" style="margin-left:auto;padding:1px 5px">2</span>
+      </a>
+
+      <p class="nav-label">Akun</p>
+      <a class="nav-item" href="#settings">
+        <svg class="icon"><use href="#i-settings"/></svg>
+        Profile &amp; Settings
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <a class="user-mini" href="#settings">
+        <span class="avatar">RP</span>
+        <span class="user-meta">
+          <strong>Raka Pratama</strong>
+          <span>Pemilik Proyek</span>
+        </span>
+        <svg class="icon"><use href="#i-chev-down"/></svg>
+      </a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="row" style="gap:9px">
+        <label for="nav-toggle" class="icon-btn menu-btn" aria-label="Buka menu navigasi">
+          <svg class="icon"><use href="#i-menu"/></svg>
+        </label>
+        <div class="crumb">
+          Ruang kerja
+          <svg class="icon"><use href="#i-chev-right"/></svg>
+          <strong class="crumb-current"></strong>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <form class="search" role="search">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input type="search" placeholder="Cari proyek, laporan…" aria-label="Cari proyek atau laporan">
+        </form>
+
+        <details class="pop">
+          <summary class="icon-btn" aria-label="Buka notifikasi">
+            <svg class="icon"><use href="#i-bell"/></svg>
+            <span class="notif-dot">2</span>
+          </summary>
+          <div class="pop-panel">
+            <div class="pop-head">
+              <strong>Notifikasi</strong>
+              <a href="#notifications">Lihat semua</a>
+            </div>
+            <a class="notif-item" href="#project-detail">
+              <span class="dot"></span>
+              <div>
+                <strong>Analisis proyek selesai</strong>
+                <p>Rumah Minimalis 2 Lantai lolos pemeriksaan kualitas.</p>
+                <time>1 jam lalu</time>
+              </div>
+            </a>
+            <a class="notif-item" href="#budget">
+              <span class="dot"></span>
+              <div>
+                <strong>Optimasi anggaran tersedia</strong>
+                <p>Potensi penghematan Rp18.500.000 dari agen budget.</p>
+                <time>3 jam lalu</time>
+              </div>
+            </a>
+            <a class="notif-item" href="#reports">
+              <span class="dot read"></span>
+              <div>
+                <strong>Laporan mingguan siap</strong>
+                <p>Ringkasan progres konstruksi minggu ini.</p>
+                <time>Kemarin</time>
+              </div>
+            </a>
+          </div>
+        </details>
+
+        <details class="pop user-menu">
+          <summary class="icon-btn" aria-label="Buka menu akun">
+            <span class="avatar avatar-sm">RP</span>
+          </summary>
+          <div class="pop-panel">
+            <a class="menu-item" href="#settings">
+              <svg class="icon"><use href="#i-user"/></svg>
+              Profil saya
+            </a>
+            <a class="menu-item" href="#settings">
+              <svg class="icon"><use href="#i-settings"/></svg>
+              Pengaturan
+            </a>
+            <div class="menu-sep"></div>
+            <a class="menu-item" href="login.html">
+              <svg class="icon"><use href="#i-logout"/></svg>
+              Keluar
+            </a>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- ============================= DASHBOARD ============================= -->
+      <section class="view" id="dashboard" aria-labelledby="dashboard-title">
+        <div class="hero">
+          <span class="hero-badge"><span class="dot"></span> AI Design Assistant · Simulasi</span>
+          <h1 id="dashboard-title">Rancang rumah yang tumbuh bersama keluargamu.</h1>
+          <p class="hero-sub">
+            Ceritakan lahan, kebutuhan ruang, dan anggaranmu. AI menyusun zonasi,
+            estimasi RAB, dan tahapan konstruksi dalam satu alur.
+          </p>
+
+          <form class="hero-form">
+            <div class="hero-input">
+              <svg class="icon"><use href="#i-sparkles"/></svg>
+              <input type="text" placeholder="Contoh: rumah 2 lantai di lahan 9 × 16 m, budget 450 juta, 3 kamar" aria-label="Prompt analisis rumah">
+            </div>
+            <a class="btn btn-primary" href="#ai-workspace">
+              Analisis dengan AI
+              <svg class="icon"><use href="#i-arrow-right"/></svg>
+            </a>
+          </form>
+
+          <div class="hero-chips">
+            <span class="label">Coba prompt:</span>
+            <a class="chip" href="#ai-workspace">Rumah tumbuh 2 lantai</a>
+            <a class="chip" href="#ai-workspace">Lahan 8 × 15 m</a>
+            <a class="chip" href="#ai-workspace">Budget 300 juta</a>
+            <a class="chip" href="#ai-workspace">Prioritas ventilasi</a>
+          </div>
+
+          <div class="ai-result">
+            <div class="ai-result-top">
+              <strong><svg class="icon"><use href="#i-check-circle"/></svg> Analisis terakhir selesai</strong>
+              <span>Keyakinan 92% · Simulasi</span>
+            </div>
+            <div class="ai-grid">
+              <div class="ai-cell"><span>Zonasi ruang</span><strong>3 alternatif</strong></div>
+              <div class="ai-cell"><span>Estimasi RAB</span><strong>Rp450.000.000</strong></div>
+              <div class="ai-cell"><span>Tahapan</span><strong>3 fase · 6 bulan</strong></div>
+            </div>
+            <div class="ai-next">
+              <svg class="icon"><use href="#i-arrow-up-right"/></svg>
+              <span>Lanjutkan di AI Workspace untuk meninjau asumsi dan menyimpan hasil ke proyek.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="card stat">
+            <div class="stat-top">
+              <span class="stat-icon"><svg class="icon"><use href="#i-folder"/></svg></span>
+              <span class="badge badge-success">Aktif</span>
+            </div>
+            <p class="stat-value">3</p>
+            <p class="stat-label">Proyek berjalan</p>
+            <span class="stat-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> +1 bulan ini</span>
+          </div>
+          <div class="card stat">
+            <div class="stat-top">
+              <span class="stat-icon blue"><svg class="icon"><use href="#i-money"/></svg></span>
+            </div>
+            <p class="stat-value">Rp1,25 M</p>
+            <p class="stat-label">Total anggaran</p>
+            <span class="stat-trend flat">Dari 3 proyek aktif</span>
+          </div>
+          <div class="card stat">
+            <div class="stat-top">
+              <span class="stat-icon amber"><svg class="icon"><use href="#i-building"/></svg></span>
+              <span class="badge badge-warning">2 fase</span>
+            </div>
+            <p class="stat-value">55%</p>
+            <p class="stat-label">Progres konstruksi</p>
+            <span class="stat-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> +12% minggu ini</span>
+          </div>
+          <div class="card stat">
+            <div class="stat-top">
+              <span class="stat-icon navy"><svg class="icon"><use href="#i-sparkles"/></svg></span>
+            </div>
+            <p class="stat-value">12</p>
+            <p class="stat-label">Analisis AI tersimpan</p>
+            <span class="stat-trend flat">4 agen · 1 menunggu</span>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <h2>Proyek terbaru</h2>
+          <a href="#projects">Lihat semua <svg class="icon"><use href="#i-arrow-right"/></svg></a>
+        </div>
+
+        <div class="project-grid">
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Rumah Minimalis 2 Lantai</h3>
+              <span class="badge badge-success"><span class="dot"></span>Selesai</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> 9 × 16 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp450 jt</span>
+            </div>
+            <div class="insight">
+              <svg class="icon"><use href="#i-sparkles"/></svg>
+              <span>Efisiensi anggaran 92% · 3 fase siap eksekusi.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span style="width:100%"></span></div>
+              <span>100%</span>
+            </div>
+            <div class="project-foot">
+              <span>Diperbarui kemarin</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Rumah Tumbuh Type 45</h3>
+              <span class="badge badge-warning"><span class="dot"></span>Proses</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> 8 × 15 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp280 jt</span>
+            </div>
+            <div class="insight">
+              <svg class="icon"><use href="#i-sparkles"/></svg>
+              <span>Efisiensi 87% · optimasi RAB tahap kedua.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span style="width:64%"></span></div>
+              <span>64%</span>
+            </div>
+            <div class="project-foot">
+              <span>2 hari lalu</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Rumah Modern Tropis</h3>
+              <span class="badge badge-neutral"><span class="dot"></span>Draft</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> 10 × 18 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp520 jt</span>
+            </div>
+            <div class="insight" style="background:#eff6ff;color:#1d4ed8">
+              <svg class="icon"><use href="#i-layers"/></svg>
+              <span>Draf awal · lengkapi kebutuhan ruang.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span class="navy" style="width:28%"></span></div>
+              <span>28%</span>
+            </div>
+            <div class="project-foot">
+              <span>3 hari lalu</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="create-card" href="#new-project">
+            <span class="plus"><svg class="icon"><use href="#i-plus"/></svg></span>
+            <strong>Buat proyek baru</strong>
+            <span>Mulai dari data lahan dan kebutuhan ruang.</span>
+          </a>
+        </div>
+
+        <div class="dash-cols mt-14">
+          <div class="card card-pad">
+            <div class="row-between">
+              <div>
+                <h2 class="card-title">AI Agents</h2>
+                <p class="small muted mt-0" style="margin:2px 0 0">Empat agen simulasi bekerja berurutan.</p>
+              </div>
+              <span class="badge badge-neutral">4 agen</span>
+            </div>
+
+            <div class="agents mt-10">
+              <div class="agent">
+                <div class="agent-top">
+                  <span class="agent-avatar"><svg class="icon"><use href="#i-plan"/></svg></span>
+                  <span class="agent-name"><strong>House Planning</strong><span>Zonasi &amp; tata ruang</span></span>
+                  <span class="agent-state"></span>
+                </div>
+                <div class="agent-result"><span>Selesai</span><b>3 alternatif zonasi</b></div>
+                <div class="agent-progress"><div class="progress"><span style="width:100%"></span></div><span>100%</span></div>
+              </div>
+
+              <div class="agent">
+                <div class="agent-top">
+                  <span class="agent-avatar blue"><svg class="icon"><use href="#i-receipt"/></svg></span>
+                  <span class="agent-name"><strong>Cost Estimation</strong><span>Material &amp; RAB</span></span>
+                  <span class="agent-state"></span>
+                </div>
+                <div class="agent-result"><span>Selesai</span><b>RAB awal Rp450 jt</b></div>
+                <div class="agent-progress"><div class="progress"><span style="width:100%"></span></div><span>100%</span></div>
+              </div>
+
+              <div class="agent">
+                <div class="agent-top">
+                  <span class="agent-avatar amber"><svg class="icon"><use href="#i-wallet"/></svg></span>
+                  <span class="agent-name"><strong>Budget Optimization</strong><span>Efisiensi anggaran</span></span>
+                  <span class="agent-state run"></span>
+                </div>
+                <div class="agent-result"><span>Berjalan</span><b>Hemat Rp18,5 jt</b></div>
+                <div class="agent-progress"><div class="progress"><span class="amber" style="width:64%"></span></div><span>64%</span></div>
+              </div>
+
+              <div class="agent">
+                <div class="agent-top">
+                  <span class="agent-avatar navy"><svg class="icon"><use href="#i-check-circle"/></svg></span>
+                  <span class="agent-name"><strong>Quality Assurance</strong><span>Pemeriksaan hasil</span></span>
+                  <span class="agent-state wait"></span>
+                </div>
+                <div class="agent-result"><span>Menunggu</span><b>Menunggu optimasi</b></div>
+                <div class="agent-progress"><div class="progress"><span style="width:0"></span></div><span>0%</span></div>
+              </div>
+            </div>
+
+            <a class="btn btn-outline btn-sm btn-block mt-10" href="#ai-workspace">
+              <svg class="icon"><use href="#i-sparkles"/></svg>
+              Buka AI Workspace
+            </a>
+          </div>
+
+          <div class="card card-pad">
+            <div class="row-between">
+              <div>
+                <h2 class="card-title">Timeline konstruksi</h2>
+                <p class="small muted mt-0" style="margin:2px 0 0">Rumah Minimalis 2 Lantai</p>
+              </div>
+              <a class="btn btn-ghost btn-sm" href="#construction">Lihat <svg class="icon"><use href="#i-arrow-right"/></svg></a>
+            </div>
+
+            <ul class="timeline mt-10">
+              <li>
+                <span class="node done"></span>
+                <div class="timeline-head"><strong>Struktur Dasar</strong><span>Bulan 1–2</span></div>
+                <p>Pondasi, sloof, kolom, dan struktur lantai dasar.</p>
+                <div class="progress"><span style="width:100%"></span></div>
+              </li>
+              <li>
+                <span class="node active"></span>
+                <div class="timeline-head"><strong>Pengembangan Lantai Dua</strong><span>Bulan 3–4</span></div>
+                <p>Kolom, plat lantai, dan dinding lantai dua.</p>
+                <div class="progress"><span class="amber" style="width:65%"></span></div>
+              </li>
+              <li>
+                <span class="node"></span>
+                <div class="timeline-head"><strong>Finishing</strong><span>Bulan 5–6</span></div>
+                <p>Plester, pengecatan, lantai, dan instalasi akhir.</p>
+                <div class="progress"><span style="width:0"></span></div>
+              </li>
+            </ul>
+
+            <div class="review-box" style="margin-top:10px">
+              <strong><svg class="icon"><use href="#i-calendar"/></svg> Estimasi selesai</strong>
+              <span>April 2027 · 2 bulan tersisa · progres berbobot 55%.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-cols mt-14">
+          <div class="card card-pad">
+            <div class="row-between">
+              <h2 class="card-title">Aktivitas terbaru</h2>
+              <a href="#notifications" class="small" style="font-weight:700;color:var(--brand-strong)">Semua notifikasi</a>
+            </div>
+
+            <div class="mt-6">
+              <div class="activity">
+                <span class="activity-ico green"><svg class="icon"><use href="#i-check-circle"/></svg></span>
+                <div class="grow">
+                  <p><b>Quality Assurance Agent</b> menyelesaikan pemeriksaan analisis proyek.</p>
+                  <time>1 jam lalu · Rumah Minimalis 2 Lantai</time>
+                </div>
+              </div>
+              <div class="activity">
+                <span class="activity-ico amber"><svg class="icon"><use href="#i-wallet"/></svg></span>
+                <div class="grow">
+                  <p><b>Budget Optimization Agent</b> menemukan potensi penghematan Rp18.500.000.</p>
+                  <time>3 jam lalu · Rumah Tumbuh Type 45</time>
+                </div>
+              </div>
+              <div class="activity">
+                <span class="activity-ico"><svg class="icon"><use href="#i-file"/></svg></span>
+                <div class="grow">
+                  <p><b>Laporan mingguan</b> konstruksi minggu ke-14 sudah tersedia.</p>
+                  <time>Kemarin · Proyek konstruksi</time>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div class="row-between">
+              <h2 class="card-title">Ringkasan anggaran</h2>
+              <a href="#budget" class="small" style="font-weight:700;color:var(--brand-strong)">Buka RAB</a>
+            </div>
+            <p class="small muted" style="margin:2px 0 9px">Rp450 jt · 3 fase konstruksi</p>
+
+            <div class="stack-bar" aria-label="Komposisi anggaran per fase">
+              <span style="width:33%;background:var(--brand)"></span>
+              <span style="width:40%;background:var(--navy-2)"></span>
+              <span style="width:27%;background:#f59e0b"></span>
+            </div>
+            <div class="legend">
+              <span><i style="background:var(--brand)"></i><b>Rp150 jt</b> struktur</span>
+              <span><i style="background:var(--navy-2)"></i><b>Rp180 jt</b> lantai dua</span>
+              <span><i style="background:#f59e0b"></i><b>Rp120 jt</b> finishing</span>
+            </div>
+
+            <div class="budget-split" style="border-top:1px solid var(--line);margin-top:10px;padding-top:9px">
+              <div>
+                <span class="small muted">Terserap</span>
+                <strong class="money" style="color:var(--navy)">Rp282 jt</strong>
+              </div>
+              <div>
+                <span class="small muted">Sisa anggaran</span>
+                <strong class="money" style="color:var(--brand-strong)">Rp168 jt</strong>
+              </div>
+              <div>
+                <span class="small muted">Efisiensi</span>
+                <strong style="color:var(--brand-strong)">92%</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= PROJECTS ============================= -->
+      <section class="view" id="projects" aria-labelledby="projects-title">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Manajemen proyek</p>
+            <h1 id="projects-title">Semua proyek</h1>
+            <p class="page-sub">Kelola rencana rumah, pantau progres, dan buka kembali analisis AI kapan saja.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline" type="button">
+              <svg class="icon"><use href="#i-download"/></svg>
+              Ekspor
+            </button>
+            <a class="btn btn-primary" href="#new-project">
+              <svg class="icon"><use href="#i-plus"/></svg>
+              Proyek baru
+            </a>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="input-group">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <input class="input" type="search" placeholder="Cari nama proyek atau lokasi…" aria-label="Cari proyek">
+          </div>
+          <div class="filters" aria-label="Filter status">
+            <button class="filter is-active" type="button">Semua <span class="muted">6</span></button>
+            <button class="filter" type="button">Draft <span class="muted">2</span></button>
+            <button class="filter" type="button">Proses <span class="muted">2</span></button>
+            <button class="filter" type="button">Selesai <span class="muted">2</span></button>
+          </div>
+          <select class="select" aria-label="Urutkan proyek">
+            <option>Terbaru</option>
+            <option>Anggaran terbesar</option>
+            <option>Progres tertinggi</option>
+            <option>Nama A–Z</option>
+          </select>
+          <div class="view-toggle" aria-label="Tampilan">
+            <button class="is-active" type="button" aria-label="Tampilan kartu"><svg class="icon"><use href="#i-grid"/></svg></button>
+            <button type="button" aria-label="Tampilan daftar"><svg class="icon"><use href="#i-layers"/></svg></button>
+          </div>
+        </div>
+
+        <div class="project-grid">
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Rumah Minimalis 2 Lantai</h3>
+              <span class="badge badge-success"><span class="dot"></span>Selesai</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> Bandung</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-ruler"/></svg> 9 × 16 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp450 jt</span>
+            </div>
+            <div class="insight">
+              <svg class="icon"><use href="#i-sparkles"/></svg>
+              <span>Efisiensi anggaran 92% · 3 fase siap eksekusi.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span style="width:100%"></span></div>
+              <span>100%</span>
+            </div>
+            <div class="project-foot">
+              <span>Diperbarui kemarin</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Rumah Tumbuh Type 45</h3>
+              <span class="badge badge-warning"><span class="dot"></span>Proses</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> Bekasi</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-ruler"/></svg> 8 × 15 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp280 jt</span>
+            </div>
+            <div class="insight">
+              <svg class="icon"><use href="#i-sparkles"/></svg>
+              <span>Optimasi RAB tahap kedua · potensi hemat Rp18,5 jt.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span style="width:64%"></span></div>
+              <span>64%</span>
+            </div>
+            <div class="project-foot">
+              <span>2 hari lalu</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Rumah Modern Tropis</h3>
+              <span class="badge badge-neutral"><span class="dot"></span>Draft</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> Yogyakarta</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-ruler"/></svg> 10 × 18 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp520 jt</span>
+            </div>
+            <div class="insight" style="background:#eff6ff;color:#1d4ed8">
+              <svg class="icon"><use href="#i-layers"/></svg>
+              <span>Draf awal · lengkapi kebutuhan ruang dan prioritas.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span class="navy" style="width:28%"></span></div>
+              <span>28%</span>
+            </div>
+            <div class="project-foot">
+              <span>3 hari lalu</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Rumah Keluarga Bogor</h3>
+              <span class="badge badge-warning"><span class="dot"></span>Proses</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> Bogor</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-ruler"/></svg> 12 × 20 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp380 jt</span>
+            </div>
+            <div class="insight">
+              <svg class="icon"><use href="#i-sparkles"/></svg>
+              <span>Zonasi taman belakang dan area servis selesai.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span style="width:42%"></span></div>
+              <span>42%</span>
+            </div>
+            <div class="project-foot">
+              <span>5 hari lalu</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Renovasi Dapur &amp; Ruang Santai</h3>
+              <span class="badge badge-neutral"><span class="dot"></span>Draft</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> Jakarta Selatan</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-ruler"/></svg> 6 × 9 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp95 jt</span>
+            </div>
+            <div class="insight" style="background:#fffbeb;color:#92400e">
+              <svg class="icon"><use href="#i-ruler"/></svg>
+              <span>Butuh survei ukuran eksisting sebelum analisis.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span class="amber" style="width:15%"></span></div>
+              <span>15%</span>
+            </div>
+            <div class="project-foot">
+              <span>1 minggu lalu</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="card project-card" href="#project-detail">
+            <div class="project-top">
+              <h3>Villa Puncak 2 Lantai</h3>
+              <span class="badge badge-success"><span class="dot"></span>Selesai</span>
+            </div>
+            <div class="project-meta">
+              <span class="meta-item"><svg class="icon"><use href="#i-pin"/></svg> Puncak</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-ruler"/></svg> 14 × 22 m</span>
+              <span class="meta-item"><svg class="icon"><use href="#i-money"/></svg> Rp680 jt</span>
+            </div>
+            <div class="insight">
+              <svg class="icon"><use href="#i-check-circle"/></svg>
+              <span>Dokumen selesai · RAB final dan denah terkunci.</span>
+            </div>
+            <div class="project-progress">
+              <div class="progress"><span style="width:100%"></span></div>
+              <span>100%</span>
+            </div>
+            <div class="project-foot">
+              <span>2 minggu lalu</span>
+              <span class="row" style="gap:3px;color:var(--brand-strong);font-weight:700">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </div>
+          </a>
+
+          <a class="create-card" href="#new-project">
+            <span class="plus"><svg class="icon"><use href="#i-plus"/></svg></span>
+            <strong>Buat proyek baru</strong>
+            <span>Mulai dari data lahan dan kebutuhan ruang.</span>
+          </a>
+        </div>
+
+        <div class="table-foot" style="margin-top:12px;border:1px solid var(--border);border-radius:9px;background:#fff">
+          <span>Menampilkan 6 dari 6 proyek</span>
+          <div class="pagination">
+            <button class="page-btn" type="button" aria-label="Halaman sebelumnya"><svg class="icon"><use href="#i-chev-left"/></svg></button>
+            <button class="page-btn is-active" type="button">1</button>
+            <button class="page-btn" type="button" aria-label="Halaman berikutnya"><svg class="icon"><use href="#i-chev-right"/></svg></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= NEW PROJECT ============================= -->
+      <section class="view" id="new-project" aria-labelledby="new-project-title">
+        <div class="page-head">
+          <div>
+            <a class="back-link" href="#projects"><svg class="icon"><use href="#i-chev-left"/></svg> Kembali ke proyek</a>
+            <p class="eyebrow">Proyek baru</p>
+            <h1 id="new-project-title">Mulai dari lahanmu</h1>
+            <p class="page-sub">Empat langkah singkat. Setelah disimpan, AI akan menyusun zonasi, RAB indikatif, dan tahapan konstruksi.</p>
+          </div>
+          <div class="head-actions">
+            <span class="badge badge-info"><span class="dot"></span>Draf otomatis</span>
+          </div>
+        </div>
+
+        <div class="wizard">
+          <input class="wizard-radio" type="radio" name="wizard" id="wstep-1" checked>
+          <input class="wizard-radio" type="radio" name="wizard" id="wstep-2">
+          <input class="wizard-radio" type="radio" name="wizard" id="wstep-3">
+          <input class="wizard-radio" type="radio" name="wizard" id="wstep-4">
+
+          <ol class="stepper" aria-label="Langkah pembuatan proyek">
+            <li>
+              <label for="wstep-1">
+                <span class="step-no">1</span>
+                <span><strong>Data lahan</strong><small>Lokasi &amp; dimensi</small></span>
+              </label>
+            </li>
+            <li>
+              <label for="wstep-2">
+                <span class="step-no">2</span>
+                <span><strong>Bangunan</strong><small>Ruang &amp; lantai</small></span>
+              </label>
+            </li>
+            <li>
+              <label for="wstep-3">
+                <span class="step-no">3</span>
+                <span><strong>Budget</strong><small>Anggaran &amp; gaya</small></span>
+              </label>
+            </li>
+            <li>
+              <label for="wstep-4">
+                <span class="step-no">4</span>
+                <span><strong>Review</strong><small>Periksa &amp; simpan</small></span>
+              </label>
+            </li>
+          </ol>
+
+          <div class="wizard-panels">
+            <section class="wizard-panel" id="wpanel-1">
+              <div class="card form-section">
+                <div class="form-section-head">
+                  <svg class="icon"><use href="#i-pin"/></svg>
+                  <h2>Data lahan</h2>
+                  <span class="badge badge-neutral" style="margin-left:auto">Langkah 1 dari 4</span>
+                </div>
+
+                <div class="form-grid">
+                  <div class="field full">
+                    <label class="label" for="project-name">Nama proyek <span class="req">*</span></label>
+                    <input class="input" id="project-name" type="text" placeholder="Contoh: Rumah Keluarga Raka">
+                    <span class="hint">Nama ini akan tampil di dashboard dan laporan.</span>
+                  </div>
+
+                  <div class="field full">
+                    <label class="label" for="project-location">Lokasi lahan <span class="req">*</span></label>
+                    <input class="input" id="project-location" type="text" placeholder="Alamat atau kota, contoh: Bandung, Jawa Barat">
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="land-length">Panjang lahan <span class="req">*</span></label>
+                    <div class="input-affix">
+                      <input class="input" id="land-length" type="number" placeholder="16">
+                      <span class="suffix">meter</span>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="land-width">Lebar lahan <span class="req">*</span></label>
+                    <div class="input-affix">
+                      <input class="input" id="land-width" type="number" placeholder="9">
+                      <span class="suffix">meter</span>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="land-access">Akses jalan</label>
+                    <select class="select" id="land-access" style="width:100%">
+                      <option>Jalan lingkungan 4 m</option>
+                      <option>Jalan utama 8 m</option>
+                      <option>Gang 2,5 m</option>
+                      <option>Lainnya</option>
+                    </select>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="land-orientation">Orientasi lahan</label>
+                    <select class="select" id="land-orientation" style="width:100%">
+                      <option>Utara–Selatan</option>
+                      <option>Timur–Barat</option>
+                      <option>Hook / sudut</option>
+                    </select>
+                  </div>
+
+                  <div class="field full">
+                    <span class="label">Dokumen pendukung</span>
+                    <label class="upload" for="site-file">
+                      <svg class="icon"><use href="#i-upload"/></svg>
+                      <span><strong>Unggah sertifikat atau foto lahan</strong><br><span class="hint">PDF, JPG, atau PNG maksimal 10 MB.</span></span>
+                      <input id="site-file" type="file" hidden>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="wizard-nav">
+                  <a class="btn btn-ghost" href="#projects">Batal</a>
+                  <span class="hint">Belum ada data yang hilang. Semua isian tersimpan sebagai draf.</span>
+                  <label class="btn btn-primary" for="wstep-2">Lanjut <svg class="icon"><use href="#i-arrow-right"/></svg></label>
+                </div>
+              </div>
+            </section>
+
+            <section class="wizard-panel" id="wpanel-2">
+              <div class="card form-section">
+                <div class="form-section-head">
+                  <svg class="icon"><use href="#i-plan"/></svg>
+                  <h2>Bangunan &amp; ruang</h2>
+                  <span class="badge badge-neutral" style="margin-left:auto">Langkah 2 dari 4</span>
+                </div>
+
+                <div class="form-grid">
+                  <div class="field full">
+                    <span class="label">Jumlah lantai</span>
+                    <div class="choice-grid">
+                      <label class="choice">
+                        <input type="radio" name="floors" checked>
+                        <svg class="icon"><use href="#i-building"/></svg>
+                        <strong>1 lantai</strong>
+                        <span>Lebih sederhana dan hemat struktur.</span>
+                      </label>
+                      <label class="choice">
+                        <input type="radio" name="floors">
+                        <svg class="icon"><use href="#i-building"/></svg>
+                        <strong>2 lantai</strong>
+                        <span>Memaksimalkan lahan terbatas.</span>
+                      </label>
+                      <label class="choice">
+                        <input type="radio" name="floors">
+                        <svg class="icon"><use href="#i-layers"/></svg>
+                        <strong>Rumah tumbuh</strong>
+                        <span>Siap ditambah lantai di masa depan.</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="build-area">Luas bangunan</label>
+                    <div class="input-affix">
+                      <input class="input" id="build-area" type="number" placeholder="120">
+                      <span class="suffix">m²</span>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="bedrooms">Kamar tidur</label>
+                    <div class="input-affix">
+                      <input class="input" id="bedrooms" type="number" placeholder="3">
+                      <span class="suffix">kamar</span>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="bathrooms">Kamar mandi</label>
+                    <div class="input-affix">
+                      <input class="input" id="bathrooms" type="number" placeholder="2">
+                      <span class="suffix">ruang</span>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="family-size">Jumlah penghuni</label>
+                    <div class="input-affix">
+                      <input class="input" id="family-size" type="number" placeholder="4">
+                      <span class="suffix">orang</span>
+                    </div>
+                  </div>
+
+                  <div class="field full">
+                    <span class="label">Ruang yang wajib ada</span>
+                    <div class="row-wrap" style="gap:5px">
+                      <span class="badge badge-success">Ruang tamu</span>
+                      <span class="badge badge-success">Ruang keluarga</span>
+                      <span class="badge badge-success">Dapur</span>
+                      <span class="badge badge-success">Ruang kerja</span>
+                      <span class="badge badge-neutral">Taman belakang</span>
+                      <span class="badge badge-neutral">Area servis</span>
+                      <span class="badge badge-neutral">Garasi</span>
+                    </div>
+                    <span class="hint">Klik untuk menambah atau melepas ruang. Prioritas akan dipakai AI saat menyusun zonasi.</span>
+                  </div>
+
+                  <div class="field full">
+                    <label class="label" for="special-needs">Kebutuhan khusus</label>
+                    <textarea class="textarea" id="special-needs" placeholder="Contoh: orang tua butuh kamar di lantai dasar, dapur menghadap taman, ventilasi silang…"></textarea>
+                  </div>
+                </div>
+
+                <div class="wizard-nav">
+                  <label class="btn btn-outline" for="wstep-1"><svg class="icon"><use href="#i-chev-left"/></svg> Kembali</label>
+                  <span class="hint">Perkiraan luas bangunan membantu AI menghitung RAB.</span>
+                  <label class="btn btn-primary" for="wstep-3">Lanjut <svg class="icon"><use href="#i-arrow-right"/></svg></label>
+                </div>
+              </div>
+            </section>
+
+            <section class="wizard-panel" id="wpanel-3">
+              <div class="card form-section">
+                <div class="form-section-head">
+                  <svg class="icon"><use href="#i-wallet"/></svg>
+                  <h2>Budget &amp; preferensi</h2>
+                  <span class="badge badge-neutral" style="margin-left:auto">Langkah 3 dari 4</span>
+                </div>
+
+                <div class="form-grid">
+                  <div class="field">
+                    <label class="label" for="budget-total">Total anggaran <span class="req">*</span></label>
+                    <div class="input-affix">
+                      <span class="prefix">Rp</span>
+                      <input class="input" id="budget-total" type="text" placeholder="450.000.000">
+                    </div>
+                    <span class="hint">Termasuk struktur, finishing, dan biaya tak terduga.</span>
+                  </div>
+
+                  <div class="field">
+                    <label class="label" for="start-date">Target mulai konstruksi</label>
+                    <select class="select" id="start-date" style="width:100%">
+                      <option>2–3 bulan lagi</option>
+                      <option>6 bulan lagi</option>
+                      <option>Tahun depan</option>
+                      <option>Belum ditentukan</option>
+                    </select>
+                  </div>
+
+                  <div class="field full">
+                    <span class="label">Gaya arsitektur</span>
+                    <div class="choice-grid">
+                      <label class="choice">
+                        <input type="radio" name="style" checked>
+                        <svg class="icon"><use href="#i-grid"/></svg>
+                        <strong>Minimalis</strong>
+                        <span>Garis bersih, material efisien.</span>
+                      </label>
+                      <label class="choice">
+                        <input type="radio" name="style">
+                        <svg class="icon"><use href="#i-layers"/></svg>
+                        <strong>Modern tropis</strong>
+                        <span>Bukaan lebar, penghawaan silang.</span>
+                      </label>
+                      <label class="choice">
+                        <input type="radio" name="style">
+                        <svg class="icon"><use href="#i-plan"/></svg>
+                        <strong>Skandinavia</strong>
+                        <span>Kayu terang, ruang hangat.</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="field full">
+                    <span class="label">Prioritas anggaran</span>
+                    <div class="pref-grid">
+                      <label class="check"><input type="checkbox" checked> Struktur dan kualitas material utama</label>
+                      <label class="check"><input type="checkbox" checked> Ventilasi, cahaya alami, dan kenyamanan</label>
+                      <label class="check"><input type="checkbox"> Taman dan area luar</label>
+                      <label class="check"><input type="checkbox"> Smart home dan instalasi khusus</label>
+                    </div>
+                  </div>
+
+                  <div class="field full">
+                    <label class="label" for="budget-note">Catatan anggaran</label>
+                    <textarea class="textarea" id="budget-note" placeholder="Contoh: utamakan struktur, finishing bisa bertahap…"></textarea>
+                  </div>
+                </div>
+
+                <div class="wizard-nav">
+                  <label class="btn btn-outline" for="wstep-2"><svg class="icon"><use href="#i-chev-left"/></svg> Kembali</label>
+                  <span class="hint">RAB final tetap perlu diverifikasi oleh perencana atau kontraktor.</span>
+                  <label class="btn btn-primary" for="wstep-4">Review <svg class="icon"><use href="#i-arrow-right"/></svg></label>
+                </div>
+              </div>
+            </section>
+
+            <section class="wizard-panel" id="wpanel-4">
+              <div class="card form-section">
+                <div class="form-section-head">
+                  <svg class="icon"><use href="#i-check-circle"/></svg>
+                  <h2>Periksa sebelum menyimpan</h2>
+                  <span class="badge badge-neutral" style="margin-left:auto">Langkah 4 dari 4</span>
+                </div>
+
+                <dl class="review-list">
+                  <div class="review-row"><dt>Nama proyek</dt><dd>Rumah Keluarga Raka</dd></div>
+                  <div class="review-row"><dt>Lokasi</dt><dd>Bandung, Jawa Barat</dd></div>
+                  <div class="review-row"><dt>Dimensi lahan</dt><dd>9 × 16 m · 144 m²</dd></div>
+                  <div class="review-row"><dt>Akses jalan</dt><dd>Jalan lingkungan 4 m</dd></div>
+                  <div class="review-row"><dt>Jumlah lantai</dt><dd>2 lantai</dd></div>
+                  <div class="review-row"><dt>Luas bangunan</dt><dd>120 m²</dd></div>
+                  <div class="review-row"><dt>Kamar</dt><dd>3 tidur · 2 mandi</dd></div>
+                  <div class="review-row"><dt>Penghuni</dt><dd>4 orang</dd></div>
+                  <div class="review-row"><dt>Anggaran</dt><dd>Rp450.000.000</dd></div>
+                  <div class="review-row"><dt>Gaya</dt><dd>Modern tropis</dd></div>
+                </dl>
+
+                <div class="review-box">
+                  <strong><svg class="icon"><use href="#i-sparkles"/></svg> Analisis AI akan dijalankan setelah disimpan</strong>
+                  <span>Hasil mencakup zonasi ruang, estimasi RAB, tahapan konstruksi, asumsi, dan skor keyakinan. Ini adalah estimasi simulasi, bukan dokumen konstruksi final.</span>
+                </div>
+
+                <label class="check mt-10">
+                  <input type="checkbox" checked>
+                  Saya memahami bahwa hasil AI adalah estimasi dan tetap perlu ditinjau oleh tenaga ahli.
+                </label>
+
+                <div class="wizard-nav">
+                  <label class="btn btn-outline" for="wstep-3"><svg class="icon"><use href="#i-chev-left"/></svg> Kembali</label>
+                  <span class="hint">Database SQLite akan menyimpan proyek dan 3 fase konstruksi default.</span>
+                  <a class="btn btn-primary" href="#project-detail">
+                    <svg class="icon"><use href="#i-check"/></svg>
+                    Simpan &amp; analisis
+                  </a>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= PROJECT DETAIL ============================= -->
+      <section class="view" id="project-detail" aria-labelledby="detail-title">
+        <a class="back-link" href="#projects"><svg class="icon"><use href="#i-chev-left"/></svg> Kembali ke proyek</a>
+
+        <div class="detail-head">
+          <div>
+            <div class="detail-title-row">
+              <h1 id="detail-title">Rumah Minimalis 2 Lantai</h1>
+              <span class="badge badge-success"><span class="dot"></span>Analisis selesai</span>
+              <span class="badge badge-info">92% keyakinan</span>
+            </div>
+            <div class="detail-meta">
+              <span><svg class="icon"><use href="#i-pin"/></svg> Bandung, Jawa Barat</span>
+              <span><svg class="icon"><use href="#i-calendar"/></svg> Dibuat 17 Nov 2026</span>
+              <span><svg class="icon"><use href="#i-clock"/></svg> Diperbarui kemarin</span>
+              <span><svg class="icon"><use href="#i-bot"/></svg> 4 agen · 1 menunggu</span>
+            </div>
+          </div>
+          <div class="detail-actions">
+            <a class="btn btn-outline" href="#ai-workspace">
+              <svg class="icon"><use href="#i-refresh"/></svg>
+              AI ulang
+            </a>
+            <a class="btn btn-primary" href="#new-project">
+              <svg class="icon"><use href="#i-edit"/></svg>
+              Edit proyek
+            </a>
+            <button class="icon-btn" type="button" aria-label="Menu proyek">
+              <svg class="icon"><use href="#i-more"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="fact-grid">
+          <div class="fact">
+            <span><svg class="icon"><use href="#i-ruler"/></svg> Luas lahan</span>
+            <strong>144 m²</strong>
+            <small>9 × 16 meter</small>
+          </div>
+          <div class="fact">
+            <span><svg class="icon"><use href="#i-plan"/></svg> Luas bangunan</span>
+            <strong>120 m²</strong>
+            <small>2 lantai · 3 kamar</small>
+          </div>
+          <div class="fact">
+            <span><svg class="icon"><use href="#i-money"/></svg> Anggaran</span>
+            <strong>Rp450 jt</strong>
+            <small>Terpakai Rp282 jt</small>
+          </div>
+          <div class="fact">
+            <span><svg class="icon"><use href="#i-building"/></svg> Progres</span>
+            <strong>55%</strong>
+            <small>Fase 2 dari 3 berjalan</small>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <input class="tab-radio" type="radio" name="detail-tab" id="dt-1" checked>
+          <input class="tab-radio" type="radio" name="detail-tab" id="dt-2">
+          <input class="tab-radio" type="radio" name="detail-tab" id="dt-3">
+          <input class="tab-radio" type="radio" name="detail-tab" id="dt-4">
+          <input class="tab-radio" type="radio" name="detail-tab" id="dt-5">
+          <input class="tab-radio" type="radio" name="detail-tab" id="dt-6">
+
+          <div class="tab-bar" role="tablist" aria-label="Bagian proyek">
+            <label for="dt-1">Ringkasan</label>
+            <label for="dt-2">Denah</label>
+            <label for="dt-3">RAB</label>
+            <label for="dt-4">Timeline</label>
+            <label for="dt-5">AI Insights</label>
+            <label for="dt-6">Dokumen</label>
+          </div>
+
+          <div class="tab-panels">
+            <section class="tab-panel" id="dp-1">
+              <div class="cols-side">
+                <div class="stack">
+                  <div class="overview-hero">
+                    <span class="badge"><span class="dot"></span> Rekomendasi utama · 3 alternatif zonasi</span>
+                    <h3>Rumah dua lantai dengan area kerja dan taman belakang.</h3>
+                    <p>
+                      Zonasi publik di lantai dasar, kamar di lantai dua, dan area servis
+                      di sisi barat. Bukaan utama menghadap utara untuk cahaya tidak langsung.
+                    </p>
+                    <div class="overview-metrics">
+                      <div class="overview-metric"><span>Kebutuhan ruang</span><strong>9 ruang inti</strong></div>
+                      <div class="overview-metric"><span>Estimasi RAB</span><strong>Rp450.000.000</strong></div>
+                      <div class="overview-metric"><span>Durasi</span><strong>6 bulan · 3 fase</strong></div>
+                    </div>
+                    <div class="row-wrap">
+                      <a class="btn btn-sm btn-primary" href="#house-plan">Lihat denah</a>
+                      <a class="btn btn-sm btn-outline" href="#ai-workspace" style="border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff">Buka analisis lengkap</a>
+                    </div>
+                  </div>
+
+                  <div class="grid-2">
+                    <div class="card card-pad">
+                      <h2 class="card-title">Kebutuhan ruang</h2>
+                      <div class="row-wrap mt-6">
+                        <span class="badge badge-success">3 kamar tidur</span>
+                        <span class="badge badge-success">2 kamar mandi</span>
+                        <span class="badge badge-success">Ruang kerja</span>
+                        <span class="badge badge-neutral">Dapur terbuka</span>
+                        <span class="badge badge-neutral">Taman belakang</span>
+                        <span class="badge badge-neutral">Garasi 1 mobil</span>
+                      </div>
+                      <p class="small muted" style="margin:9px 0 0;line-height:1.55">
+                        Prioritas: sirkulasi silang, kamar utama di lantai dua, dan area kerja yang tenang.
+                      </p>
+                    </div>
+
+                    <div class="card card-pad">
+                      <div class="row-between">
+                        <h2 class="card-title">Progres fase</h2>
+                        <a class="small" href="#construction" style="font-weight:700;color:var(--brand-strong)">Detail</a>
+                      </div>
+                      <div class="mt-6">
+                        <div class="mini-phase">
+                          <strong>Struktur Dasar</strong>
+                          <div class="progress"><span style="width:100%"></span></div>
+                          <span>100%</span>
+                        </div>
+                        <div class="mini-phase">
+                          <strong>Lantai Dua</strong>
+                          <div class="progress"><span class="amber" style="width:65%"></span></div>
+                          <span>65%</span>
+                        </div>
+                        <div class="mini-phase">
+                          <strong>Finishing</strong>
+                          <div class="progress"><span style="width:0"></span></div>
+                          <span>0%</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="card card-pad">
+                    <div class="row-between">
+                      <h2 class="card-title">Aktivitas analisis</h2>
+                      <span class="badge badge-neutral">Terakhir kemarin</span>
+                    </div>
+                    <div class="mt-6">
+                      <div class="activity">
+                        <span class="activity-ico green"><svg class="icon"><use href="#i-check-circle"/></svg></span>
+                        <div class="grow">
+                          <p><b>Quality Assurance</b> menyetujui hasil analisis dengan 92% keyakinan.</p>
+                          <time>Kemarin · 16:49</time>
+                        </div>
+                      </div>
+                      <div class="activity">
+                        <span class="activity-ico amber"><svg class="icon"><use href="#i-wallet"/></svg></span>
+                        <div class="grow">
+                          <p><b>Budget Optimization</b> mengusulkan penghematan Rp18.500.000.</p>
+                          <time>2 hari lalu · 09:21</time>
+                        </div>
+                      </div>
+                      <div class="activity">
+                        <span class="activity-ico"><svg class="icon"><use href="#i-plan"/></svg></span>
+                        <div class="grow">
+                          <p><b>House Planning</b> menghasilkan 3 alternatif zonasi ruang.</p>
+                          <time>3 hari lalu · 14:05</time>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="stack">
+                  <div class="card card-pad">
+                    <h2 class="card-title">Status proyek</h2>
+                    <div class="row-between mt-6">
+                      <span class="badge badge-success"><span class="dot"></span>Siap konstruksi</span>
+                      <span class="small muted">3 fase</span>
+                    </div>
+                    <p class="small muted" style="margin:7px 0 9px;line-height:1.55">
+                      Tahap perencanaan selesai. Fase struktur sudah dieksekusi, fase lantai dua sedang berjalan.
+                    </p>
+                    <div class="progress"><span style="width:55%"></span></div>
+                    <div class="row-between" style="margin-top:4px">
+                      <span class="small muted">Progres berbobot</span>
+                      <strong style="font-size:10px;color:var(--navy)">55%</strong>
+                    </div>
+                  </div>
+
+                  <div class="card card-pad">
+                    <div class="insight-card">
+                      <svg class="icon"><use href="#i-sparkles"/></svg>
+                      <div>
+                        <strong>AI insight</strong>
+                        <p>Efisiensi anggaran 92%. Potensi hemat terbesar ada pada pekerjaan dinding dan kusen.</p>
+                      </div>
+                    </div>
+                    <div class="insight-card mt-10" style="border-color:#fde68a;background:#fffbeb">
+                      <svg class="icon" style="color:#b45309"><use href="#i-alert"/></svg>
+                      <div>
+                        <strong style="color:#92400e">Asumsi simulasi</strong>
+                        <p style="color:#92400e">Harga material per Desember 2026, belum termasuk pajak dan pengawasan.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="card card-pad">
+                    <div class="row-between">
+                      <h2 class="card-title">Dokumen</h2>
+                      <a class="small" href="#reports" style="font-weight:700;color:var(--brand-strong)">Semua</a>
+                    </div>
+                    <div class="mt-6">
+                      <div class="doc-row">
+                        <span class="doc-ico pdf"><svg class="icon"><use href="#i-file"/></svg></span>
+                        <div class="grow"><strong>RAB indikatif</strong><span>PDF · 420 KB</span></div>
+                        <button class="icon-btn" type="button" aria-label="Unduh RAB"><svg class="icon"><use href="#i-download"/></svg></button>
+                      </div>
+                      <div class="doc-row">
+                        <span class="doc-ico img"><svg class="icon"><use href="#i-image"/></svg></span>
+                        <div class="grow"><strong>Denah lantai 1</strong><span>PNG · 1,2 MB</span></div>
+                        <button class="icon-btn" type="button" aria-label="Unduh denah"><svg class="icon"><use href="#i-download"/></svg></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="dp-2">
+              <div class="cols-side">
+                <div class="card plan-card">
+                  <div class="plan-toolbar">
+                    <div>
+                      <h2 class="card-title">Denah lantai 1</h2>
+                      <p class="small muted" style="margin:2px 0 0">Skema zonasi · skala 1:100</p>
+                    </div>
+                    <div class="row-wrap">
+                      <span class="badge badge-success"><span class="dot"></span>Lantai 1</span>
+                      <button class="btn btn-outline btn-sm" type="button"><svg class="icon"><use href="#i-download"/></svg> Unduh</button>
+                    </div>
+                  </div>
+
+                  <div class="plan-canvas">
+                    <svg viewBox="0 0 720 480" role="img" aria-label="Denah skematik lantai satu Rumah Minimalis 2 Lantai">
+                      <rect x="60" y="60" width="600" height="340" fill="#fff" stroke="#102a43" stroke-width="2.5"/>
+                      <rect x="61" y="61" width="239" height="168" fill="#f1f5f9"/>
+                      <rect x="301" y="61" width="199" height="168" fill="#ecfdf5"/>
+                      <rect x="501" y="61" width="158" height="168" fill="#e0f2fe"/>
+                      <rect x="61" y="231" width="239" height="68" fill="#f8fafc"/>
+                      <rect x="61" y="301" width="239" height="98" fill="#f8fafc"/>
+                      <rect x="301" y="231" width="199" height="168" fill="#ecfdf5"/>
+                      <rect x="501" y="231" width="78" height="84" fill="#e0f2fe"/>
+                      <rect x="501" y="316" width="78" height="83" fill="#f1f5f9"/>
+                      <rect x="581" y="231" width="78" height="168" fill="#ecfdf5"/>
+
+                      <path d="M300 60v340M500 60v170M300 230h360M60 300h240M500 315h80M580 230v170" fill="none" stroke="#102a43" stroke-width="2"/>
+
+                      <rect x="100" y="132" width="112" height="52" rx="9" fill="none" stroke="#94a3b8" stroke-width="1.4"/>
+                      <circle cx="124" cy="190" r="7" fill="none" stroke="#94a3b8" stroke-width="1.4"/>
+                      <circle cx="188" cy="190" r="7" fill="none" stroke="#94a3b8" stroke-width="1.4"/>
+
+                      <rect x="328" y="110" width="118" height="28" rx="7" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                      <path d="M348 110v28M388 110v28M428 110v28" stroke="#cbd5e1" stroke-width="1"/>
+                      <circle cx="388" cy="176" r="18" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+
+                      <rect x="520" y="76" width="120" height="22" rx="4" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                      <circle cx="620" cy="87" r="5" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                      <rect x="520" y="170" width="44" height="44" rx="4" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                      <rect x="90" y="240" width="76" height="42" rx="5" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                      <path d="M90 251h76" stroke="#cbd5e1"/>
+
+                      <rect x="90" y="326" width="80" height="46" rx="5" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                      <path d="M90 338h80" stroke="#cbd5e1"/>
+
+                      <rect x="330" y="286" width="118" height="28" rx="7" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                      <path d="M350 286v28M390 286v28M430 286v28" stroke="#cbd5e1"/>
+                      <rect x="332" y="378" width="70" height="7" rx="3" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                      <ellipse cx="540" cy="270" rx="12" ry="16" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                      <circle cx="540" cy="252" r="7" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                      <rect x="520" y="344" width="40" height="30" rx="4" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                      <circle cx="610" cy="280" r="11" fill="#d1fae5" stroke="#16a36a" stroke-width="1.2"/>
+                      <circle cx="632" cy="322" r="8" fill="#d1fae5" stroke="#16a36a" stroke-width="1.2"/>
+                      <circle cx="606" cy="360" r="13" fill="#d1fae5" stroke="#16a36a" stroke-width="1.2"/>
+
+                      <path d="M348 60v34h44" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>
+                      <path d="M300 276v32" stroke="#fff" stroke-width="4"/>
+                      <path d="M300 276a30 30 0 0 1 28 22" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                      <text x="180" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Garasi</text>
+                      <text x="180" y="114" text-anchor="middle" font-size="8" fill="#64748b">4,5 × 5 m</text>
+                      <text x="400" y="95" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Ruang Tamu</text>
+                      <text x="400" y="108" text-anchor="middle" font-size="8" fill="#64748b">4 × 4 m</text>
+                      <text x="580" y="105" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Dapur</text>
+                      <text x="580" y="118" text-anchor="middle" font-size="8" fill="#64748b">4 × 3 m</text>
+                      <text x="180" y="270" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Kamar 1</text>
+                      <text x="180" y="283" text-anchor="middle" font-size="8" fill="#64748b">4 × 3,5 m</text>
+                      <text x="180" y="345" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Kamar 2</text>
+                      <text x="180" y="358" text-anchor="middle" font-size="8" fill="#64748b">4 × 3,5 m</text>
+                      <text x="400" y="335" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Ruang Keluarga</text>
+                      <text x="400" y="348" text-anchor="middle" font-size="8" fill="#64748b">4 × 5 m</text>
+                      <text x="540" y="304" text-anchor="middle" font-size="10" font-weight="700" fill="#102a43">KM</text>
+                      <text x="540" y="316" text-anchor="middle" font-size="8" fill="#64748b">2 × 2 m</text>
+                      <text x="540" y="374" text-anchor="middle" font-size="9" font-weight="700" fill="#102a43">Servis</text>
+                      <text x="620" y="300" text-anchor="middle" font-size="11" font-weight="700" fill="#0f7a4f">Taman</text>
+                      <text x="620" y="313" text-anchor="middle" font-size="8" fill="#64748b">3 × 4 m</text>
+
+                      <path d="M688 76v42M688 76l-6 12M688 76l6 12" fill="none" stroke="#64748b" stroke-width="1.3"/>
+                      <text x="688" y="68" text-anchor="middle" font-size="8" font-weight="700" fill="#64748b">U</text>
+                      <path d="M60 432h75M60 428v8M135 428v8" stroke="#94a3b8" stroke-width="1.2"/>
+                      <text x="97" y="448" text-anchor="middle" font-size="8" fill="#64748b">5 meter</text>
+                    </svg>
+                  </div>
+
+                  <div class="plan-legend">
+                    <span><i style="background:#ecfdf5;border:1px solid #a7f3d0"></i>Ruang bersama</span>
+                    <span><i style="background:#f8fafc;border:1px solid #e2e8f0"></i>Kamar</span>
+                    <span><i style="background:#e0f2fe;border:1px solid #bae6fd"></i>Area servis</span>
+                    <span><i style="background:#d1fae5;border:1px solid #a7f3d0"></i>Taman</span>
+                  </div>
+                </div>
+
+                <div class="stack">
+                  <div class="card card-pad">
+                    <div class="row-between">
+                      <h2 class="card-title">Daftar ruang</h2>
+                      <span class="badge badge-neutral">8 ruang</span>
+                    </div>
+                    <div class="room-list mt-6">
+                      <div class="room-row"><span class="room-dot" style="background:#f1f5f9;border:1px solid #cbd5e1"></span><strong>Garasi</strong><span class="dim">4,5 × 5 m</span><span class="area">22,5 m²</span></div>
+                      <div class="room-row"><span class="room-dot" style="background:#a7f3d0"></span><strong>Ruang tamu</strong><span class="dim">4 × 4 m</span><span class="area">16 m²</span></div>
+                      <div class="room-row"><span class="room-dot" style="background:#bae6fd"></span><strong>Dapur</strong><span class="dim">4 × 3 m</span><span class="area">12 m²</span></div>
+                      <div class="room-row"><span class="room-dot" style="background:#e2e8f0"></span><strong>Kamar 1</strong><span class="dim">4 × 3,5 m</span><span class="area">14 m²</span></div>
+                      <div class="room-row"><span class="room-dot" style="background:#e2e8f0"></span><strong>Kamar 2</strong><span class="dim">4 × 3,5 m</span><span class="area">14 m²</span></div>
+                      <div class="room-row"><span class="room-dot" style="background:#a7f3d0"></span><strong>Ruang keluarga</strong><span class="dim">4 × 5 m</span><span class="area">20 m²</span></div>
+                      <div class="room-row"><span class="room-dot" style="background:#bae6fd"></span><strong>Kamar mandi</strong><span class="dim">2 × 2 m</span><span class="area">4 m²</span></div>
+                      <div class="room-row"><span class="room-dot" style="background:#d1fae5"></span><strong>Taman belakang</strong><span class="dim">3 × 4 m</span><span class="area">12 m²</span></div>
+                    </div>
+
+                    <div class="area-summary">
+                      <div><span>Luas bangunan</span><strong>120 m²</strong></div>
+                      <div><span>Luas ruang bersih</span><strong>104 m²</strong></div>
+                      <div><span>Sirkulasi &amp; dinding</span><strong>16 m²</strong></div>
+                    </div>
+                  </div>
+
+                  <div class="plan-note">
+                    <svg class="icon"><use href="#i-alert"/></svg>
+                    <span>Denah ini skematik untuk diskusi awal. Gambar kerja, struktur, dan MEP perlu dibuat oleh tenaga ahli.</span>
+                  </div>
+
+                  <div class="card card-pad">
+                    <h2 class="card-title">Aksi denah</h2>
+                    <div class="stack mt-6" style="gap:6px">
+                      <button class="btn btn-outline btn-block btn-sm" type="button"><svg class="icon"><use href="#i-refresh"/></svg> Buat alternatif zonasi</button>
+                      <a class="btn btn-outline btn-block btn-sm" href="#house-plan"><svg class="icon"><use href="#i-plan"/></svg> Buka House Plan</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="dp-3">
+              <div class="grid-4">
+                <div class="card stat">
+                  <p class="stat-label">Total RAB</p>
+                  <p class="stat-value money">Rp450 jt</p>
+                  <span class="stat-trend flat">7 kategori pekerjaan</span>
+                </div>
+                <div class="card stat">
+                  <p class="stat-label">Terserap</p>
+                  <p class="stat-value money">Rp282 jt</p>
+                  <span class="stat-trend flat">62,7% dari total</span>
+                </div>
+                <div class="card stat">
+                  <p class="stat-label">Sisa anggaran</p>
+                  <p class="stat-value money" style="color:var(--brand-strong)">Rp168 jt</p>
+                  <span class="stat-trend"><svg class="icon"><use href="#i-check-circle"/></svg> Masih aman</span>
+                </div>
+                <div class="card stat">
+                  <p class="stat-label">Kontingensi</p>
+                  <p class="stat-value money">Rp21,4 jt</p>
+                  <span class="stat-trend flat">5% disarankan</span>
+                </div>
+              </div>
+
+              <div class="card table-card mt-14">
+                <div class="row-between" style="padding:11px 13px;border-bottom:1px solid var(--line)">
+                  <div>
+                    <h2 class="card-title">Rincian RAB indikatif</h2>
+                    <p class="small muted" style="margin:2px 0 0">Harga per Desember 2026 · belum termasuk pajak</p>
+                  </div>
+                  <div class="row-wrap">
+                    <button class="btn btn-outline btn-sm" type="button"><svg class="icon"><use href="#i-download"/></svg> CSV</button>
+                    <button class="btn btn-outline btn-sm" type="button"><svg class="icon"><use href="#i-file"/></svg> PDF</button>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th>Pekerjaan</th>
+                        <th>Volume</th>
+                        <th class="num">Harga satuan</th>
+                        <th class="num">Total</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="strong">Persiapan &amp; pengukuran<span class="sub">Bongkaran, bouwplank, direksi keet</span></td>
+                        <td>1 ls</td>
+                        <td class="num">Rp8.500.000</td>
+                        <td class="num strong">Rp8.500.000</td>
+                        <td><span class="badge badge-success">Selesai</span></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Pondasi &amp; struktur beton<span class="sub">Pondasi, sloof, kolom, plat lantai</span></td>
+                        <td>1 ls</td>
+                        <td class="num">Rp142.000.000</td>
+                        <td class="num strong">Rp142.000.000</td>
+                        <td><span class="badge badge-success">Selesai</span></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Dinding, plester, pengecatan<span class="sub">Bata ringan, plester, cat interior–eksterior</span></td>
+                        <td>310 m²</td>
+                        <td class="num">Rp385.000</td>
+                        <td class="num strong">Rp119.350.000</td>
+                        <td><span class="badge badge-warning">Berjalan</span></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Kusen, pintu, jendela<span class="sub">Aluminium, kaca, hardware</span></td>
+                        <td>12 unit</td>
+                        <td class="num">Rp2.750.000</td>
+                        <td class="num strong">Rp33.000.000</td>
+                        <td><span class="badge badge-warning">Berjalan</span></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Instalasi listrik &amp; air<span class="sub">Titik lampu, saklar, plumbing, pompa</span></td>
+                        <td>1 ls</td>
+                        <td class="num">Rp48.000.000</td>
+                        <td class="num strong">Rp48.000.000</td>
+                        <td><span class="badge badge-neutral">Menunggu</span></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Lantai &amp; finishing<span class="sub">Keramik, granit, plint, railing</span></td>
+                        <td>120 m²</td>
+                        <td class="num">Rp625.000</td>
+                        <td class="num strong">Rp75.000.000</td>
+                        <td><span class="badge badge-neutral">Menunggu</span></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Taman &amp; area luar<span class="sub">Paving, taman, pagar depan</span></td>
+                        <td>1 ls</td>
+                        <td class="num">Rp24.150.000</td>
+                        <td class="num strong">Rp24.150.000</td>
+                        <td><span class="badge badge-neutral">Menunggu</span></td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">Total RAB indikatif</td>
+                        <td class="num">Rp450.000.000</td>
+                        <td><span class="badge badge-success">92% keyakinan</span></td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <div class="table-foot">
+                  <span>RAB simulasi. Verifikasi dengan kontraktor sebelum pelaksanaan.</span>
+                  <a class="btn btn-soft btn-sm" href="#budget">Buka Budget &amp; RAB <svg class="icon"><use href="#i-arrow-right"/></svg></a>
+                </div>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="dp-4">
+              <div class="grid-3">
+                <div class="card phase-card">
+                  <div class="phase-head">
+                    <div><strong>Struktur Dasar</strong><span>Pondasi, sloof, kolom, lantai dasar</span></div>
+                    <span class="badge badge-success">Selesai</span>
+                  </div>
+                  <div class="phase-meta">
+                    <span><svg class="icon"><use href="#i-calendar"/></svg> Bulan 1–2</span>
+                    <span><svg class="icon"><use href="#i-money"/></svg> Rp150 jt</span>
+                  </div>
+                  <div class="phase-foot">
+                    <div class="progress grow"><span style="width:100%"></span></div>
+                    <strong style="font-size:10px;color:var(--navy)">100%</strong>
+                  </div>
+                </div>
+
+                <div class="card phase-card">
+                  <div class="phase-head">
+                    <div><strong>Pengembangan Lantai Dua</strong><span>Kolom, plat lantai, dinding</span></div>
+                    <span class="badge badge-warning">Berjalan</span>
+                  </div>
+                  <div class="phase-meta">
+                    <span><svg class="icon"><use href="#i-calendar"/></svg> Bulan 3–4</span>
+                    <span><svg class="icon"><use href="#i-money"/></svg> Rp180 jt</span>
+                  </div>
+                  <div class="phase-foot">
+                    <div class="progress grow"><span class="amber" style="width:65%"></span></div>
+                    <strong style="font-size:10px;color:var(--navy)">65%</strong>
+                  </div>
+                </div>
+
+                <div class="card phase-card">
+                  <div class="phase-head">
+                    <div><strong>Finishing</strong><span>Plester, cat, lantai, instalasi</span></div>
+                    <span class="badge badge-neutral">Menunggu</span>
+                  </div>
+                  <div class="phase-meta">
+                    <span><svg class="icon"><use href="#i-calendar"/></svg> Bulan 5–6</span>
+                    <span><svg class="icon"><use href="#i-money"/></svg> Rp120 jt</span>
+                  </div>
+                  <div class="phase-foot">
+                    <div class="progress grow"><span style="width:0"></span></div>
+                    <strong style="font-size:10px;color:var(--navy)">0%</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card card-pad mt-14">
+                <div class="row-between">
+                  <div>
+                    <h2 class="card-title">Milestone berikutnya</h2>
+                    <p class="small muted" style="margin:2px 0 0">Pengembangan lantai dua · target selesai 18 Jan 2027</p>
+                  </div>
+                  <a class="btn btn-primary btn-sm" href="#construction">Kelola konstruksi <svg class="icon"><use href="#i-arrow-right"/></svg></a>
+                </div>
+                <ul class="timeline mt-10">
+                  <li>
+                    <span class="node done"></span>
+                    <div class="timeline-head"><strong>Pengecoran plat lantai</strong><span>5 Des 2026</span></div>
+                    <p>Volume 42 m³ · mutu beton K-300 · selesai sesuai jadwal.</p>
+                  </li>
+                  <li>
+                    <span class="node active"></span>
+                    <div class="timeline-head"><strong>Dinding lantai dua</strong><span>12–20 Des 2026</span></div>
+                    <p>Bata ringan 78 m² · sedang berjalan 65%.</p>
+                  </li>
+                  <li>
+                    <span class="node"></span>
+                    <div class="timeline-head"><strong>Plester &amp; acian</strong><span>5–15 Jan 2027</span></div>
+                    <p>Menunggu dinding selesai dan pemeriksaan QA.</p>
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="dp-5">
+              <div class="grid-2">
+                <div class="card card-pad">
+                  <div class="row-between">
+                    <h2 class="card-title">Alternatif zonasi</h2>
+                    <span class="badge badge-success">3 opsi</span>
+                  </div>
+                  <ul class="timeline mt-10">
+                    <li>
+                      <span class="node done"></span>
+                      <div class="timeline-head"><strong>Opsi A · Rekomendasi</strong><span>92% cocok</span></div>
+                      <p>Kamar di lantai dua, area kerja dekat taman. Sirkulasi paling efisien.</p>
+                    </li>
+                    <li>
+                      <span class="node active"></span>
+                      <div class="timeline-head"><strong>Opsi B · Kamar lantai dasar</strong><span>84% cocok</span></div>
+                      <p>Cocok untuk orang tua, tetapi ruang keluarga menjadi lebih sempit.</p>
+                    </li>
+                    <li>
+                      <span class="node"></span>
+                      <div class="timeline-head"><strong>Opsi C · Dapur di depan</strong><span>76% cocok</span></div>
+                      <p>Akses servis lebih mudah, namun privasi ruang tamu berkurang.</p>
+                    </li>
+                  </ul>
+                  <div class="row-wrap mt-10">
+                    <a class="btn btn-primary btn-sm" href="#house-plan">Terapkan Opsi A</a>
+                    <button class="btn btn-outline btn-sm" type="button"><svg class="icon"><use href="#i-refresh"/></svg> Bandingkan</button>
+                  </div>
+                </div>
+
+                <div class="card card-pad">
+                  <h2 class="card-title">Keyakinan analisis</h2>
+                  <div class="row" style="align-items:baseline;gap:6px;margin-top:6px">
+                    <strong style="font-size:26px;letter-spacing:-0.03em;color:var(--navy)">92%</strong>
+                    <span class="small muted">dari data yang tersedia</span>
+                  </div>
+                  <div class="progress mt-6"><span style="width:92%"></span></div>
+                  <div class="mt-10">
+                    <div class="cat-row">
+                      <span>Kelengkapan data</span>
+                      <div class="progress"><span style="width:96%"></span></div>
+                      <strong>96%</strong>
+                    </div>
+                    <div class="cat-row">
+                      <span>Konsistensi RAB</span>
+                      <div class="progress"><span style="width:91%"></span></div>
+                      <strong>91%</strong>
+                    </div>
+                    <div class="cat-row">
+                      <span>Kesesuaian zonasi</span>
+                      <div class="progress"><span style="width:89%"></span></div>
+                      <strong>89%</strong>
+                    </div>
+                  </div>
+                  <p class="hint" style="margin-top:8px">Skor keyakinan berasal dari simulasi deterministic, bukan model AI eksternal.</p>
+                </div>
+
+                <div class="card card-pad">
+                  <h2 class="card-title">Asumsi &amp; batasan</h2>
+                  <div class="plan-note mt-6">
+                    <svg class="icon"><use href="#i-alert"/></svg>
+                    <span>Harga material dan upah memakai rata-rata Desember 2026. Belum termasuk pajak, perizinan, pengawasan, dan perubahan desain.</span>
+                  </div>
+                  <ul class="timeline mt-10">
+                    <li>
+                      <span class="node done"></span>
+                      <div class="timeline-head"><strong>Lahan dianggap datar</strong><span>Asumsi</span></div>
+                      <p>Belum ada survei topografi atau pengukuran batas tanah.</p>
+                    </li>
+                    <li>
+                      <span class="node done"></span>
+                      <div class="timeline-head"><strong>Tanah keras pada kedalaman 2 m</strong><span>Asumsi</span></div>
+                      <p>Pondasi dangkal; kondisi tanah aktual dapat mengubah RAB.</p>
+                    </li>
+                    <li>
+                      <span class="node active"></span>
+                      <div class="timeline-head"><strong>Harga material stabil</strong><span>Risiko</span></div>
+                      <p>Kenaikan harga 5–10% dapat menambah biaya Rp22–45 jt.</p>
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="card card-pad">
+                  <h2 class="card-title">Rekomendasi berikutnya</h2>
+                  <div class="mt-6">
+                    <div class="activity">
+                      <span class="activity-ico green"><svg class="icon"><use href="#i-check"/></svg></span>
+                      <div class="grow"><p>Kunci Opsi A sebagai denah kerja utama.</p></div>
+                    </div>
+                    <div class="activity">
+                      <span class="activity-ico amber"><svg class="icon"><use href="#i-wallet"/></svg></span>
+                      <div class="grow"><p>Terapkan penghematan dinding &amp; kusen senilai Rp18,5 jt.</p></div>
+                    </div>
+                    <div class="activity">
+                      <span class="activity-ico"><svg class="icon"><use href="#i-users"/></svg></span>
+                      <div class="grow"><p>Minta verifikasi kontraktor sebelum fase finishing.</p></div>
+                    </div>
+                    <div class="activity">
+                      <span class="activity-ico green"><svg class="icon"><use href="#i-file"/></svg></span>
+                      <div class="grow"><p>Unduh RAB final dan bagikan sebagai lampiran tender.</p></div>
+                    </div>
+                  </div>
+                  <div class="row-wrap mt-10">
+                    <button class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-check"/></svg> Simpan rekomendasi</button>
+                    <a class="btn btn-outline btn-sm" href="#ai-workspace"><svg class="icon"><use href="#i-sparkles"/></svg> Diskusi lanjutan</a>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="dp-6">
+              <div class="card table-card">
+                <div class="row-between" style="padding:11px 13px;border-bottom:1px solid var(--line)">
+                  <div>
+                    <h2 class="card-title">Dokumen proyek</h2>
+                    <p class="small muted" style="margin:2px 0 0">5 dokumen · 3,7 MB terpakai</p>
+                  </div>
+                  <button class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-upload"/></svg> Unggah</button>
+                </div>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead>
+                      <tr><th>Nama dokumen</th><th>Jenis</th><th>Ukuran</th><th>Diperbarui</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="strong">RAB indikatif final<span class="sub">Termasuk optimasi Rp18,5 jt</span></td>
+                        <td><span class="badge badge-danger">PDF</span></td>
+                        <td>420 KB</td>
+                        <td>Kemarin</td>
+                        <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Denah lantai 1–2<span class="sub">Skema zonasi Opsi A</span></td>
+                        <td><span class="badge badge-info">PNG</span></td>
+                        <td>1,2 MB</td>
+                        <td>2 hari lalu</td>
+                        <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Sertifikat tanah<span class="sub">SHM No. 1234/Desa Sukamaju</span></td>
+                        <td><span class="badge badge-danger">PDF</span></td>
+                        <td>860 KB</td>
+                        <td>1 minggu lalu</td>
+                        <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Foto lahan &amp; akses jalan<span class="sub">6 foto dokumentasi</span></td>
+                        <td><span class="badge badge-info">JPG</span></td>
+                        <td>1,1 MB</td>
+                        <td>1 minggu lalu</td>
+                        <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                      </tr>
+                      <tr>
+                        <td class="strong">Laporan mingguan #14<span class="sub">Progres konstruksi</span></td>
+                        <td><span class="badge badge-danger">PDF</span></td>
+                        <td>310 KB</td>
+                        <td>3 hari lalu</td>
+                        <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="table-foot">
+                  <span>File disimpan lokal pada prototipe ini. Di aplikasi nyata, unggahan masuk ke storage.</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= AI WORKSPACE ============================= -->
+      <section class="view" id="ai-workspace" aria-labelledby="ai-title">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">AI Workspace</p>
+            <h1 id="ai-title">Ruang kerja analisis</h1>
+            <p class="page-sub">Diskusikan kebutuhan, bandingkan opsi, dan simpan hasil analisis ke proyek. Semua hasil masih berupa simulasi.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline" type="button">
+              <svg class="icon"><use href="#i-clock"/></svg>
+              Riwayat
+            </button>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-plus"/></svg>
+              Percakapan baru
+            </button>
+          </div>
+        </div>
+
+        <div class="ai-shell">
+          <aside class="card convo-panel">
+            <div class="convo-head">
+              <strong>Percakapan</strong>
+              <span class="badge badge-neutral">4</span>
+            </div>
+            <div class="convo-list">
+              <a class="convo is-active" href="#ai-workspace">
+                <strong>Rumah Minimalis 2 Lantai</strong>
+                <span>3 alternatif zonasi · RAB Rp450 jt</span>
+                <time>2 jam lalu</time>
+              </a>
+              <a class="convo" href="#ai-workspace">
+                <strong>Optimasi budget 400 jt</strong>
+                <span>Potensi hemat Rp52 jt</span>
+                <time>3 jam lalu</time>
+              </a>
+              <a class="convo" href="#ai-workspace">
+                <strong>Rumah Tumbuh Type 45</strong>
+                <span>RAB tahap kedua</span>
+                <time>Kemarin</time>
+              </a>
+              <a class="convo" href="#ai-workspace">
+                <strong>Rumah Modern Tropis</strong>
+                <span>Draf zonasi awal</span>
+                <time>2 hari lalu</time>
+              </a>
+            </div>
+          </aside>
+
+          <div class="card chat-panel">
+            <div class="chat-head">
+              <div class="chat-title">
+                <span class="agent-avatar"><svg class="icon"><use href="#i-bot"/></svg></span>
+                <div>
+                  <strong>Rumah Minimalis 2 Lantai</strong>
+                  <span>House Planning · Cost Estimation · QA</span>
+                </div>
+              </div>
+              <div class="row-wrap">
+                <span class="badge badge-info">Simulasi</span>
+                <button class="icon-btn" type="button" aria-label="Muat ulang percakapan"><svg class="icon"><use href="#i-refresh"/></svg></button>
+              </div>
+            </div>
+
+            <div class="chat-body" aria-live="polite">
+              <div class="msg user">
+                <span class="msg-avatar">RP</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><span>Raka</span><span>·</span><span>09:12</span></div>
+                  <div class="msg-bubble">
+                    Rumah 2 lantai di lahan 9 × 16 m, budget 450 juta. Butuh 3 kamar,
+                    ruang kerja, dan taman belakang. Prioritaskan ventilasi silang.
+                  </div>
+                </div>
+              </div>
+
+              <div class="msg">
+                <span class="msg-avatar"><svg class="icon"><use href="#i-sparkles"/></svg></span>
+                <div class="msg-content">
+                  <div class="msg-meta"><span>AI Assistant</span><span>·</span><span>09:12</span></div>
+                  <div class="msg-bubble">
+                    <strong>Ringkasan kebutuhan</strong><br>
+                    Lahan 144 m² dengan bangunan 120 m². Saya menyusun zonasi publik di
+                    lantai dasar, kamar di lantai dua, dan area servis di sisi barat.
+                    Bukaan utama diarahkan ke utara untuk cahaya tidak langsung.
+                    <div class="msg-cards">
+                      <div class="msg-card"><span>Zonasi</span><strong>3 alternatif</strong></div>
+                      <div class="msg-card"><span>Estimasi RAB</span><strong>Rp450 jt</strong></div>
+                      <div class="msg-card"><span>Durasi</span><strong>6 bulan</strong></div>
+                    </div>
+                    <div class="msg-note">
+                      <b>Opsi A direkomendasikan.</b> Kamar utama di lantai dua, ruang kerja
+                      dekat taman, dan sirkulasi silang pada dua sisi bangunan.
+                    </div>
+                    <div class="confidence">
+                      <span>Keyakinan</span>
+                      <div class="progress"><span style="width:92%"></span></div>
+                      <span>92%</span>
+                    </div>
+                    <div class="msg-actions">
+                      <button class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-check"/></svg> Terapkan Opsi A</button>
+                      <a class="btn btn-outline btn-sm" href="#house-plan"><svg class="icon"><use href="#i-plan"/></svg> Lihat denah</a>
+                      <button class="btn btn-ghost btn-sm" type="button" aria-label="Hasil membantu"><svg class="icon"><use href="#i-check-circle"/></svg></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="msg user">
+                <span class="msg-avatar">RP</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><span>Raka</span><span>·</span><span>09:18</span></div>
+                  <div class="msg-bubble">
+                    Kalau budget diturunkan jadi 400 juta, apa yang perlu dikurangi?
+                  </div>
+                </div>
+              </div>
+
+              <div class="msg">
+                <span class="msg-avatar"><svg class="icon"><use href="#i-sparkles"/></svg></span>
+                <div class="msg-content">
+                  <div class="msg-meta"><span>AI Assistant</span><span>·</span><span>09:18</span></div>
+                  <div class="msg-bubble">
+                    <strong>Rekomendasi penghematan Rp52 juta</strong><br>
+                    Struktur dan luas bangunan dipertahankan. Pengurangan difokuskan pada
+                    finishing, kusen, dan penundaan sebagian pekerjaan taman.
+                    <div class="msg-cards">
+                      <div class="msg-card"><span>RAB awal</span><strong>Rp450 jt</strong></div>
+                      <div class="msg-card"><span>RAB optimasi</span><strong>Rp398 jt</strong></div>
+                      <div class="msg-card"><span>Hemat</span><strong>Rp52 jt</strong></div>
+                    </div>
+                    <div class="msg-note" style="border-color:#fde68a;background:#fffbeb;color:#92400e">
+                      <b>Catatan.</b> Penghematan ini menurunkan kualitas finishing dan
+                      menunda taman. Perlu persetujuan sebelum diterapkan.
+                    </div>
+                    <div class="msg-actions">
+                      <button class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-check"/></svg> Terapkan optimasi</button>
+                      <a class="btn btn-outline btn-sm" href="#budget"><svg class="icon"><use href="#i-wallet"/></svg> Tinjau RAB</a>
+                      <button class="btn btn-ghost btn-sm" type="button"><svg class="icon"><use href="#i-refresh"/></svg> Ulangi</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="chat-composer">
+              <div class="composer">
+                <textarea placeholder="Tulis instruksi lanjutan… contoh: kurangi 1 kamar, budget jadi 380 juta" aria-label="Tulis pesan untuk AI"></textarea>
+                <div class="composer-bar">
+                  <div class="composer-tools">
+                    <button class="tool-btn" type="button" aria-label="Lampirkan file"><svg class="icon"><use href="#i-clip"/></svg></button>
+                    <button class="tool-btn" type="button" aria-label="Lampirkan gambar"><svg class="icon"><use href="#i-image"/></svg></button>
+                    <button class="tool-btn" type="button" aria-label="Pilih target"><svg class="icon"><use href="#i-target"/></svg></button>
+                    <span class="composer-hint">8–600 karakter · hasil disimpan otomatis</span>
+                  </div>
+                  <button class="btn btn-primary btn-sm" type="button" aria-label="Kirim pesan">
+                    <svg class="icon"><use href="#i-send"/></svg>
+                    Kirim
+                  </button>
+                </div>
+              </div>
+
+              <div class="agent-strip">
+                <span class="agent-pill"><span class="dot"></span>House Planning selesai</span>
+                <span class="agent-pill"><span class="dot"></span>Cost Estimation selesai</span>
+                <span class="agent-pill run"><span class="dot"></span>Budget Optimization 64%</span>
+                <span class="agent-pill wait"><span class="dot"></span>Quality Assurance menunggu</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= HOUSE PLAN ============================= -->
+      <section class="view" id="house-plan" aria-labelledby="house-title">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">House Plan</p>
+            <h1 id="house-title">Denah &amp; tata ruang</h1>
+            <p class="page-sub">Skema zonasi dua lantai untuk Rumah Minimalis 2 Lantai. Lihat daftar ruang, dimensi, dan unduh gambar kerja.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline" type="button">
+              <svg class="icon"><use href="#i-download"/></svg>
+              Ekspor
+            </button>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-sparkles"/></svg>
+              Minta alternatif
+            </button>
+          </div>
+        </div>
+
+        <div class="fact-grid">
+          <div class="fact">
+            <span><svg class="icon"><use href="#i-ruler"/></svg> Luas lahan</span>
+            <strong>144 m²</strong>
+            <small>9 × 16 meter</small>
+          </div>
+          <div class="fact">
+            <span><svg class="icon"><use href="#i-plan"/></svg> Luas bangunan</span>
+            <strong>120 m²</strong>
+            <small>Lantai 1: 60 m² · Lantai 2: 60 m²</small>
+          </div>
+          <div class="fact">
+            <span><svg class="icon"><use href="#i-layers"/></svg> KDB / KLB</span>
+            <strong>60% / 1,33</strong>
+            <small>Maksimal 2 lantai</small>
+          </div>
+          <div class="fact">
+            <span><svg class="icon"><use href="#i-building"/></svg> Ketinggian</span>
+            <strong>7,2 m</strong>
+            <small>2 lantai · atap pelana</small>
+          </div>
+        </div>
+
+        <div class="floor-controls">
+          <input class="floor-radio" type="radio" name="floor" id="floor-1" checked>
+          <input class="floor-radio" type="radio" name="floor" id="floor-2">
+
+          <div class="floor-controls-head row-between" style="margin-bottom:10px">
+            <div class="floor-switch">
+              <label for="floor-1">Lantai 1</label>
+              <label for="floor-2">Lantai 2</label>
+            </div>
+            <span class="badge badge-success"><span class="dot"></span>Skema disetujui</span>
+          </div>
+
+          <div class="floor-panels">
+            <div class="cols-side" id="fp-1">
+              <div class="card plan-card">
+                <div class="plan-toolbar">
+                  <div>
+                    <h2 class="card-title">Denah lantai 1</h2>
+                    <p class="small muted" style="margin:2px 0 0">Zonasi publik &amp; area servis · skala 1:100</p>
+                  </div>
+                  <div class="row-wrap">
+                    <span class="badge badge-neutral">9 × 16 m</span>
+                    <button class="icon-btn" type="button" aria-label="Perbesar denah"><svg class="icon"><use href="#i-search"/></svg></button>
+                    <button class="icon-btn" type="button" aria-label="Unduh denah"><svg class="icon"><use href="#i-download"/></svg></button>
+                  </div>
+                </div>
+
+                <div class="plan-canvas">
+                  <svg viewBox="0 0 720 480" role="img" aria-label="Denah lantai satu">
+                    <rect x="60" y="60" width="600" height="340" fill="#fff" stroke="#102a43" stroke-width="2.5"/>
+                    <rect x="61" y="61" width="239" height="168" fill="#f1f5f9"/>
+                    <rect x="301" y="61" width="199" height="168" fill="#ecfdf5"/>
+                    <rect x="501" y="61" width="158" height="168" fill="#e0f2fe"/>
+                    <rect x="61" y="231" width="239" height="68" fill="#f8fafc"/>
+                    <rect x="61" y="301" width="239" height="98" fill="#f8fafc"/>
+                    <rect x="301" y="231" width="199" height="168" fill="#ecfdf5"/>
+                    <rect x="501" y="231" width="78" height="84" fill="#e0f2fe"/>
+                    <rect x="501" y="316" width="78" height="83" fill="#f1f5f9"/>
+                    <rect x="581" y="231" width="78" height="168" fill="#ecfdf5"/>
+
+                    <path d="M300 60v340M500 60v170M300 230h360M60 300h240M500 315h80M580 230v170" fill="none" stroke="#102a43" stroke-width="2"/>
+
+                    <rect x="100" y="132" width="112" height="52" rx="9" fill="none" stroke="#94a3b8" stroke-width="1.4"/>
+                    <circle cx="124" cy="190" r="7" fill="none" stroke="#94a3b8" stroke-width="1.4"/>
+                    <circle cx="188" cy="190" r="7" fill="none" stroke="#94a3b8" stroke-width="1.4"/>
+                    <rect x="328" y="110" width="118" height="28" rx="7" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <path d="M348 110v28M388 110v28M428 110v28" stroke="#cbd5e1" stroke-width="1"/>
+                    <circle cx="388" cy="176" r="18" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <rect x="520" y="76" width="120" height="22" rx="4" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <circle cx="620" cy="87" r="5" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <rect x="90" y="240" width="76" height="42" rx="5" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <path d="M90 251h76" stroke="#cbd5e1"/>
+                    <rect x="90" y="326" width="80" height="46" rx="5" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <path d="M90 338h80" stroke="#cbd5e1"/>
+                    <rect x="330" y="286" width="118" height="28" rx="7" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <path d="M350 286v28M390 286v28M430 286v28" stroke="#cbd5e1"/>
+                    <rect x="332" y="378" width="70" height="7" rx="3" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <ellipse cx="540" cy="270" rx="12" ry="16" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <circle cx="540" cy="252" r="7" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <circle cx="610" cy="280" r="11" fill="#d1fae5" stroke="#16a36a" stroke-width="1.2"/>
+                    <circle cx="632" cy="322" r="8" fill="#d1fae5" stroke="#16a36a" stroke-width="1.2"/>
+                    <circle cx="606" cy="360" r="13" fill="#d1fae5" stroke="#16a36a" stroke-width="1.2"/>
+
+                    <path d="M348 60v34h44" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>
+                    <path d="M300 276v32" stroke="#fff" stroke-width="4"/>
+                    <path d="M300 276a30 30 0 0 1 28 22" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                    <text x="180" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Garasi</text>
+                    <text x="180" y="114" text-anchor="middle" font-size="8" fill="#64748b">4,5 × 5 m</text>
+                    <text x="400" y="95" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Ruang Tamu</text>
+                    <text x="400" y="108" text-anchor="middle" font-size="8" fill="#64748b">4 × 4 m</text>
+                    <text x="580" y="105" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Dapur</text>
+                    <text x="580" y="118" text-anchor="middle" font-size="8" fill="#64748b">4 × 3 m</text>
+                    <text x="180" y="270" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Kamar 1</text>
+                    <text x="180" y="283" text-anchor="middle" font-size="8" fill="#64748b">4 × 3,5 m</text>
+                    <text x="180" y="345" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Kamar 2</text>
+                    <text x="180" y="358" text-anchor="middle" font-size="8" fill="#64748b">4 × 3,5 m</text>
+                    <text x="400" y="335" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Ruang Keluarga</text>
+                    <text x="400" y="348" text-anchor="middle" font-size="8" fill="#64748b">4 × 5 m</text>
+                    <text x="540" y="304" text-anchor="middle" font-size="10" font-weight="700" fill="#102a43">KM</text>
+                    <text x="540" y="316" text-anchor="middle" font-size="8" fill="#64748b">2 × 2 m</text>
+                    <text x="540" y="374" text-anchor="middle" font-size="9" font-weight="700" fill="#102a43">Servis</text>
+                    <text x="620" y="300" text-anchor="middle" font-size="11" font-weight="700" fill="#0f7a4f">Taman</text>
+                    <text x="620" y="313" text-anchor="middle" font-size="8" fill="#64748b">3 × 4 m</text>
+
+                    <path d="M688 76v42M688 76l-6 12M688 76l6 12" fill="none" stroke="#64748b" stroke-width="1.3"/>
+                    <text x="688" y="68" text-anchor="middle" font-size="8" font-weight="700" fill="#64748b">U</text>
+                    <path d="M60 432h75M60 428v8M135 428v8" stroke="#94a3b8" stroke-width="1.2"/>
+                    <text x="97" y="448" text-anchor="middle" font-size="8" fill="#64748b">5 meter</text>
+                  </svg>
+                </div>
+
+                <div class="plan-legend">
+                  <span><i style="background:#ecfdf5;border:1px solid #a7f3d0"></i>Ruang bersama</span>
+                  <span><i style="background:#f8fafc;border:1px solid #e2e8f0"></i>Kamar</span>
+                  <span><i style="background:#e0f2fe;border:1px solid #bae6fd"></i>Area servis</span>
+                  <span><i style="background:#d1fae5;border:1px solid #a7f3d0"></i>Taman</span>
+                </div>
+              </div>
+
+              <div class="stack">
+                <div class="card card-pad">
+                  <div class="row-between">
+                    <h2 class="card-title">Ruang lantai 1</h2>
+                    <span class="badge badge-neutral">8 ruang</span>
+                  </div>
+                  <div class="room-list mt-6">
+                    <div class="room-row"><span class="room-dot" style="background:#f1f5f9;border:1px solid #cbd5e1"></span><strong>Garasi</strong><span class="dim">4,5 × 5 m</span><span class="area">22,5 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#a7f3d0"></span><strong>Ruang tamu</strong><span class="dim">4 × 4 m</span><span class="area">16 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#bae6fd"></span><strong>Dapur</strong><span class="dim">4 × 3 m</span><span class="area">12 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#e2e8f0"></span><strong>Kamar 1</strong><span class="dim">4 × 3,5 m</span><span class="area">14 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#e2e8f0"></span><strong>Kamar 2</strong><span class="dim">4 × 3,5 m</span><span class="area">14 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#a7f3d0"></span><strong>Ruang keluarga</strong><span class="dim">4 × 5 m</span><span class="area">20 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#bae6fd"></span><strong>Kamar mandi</strong><span class="dim">2 × 2 m</span><span class="area">4 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#d1fae5"></span><strong>Taman belakang</strong><span class="dim">3 × 4 m</span><span class="area">12 m²</span></div>
+                  </div>
+                  <div class="area-summary">
+                    <div><span>Luas bersih</span><strong>104 m²</strong></div>
+                    <div><span>Sirkulasi &amp; dinding</span><strong>16 m²</strong></div>
+                    <div><span>Total lantai 1</span><strong>120 m²</strong></div>
+                  </div>
+                </div>
+
+                <div class="card card-pad">
+                  <h2 class="card-title">Spesifikasi</h2>
+                  <div class="area-summary" style="background:transparent;padding:0;margin-top:6px">
+                    <div><span>Struktur</span><strong>Beton bertulang</strong></div>
+                    <div><span>Dinding</span><strong>Bata ringan</strong></div>
+                    <div><span>Atap</span><strong>Pelana · genteng beton</strong></div>
+                    <div><span>Ketinggian</span><strong>3,2 m / lantai</strong></div>
+                    <div><span>Orientasi</span><strong>Utara–Selatan</strong></div>
+                  </div>
+                </div>
+
+                <div class="card card-pad">
+                  <h2 class="card-title">Unduhan</h2>
+                  <div class="stack mt-6" style="gap:6px">
+                    <button class="btn btn-outline btn-block btn-sm" type="button"><svg class="icon"><use href="#i-file"/></svg> Denah PDF · 820 KB</button>
+                    <button class="btn btn-outline btn-block btn-sm" type="button"><svg class="icon"><use href="#i-image"/></svg> Denah PNG · 1,2 MB</button>
+                    <button class="btn btn-outline btn-block btn-sm" type="button"><svg class="icon"><use href="#i-download"/></svg> Daftar ruang CSV</button>
+                  </div>
+                </div>
+
+                <div class="plan-note">
+                  <svg class="icon"><use href="#i-alert"/></svg>
+                  <span>Skema ini belum menjadi gambar kerja. Verifikasi dimensi, struktur, dan MEP dengan tenaga ahli.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="cols-side" id="fp-2">
+              <div class="card plan-card">
+                <div class="plan-toolbar">
+                  <div>
+                    <h2 class="card-title">Denah lantai 2</h2>
+                    <p class="small muted" style="margin:2px 0 0">Kamar, ruang keluarga, dan balkon · skala 1:100</p>
+                  </div>
+                  <div class="row-wrap">
+                    <span class="badge badge-neutral">9 × 16 m</span>
+                    <button class="icon-btn" type="button" aria-label="Perbesar denah"><svg class="icon"><use href="#i-search"/></svg></button>
+                    <button class="icon-btn" type="button" aria-label="Unduh denah"><svg class="icon"><use href="#i-download"/></svg></button>
+                  </div>
+                </div>
+
+                <div class="plan-canvas">
+                  <svg viewBox="0 0 720 480" role="img" aria-label="Denah lantai dua">
+                    <rect x="60" y="60" width="600" height="340" fill="#fff" stroke="#102a43" stroke-width="2.5"/>
+                    <rect x="61" y="61" width="239" height="168" fill="#f8fafc"/>
+                    <rect x="61" y="231" width="239" height="168" fill="#f8fafc"/>
+                    <rect x="301" y="61" width="199" height="168" fill="#ecfdf5"/>
+                    <rect x="501" y="61" width="158" height="84" fill="#e0f2fe"/>
+                    <rect x="501" y="146" width="158" height="84" fill="#f1f5f9"/>
+                    <rect x="301" y="231" width="199" height="168" fill="#ecfdf5"/>
+                    <rect x="501" y="231" width="158" height="168" fill="#f1f5f9"/>
+
+                    <path d="M300 60v340M500 60v340M60 230h600M500 145h160" fill="none" stroke="#102a43" stroke-width="2"/>
+
+                    <rect x="90" y="130" width="112" height="72" rx="5" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <path d="M90 146h112" stroke="#cbd5e1"/>
+                    <rect x="78" y="82" width="36" height="62" rx="3" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <rect x="90" y="304" width="94" height="54" rx="5" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <path d="M90 318h94" stroke="#cbd5e1"/>
+
+                    <rect x="330" y="92" width="118" height="28" rx="7" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+                    <path d="M350 92v28M390 92v28M430 92v28" stroke="#cbd5e1"/>
+                    <circle cx="390" cy="160" r="16" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <rect x="330" y="188" width="70" height="8" rx="3" fill="none" stroke="#94a3b8" stroke-width="1.1"/>
+
+                    <rect x="520" y="72" width="30" height="30" rx="4" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <ellipse cx="610" cy="92" rx="11" ry="15" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <circle cx="610" cy="72" r="6" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                    <rect x="516" y="158" width="128" height="18" rx="3" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+                    <rect x="516" y="194" width="58" height="24" rx="3" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                    <path d="M310 386h180" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="5 4"/>
+                    <circle cx="330" cy="360" r="10" fill="#d1fae5" stroke="#16a36a" stroke-width="1.2"/>
+                    <circle cx="458" cy="356" r="12" fill="#d1fae5" stroke="#16a36a" stroke-width="1.2"/>
+                    <rect x="380" y="258" width="52" height="22" rx="5" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+
+                    <path d="M516 248h128M516 270h128M516 292h128M516 314h128M516 336h128M516 358h128M516 380h128" stroke="#cbd5e1" stroke-width="1.1"/>
+                    <path d="M580 248v154M580 402l-8-14M580 402l8-14" stroke="#94a3b8" stroke-width="1.1"/>
+
+                    <text x="180" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Kamar Utama</text>
+                    <text x="180" y="114" text-anchor="middle" font-size="8" fill="#64748b">3,5 × 4 m</text>
+                    <text x="180" y="270" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Kamar 3</text>
+                    <text x="180" y="283" text-anchor="middle" font-size="8" fill="#64748b">2,5 × 4 m</text>
+                    <text x="400" y="150" text-anchor="middle" font-size="11" font-weight="700" fill="#102a43">Ruang Keluarga</text>
+                    <text x="400" y="163" text-anchor="middle" font-size="8" fill="#64748b">3 × 4 m</text>
+                    <text x="580" y="92" text-anchor="middle" font-size="10" font-weight="700" fill="#102a43">KM Utama</text>
+                    <text x="580" y="104" text-anchor="middle" font-size="8" fill="#64748b">2 × 2 m</text>
+                    <text x="590" y="182" text-anchor="middle" font-size="10" font-weight="700" fill="#102a43">Walk-in Closet</text>
+                    <text x="590" y="194" text-anchor="middle" font-size="8" fill="#64748b">2 × 2 m</text>
+                    <text x="400" y="300" text-anchor="middle" font-size="11" font-weight="700" fill="#0f7a4f">Balkon</text>
+                    <text x="400" y="313" text-anchor="middle" font-size="8" fill="#64748b">2 × 4 m · railing kaca</text>
+                    <text x="580" y="286" text-anchor="middle" font-size="10" font-weight="700" fill="#102a43">Tangga</text>
+                    <text x="580" y="298" text-anchor="middle" font-size="8" fill="#64748b">turun ke lantai 1</text>
+
+                    <path d="M688 76v42M688 76l-6 12M688 76l6 12" fill="none" stroke="#64748b" stroke-width="1.3"/>
+                    <text x="688" y="68" text-anchor="middle" font-size="8" font-weight="700" fill="#64748b">U</text>
+                    <path d="M60 432h75M60 428v8M135 428v8" stroke="#94a3b8" stroke-width="1.2"/>
+                    <text x="97" y="448" text-anchor="middle" font-size="8" fill="#64748b">5 meter</text>
+                  </svg>
+                </div>
+
+                <div class="plan-legend">
+                  <span><i style="background:#ecfdf5;border:1px solid #a7f3d0"></i>Ruang bersama</span>
+                  <span><i style="background:#f8fafc;border:1px solid #e2e8f0"></i>Kamar</span>
+                  <span><i style="background:#e0f2fe;border:1px solid #bae6fd"></i>Kamar mandi</span>
+                  <span><i style="background:#f1f5f9;border:1px solid #cbd5e1"></i>Sirkulasi</span>
+                </div>
+              </div>
+
+              <div class="stack">
+                <div class="card card-pad">
+                  <div class="row-between">
+                    <h2 class="card-title">Ruang lantai 2</h2>
+                    <span class="badge badge-neutral">7 ruang</span>
+                  </div>
+                  <div class="room-list mt-6">
+                    <div class="room-row"><span class="room-dot" style="background:#e2e8f0"></span><strong>Kamar utama</strong><span class="dim">3,5 × 4 m</span><span class="area">14 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#f1f5f9;border:1px solid #cbd5e1"></span><strong>Walk-in closet</strong><span class="dim">2 × 2 m</span><span class="area">4 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#bae6fd"></span><strong>KM utama</strong><span class="dim">2 × 2 m</span><span class="area">4 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#e2e8f0"></span><strong>Kamar 3</strong><span class="dim">2,5 × 4 m</span><span class="area">10 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#a7f3d0"></span><strong>Ruang keluarga</strong><span class="dim">3 × 4 m</span><span class="area">12 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#d1fae5"></span><strong>Balkon</strong><span class="dim">2 × 4 m</span><span class="area">8 m²</span></div>
+                    <div class="room-row"><span class="room-dot" style="background:#f1f5f9;border:1px solid #cbd5e1"></span><strong>Tangga</strong><span class="dim">2 × 4 m</span><span class="area">8 m²</span></div>
+                  </div>
+                  <div class="area-summary">
+                    <div><span>Luas bersih</span><strong>54 m²</strong></div>
+                    <div><span>Sirkulasi &amp; dinding</span><strong>6 m²</strong></div>
+                    <div><span>Total lantai 2</span><strong>60 m²</strong></div>
+                  </div>
+                </div>
+
+                <div class="card card-pad">
+                  <h2 class="card-title">Catatan desain</h2>
+                  <div class="plan-note mt-6" style="border-color:#a7f3d0;background:var(--brand-soft);color:var(--brand-strong)">
+                    <svg class="icon"><use href="#i-check-circle"/></svg>
+                    <span>Balkon menghadap utara, kamar utama mendapat cahaya pagi tidak langsung, dan tangga memisahkan area privat dari ruang keluarga.</span>
+                  </div>
+                  <div class="area-summary" style="background:transparent;padding:0;margin-top:9px">
+                    <div><span>Railing balkon</span><strong>Kaca tempered</strong></div>
+                    <div><span>Lantai</span><strong>Vinyl oak</strong></div>
+                    <div><span>Langit-langit</span><strong>Gypsum 2,8 m</strong></div>
+                    <div><span>AC</span><strong>2 unit split</strong></div>
+                  </div>
+                </div>
+
+                <div class="card card-pad">
+                  <h2 class="card-title">Sinkronisasi denah</h2>
+                  <p class="small muted" style="margin:3px 0 8px;line-height:1.5">Denah lantai 2 mengikuti struktur dan tangga lantai 1.</p>
+                  <a class="btn btn-outline btn-block btn-sm" href="#construction"><svg class="icon"><use href="#i-building"/></svg> Lihat progres struktur</a>
+                </div>
+
+                <div class="plan-note">
+                  <svg class="icon"><use href="#i-alert"/></svg>
+                  <span>Gambar ini skematik dan belum menggantikan gambar kerja arsitektur, struktur, dan MEP.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= BUDGET ============================= -->
+      <section class="view" id="budget" aria-labelledby="budget-title">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Budget &amp; RAB</p>
+            <h1 id="budget-title">Anggaran proyek</h1>
+            <p class="page-sub">Rincian biaya, realisasi, dan peluang penghematan untuk Rumah Minimalis 2 Lantai.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline" type="button">
+              <svg class="icon"><use href="#i-download"/></svg>
+              CSV
+            </button>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-file"/></svg>
+              Unduh RAB PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="budget-hero">
+          <div class="budget-callout">
+            <p class="eyebrow">Total anggaran</p>
+            <h2 class="money">Rp450.000.000</h2>
+            <p>Rumah Minimalis 2 Lantai · 3 fase · harga Desember 2026</p>
+            <div class="budget-split">
+              <div><span>Terserap</span><strong class="money">Rp282.000.000</strong></div>
+              <div><span>Sisa</span><strong class="money">Rp168.000.000</strong></div>
+              <div><span>Efisiensi AI</span><strong>92%</strong></div>
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div class="row-between">
+              <h2 class="card-title">Kesehatan anggaran</h2>
+              <span class="badge badge-success"><span class="dot"></span>Aman</span>
+            </div>
+            <p class="small muted" style="margin:3px 0 9px;line-height:1.5">Realisasi masih 62,7% dari total anggaran.</p>
+            <div class="progress"><span style="width:62.7%"></span></div>
+            <div class="row-between" style="margin-top:4px">
+              <span class="small muted">Terpakai Rp282 jt</span>
+              <strong style="font-size:10px;color:var(--navy)">62,7%</strong>
+            </div>
+            <div class="cat-list mt-10">
+              <div class="cat-row">
+                <span>Kontingensi</span>
+                <div class="progress"><span style="width:100%"></span></div>
+                <strong>Rp21,4 jt</strong>
+              </div>
+              <div class="cat-row">
+                <span>Overbudget risk</span>
+                <div class="progress"><span class="amber" style="width:18%"></span></div>
+                <strong>Rendah</strong>
+              </div>
+              <div class="cat-row">
+                <span>Potensi hemat</span>
+                <div class="progress"><span style="width:8%"></span></div>
+                <strong>Rp18,5 jt</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2 mt-14">
+          <div class="card card-pad">
+            <div class="row-between">
+              <h2 class="card-title">Komposisi RAB</h2>
+              <span class="badge badge-neutral">7 kategori</span>
+            </div>
+            <p class="small muted" style="margin:3px 0 9px">Distribusi biaya berdasarkan pekerjaan.</p>
+
+            <div class="stack-bar" aria-label="Komposisi RAB">
+              <span style="width:32%;background:var(--navy)"></span>
+              <span style="width:43%;background:var(--brand)"></span>
+              <span style="width:11%;background:var(--blue)"></span>
+              <span style="width:7%;background:#64748b"></span>
+              <span style="width:7%;background:#f59e0b"></span>
+            </div>
+            <div class="legend">
+              <span><i style="background:var(--navy)"></i><b>Rp142 jt</b> struktur</span>
+              <span><i style="background:var(--brand)"></i><b>Rp194,35 jt</b> dinding &amp; lantai</span>
+              <span><i style="background:var(--blue)"></i><b>Rp48 jt</b> instalasi</span>
+              <span><i style="background:#64748b"></i><b>Rp33 jt</b> kusen</span>
+              <span><i style="background:#f59e0b"></i><b>Rp32,65 jt</b> lain-lain</span>
+            </div>
+
+            <div class="cat-list mt-10">
+              <div class="cat-row"><span>Pondasi &amp; struktur</span><div class="progress"><span style="width:32%"></span></div><strong>Rp142 jt</strong></div>
+              <div class="cat-row"><span>Dinding &amp; pengecatan</span><div class="progress"><span style="width:27%"></span></div><strong>Rp119,35 jt</strong></div>
+              <div class="cat-row"><span>Lantai &amp; finishing</span><div class="progress"><span class="amber" style="width:17%"></span></div><strong>Rp75 jt</strong></div>
+              <div class="cat-row"><span>Instalasi listrik &amp; air</span><div class="progress"><span class="navy" style="width:11%"></span></div><strong>Rp48 jt</strong></div>
+              <div class="cat-row"><span>Kusen, pintu, jendela</span><div class="progress"><span style="width:7%"></span></div><strong>Rp33 jt</strong></div>
+              <div class="cat-row"><span>Persiapan &amp; pengukuran</span><div class="progress"><span style="width:2%"></span></div><strong>Rp8,5 jt</strong></div>
+              <div class="cat-row"><span>Taman &amp; area luar</span><div class="progress"><span class="amber" style="width:5%"></span></div><strong>Rp24,15 jt</strong></div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card card-pad">
+              <div class="row-between">
+                <h2 class="card-title">Optimasi AI</h2>
+                <span class="badge badge-success">Hemat Rp18,5 jt</span>
+              </div>
+              <p class="small muted" style="margin:3px 0 8px;line-height:1.5">Budget Optimization Agent mengusulkan tiga perubahan tanpa mengurangi struktur utama.</p>
+              <div class="doc-row">
+                <span class="doc-ico green"><svg class="icon"><use href="#i-check"/></svg></span>
+                <div class="grow"><strong>Ganti keramik 60×60 ke 40×40</strong><span>Hemat Rp7.200.000 · finishing lebih sederhana</span></div>
+              </div>
+              <div class="doc-row">
+                <span class="doc-ico green"><svg class="icon"><use href="#i-check"/></svg></span>
+                <div class="grow"><strong>Kusen aluminium lokal</strong><span>Hemat Rp6.800.000 · kualitas setara</span></div>
+              </div>
+              <div class="doc-row">
+                <span class="doc-ico green"><svg class="icon"><use href="#i-check"/></svg></span>
+                <div class="grow"><strong>Tunda taman belakang</strong><span>Hemat Rp4.500.000 · dikerjakan tahun depan</span></div>
+              </div>
+              <div class="row-wrap mt-10">
+                <a class="btn btn-primary btn-sm" href="#ai-workspace"><svg class="icon"><use href="#i-sparkles"/></svg> Tinjau di AI</a>
+                <button class="btn btn-outline btn-sm" type="button">Terapkan</button>
+              </div>
+            </div>
+
+            <div class="budget-note">
+              <svg class="icon"><use href="#i-alert"/></svg>
+              <span>RAB dan realisasi adalah simulasi. Harga material aktual dapat berubah dan perlu diverifikasi sebelum tender.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card table-card mt-14">
+          <div class="row-between" style="padding:11px 13px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px">
+            <div>
+              <h2 class="card-title">RAB &amp; realisasi</h2>
+              <p class="small muted" style="margin:2px 0 0">Terakhir diperbarui kemarin · 7 kategori</p>
+            </div>
+            <div class="filters">
+              <button class="filter is-active" type="button">Semua</button>
+              <button class="filter" type="button">Struktur</button>
+              <button class="filter" type="button">Finishing</button>
+              <button class="filter" type="button">MEP</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Pekerjaan</th>
+                  <th class="num">RAB</th>
+                  <th class="num">Terpakai</th>
+                  <th class="num">Sisa</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="strong">Persiapan &amp; pengukuran<span class="sub">Bouwplank, direksi keet, bongkaran</span></td>
+                  <td class="num">Rp8.500.000</td>
+                  <td class="num">Rp8.500.000</td>
+                  <td class="num">Rp0</td>
+                  <td><span class="badge badge-success">Selesai</span></td>
+                </tr>
+                <tr>
+                  <td class="strong">Pondasi &amp; struktur<span class="sub">Pondasi, sloof, kolom, plat lantai</span></td>
+                  <td class="num">Rp142.000.000</td>
+                  <td class="num">Rp142.000.000</td>
+                  <td class="num">Rp0</td>
+                  <td><span class="badge badge-success">Selesai</span></td>
+                </tr>
+                <tr>
+                  <td class="strong">Dinding &amp; pengecatan<span class="sub">Bata ringan, plester, cat</span></td>
+                  <td class="num">Rp119.350.000</td>
+                  <td class="num">Rp60.000.000</td>
+                  <td class="num">Rp59.350.000</td>
+                  <td><span class="badge badge-warning">Berjalan</span></td>
+                </tr>
+                <tr>
+                  <td class="strong">Kusen, pintu, jendela<span class="sub">Aluminium, kaca, hardware</span></td>
+                  <td class="num">Rp33.000.000</td>
+                  <td class="num">Rp20.000.000</td>
+                  <td class="num">Rp13.000.000</td>
+                  <td><span class="badge badge-warning">Berjalan</span></td>
+                </tr>
+                <tr>
+                  <td class="strong">Instalasi listrik &amp; air<span class="sub">Titik lampu, plumbing, pompa</span></td>
+                  <td class="num">Rp48.000.000</td>
+                  <td class="num">Rp30.000.000</td>
+                  <td class="num">Rp18.000.000</td>
+                  <td><span class="badge badge-warning">Berjalan</span></td>
+                </tr>
+                <tr>
+                  <td class="strong">Lantai &amp; finishing<span class="sub">Keramik, granit, plint, railing</span></td>
+                  <td class="num">Rp75.000.000</td>
+                  <td class="num">Rp21.500.000</td>
+                  <td class="num">Rp53.500.000</td>
+                  <td><span class="badge badge-neutral">Menunggu</span></td>
+                </tr>
+                <tr>
+                  <td class="strong">Taman &amp; area luar<span class="sub">Paving, taman, pagar</span></td>
+                  <td class="num">Rp24.150.000</td>
+                  <td class="num">Rp0</td>
+                  <td class="num">Rp24.150.000</td>
+                  <td><span class="badge badge-neutral">Menunggu</span></td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td class="num">Rp450.000.000</td>
+                  <td class="num">Rp282.000.000</td>
+                  <td class="num">Rp168.000.000</td>
+                  <td><span class="badge badge-success">62,7%</span></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span>Realisasi dihitung dari progres tiap fase konstruksi.</span>
+            <span>RAB indikatif · bukan dokumen tender final</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= CONSTRUCTION ============================= -->
+      <section class="view" id="construction" aria-labelledby="construction-title">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Construction</p>
+            <h1 id="construction-title">Konstruksi &amp; progres</h1>
+            <p class="page-sub">Pantau jadwal, serapan anggaran, dan dokumentasi lapangan Rumah Minimalis 2 Lantai.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline" type="button">
+              <svg class="icon"><use href="#i-file"/></svg>
+              Laporan mingguan
+            </button>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-edit"/></svg>
+              Update progres
+            </button>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card stat">
+            <div class="stat-top">
+              <span class="stat-icon"><svg class="icon"><use href="#i-building"/></svg></span>
+              <span class="badge badge-warning">Fase 2</span>
+            </div>
+            <p class="stat-value">55%</p>
+            <p class="stat-label">Progres berbobot</p>
+            <span class="stat-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> +12% minggu ini</span>
+          </div>
+          <div class="card stat">
+            <div class="stat-top">
+              <span class="stat-icon blue"><svg class="icon"><use href="#i-money"/></svg></span>
+            </div>
+            <p class="stat-value">Rp282 jt</p>
+            <p class="stat-label">Anggaran terserap</p>
+            <span class="stat-trend flat">62,7% dari Rp450 jt</span>
+          </div>
+          <div class="card stat">
+            <div class="stat-top">
+              <span class="stat-icon amber"><svg class="icon"><use href="#i-calendar"/></svg></span>
+            </div>
+            <p class="stat-value">42</p>
+            <p class="stat-label">Hari berjalan</p>
+            <span class="stat-trend flat">Target 6 bulan</span>
+          </div>
+          <div class="card stat">
+            <div class="stat-top">
+              <span class="stat-icon navy"><svg class="icon"><use href="#i-check-circle"/></svg></span>
+            </div>
+            <p class="stat-value">0</p>
+            <p class="stat-label">Insiden keselamatan</p>
+            <span class="stat-trend">Aman</span>
+          </div>
+        </div>
+
+        <div class="card gantt-card mt-14">
+          <div class="row-between" style="padding:11px 13px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px">
+            <div>
+              <h2 class="card-title">Jadwal konstruksi</h2>
+              <p class="small muted" style="margin:2px 0 0">6 bulan · 3 fase · progres per 9 Desember 2026</p>
+            </div>
+            <div class="row-wrap">
+              <span class="badge badge-success">Selesai</span>
+              <span class="badge badge-warning">Berjalan</span>
+              <span class="badge badge-neutral">Menunggu</span>
+            </div>
+          </div>
+
+          <div class="gantt">
+            <div class="gantt-months">
+              <div>Fase</div>
+              <div><span>Nov</span><span>Des</span><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span></div>
+            </div>
+
+            <div class="gantt-row">
+              <div class="gantt-label"><strong>Struktur Dasar</strong><span>Rp150 jt · selesai</span></div>
+              <div class="gantt-lane"><span class="gantt-bar" style="left:0;width:33.3%">100%</span></div>
+            </div>
+            <div class="gantt-row">
+              <div class="gantt-label"><strong>Pengembangan Lantai Dua</strong><span>Rp180 jt · berjalan</span></div>
+              <div class="gantt-lane"><span class="gantt-bar amber" style="left:33.3%;width:33.3%">65%</span></div>
+            </div>
+            <div class="gantt-row">
+              <div class="gantt-label"><strong>Finishing</strong><span>Rp120 jt · menunggu</span></div>
+              <div class="gantt-lane"><span class="gantt-bar soft" style="left:66.6%;width:33.3%">Rencana</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3 mt-14">
+          <div class="card phase-card">
+            <div class="phase-head">
+              <div><strong>Struktur Dasar</strong><span>Pondasi, sloof, kolom, lantai dasar</span></div>
+              <span class="badge badge-success">Selesai</span>
+            </div>
+            <div class="phase-meta">
+              <span><svg class="icon"><use href="#i-calendar"/></svg> 4 Nov – 2 Des</span>
+              <span><svg class="icon"><use href="#i-money"/></svg> Rp150 jt</span>
+            </div>
+            <div class="phase-foot">
+              <div class="progress grow"><span style="width:100%"></span></div>
+              <strong style="font-size:10px;color:var(--navy)">100%</strong>
+            </div>
+            <div class="row-wrap mt-10">
+              <button class="btn btn-outline btn-sm" type="button"><svg class="icon"><use href="#i-image"/></svg> Foto</button>
+              <button class="btn btn-ghost btn-sm" type="button">Detail</button>
+            </div>
+          </div>
+
+          <div class="card phase-card" style="border-color:#fde68a;box-shadow:0 0 0 1px #fef3c7">
+            <div class="phase-head">
+              <div><strong>Pengembangan Lantai Dua</strong><span>Kolom, plat lantai, dinding</span></div>
+              <span class="badge badge-warning">Berjalan</span>
+            </div>
+            <div class="phase-meta">
+              <span><svg class="icon"><use href="#i-calendar"/></svg> 3 Des – 18 Jan</span>
+              <span><svg class="icon"><use href="#i-money"/></svg> Rp180 jt</span>
+            </div>
+            <div class="phase-foot">
+              <div class="progress grow"><span class="amber" style="width:65%"></span></div>
+              <strong style="font-size:10px;color:var(--navy)">65%</strong>
+            </div>
+            <div class="row-wrap mt-10">
+              <button class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-edit"/></svg> Update progres</button>
+              <span class="small muted" style="align-self:center">Sisa 40 hari</span>
+            </div>
+          </div>
+
+          <div class="card phase-card">
+            <div class="phase-head">
+              <div><strong>Finishing</strong><span>Plester, cat, lantai, instalasi</span></div>
+              <span class="badge badge-neutral">Menunggu</span>
+            </div>
+            <div class="phase-meta">
+              <span><svg class="icon"><use href="#i-calendar"/></svg> 19 Jan – 19 Mar</span>
+              <span><svg class="icon"><use href="#i-money"/></svg> Rp120 jt</span>
+            </div>
+            <div class="phase-foot">
+              <div class="progress grow"><span style="width:0"></span></div>
+              <strong style="font-size:10px;color:var(--navy)">0%</strong>
+            </div>
+            <div class="row-wrap mt-10">
+              <button class="btn btn-outline btn-sm" type="button">Rencanakan</button>
+              <span class="small muted" style="align-self:center">Menunggu fase 2</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cols-side mt-14">
+          <div class="card card-pad">
+            <div class="row-between">
+              <div>
+                <h2 class="card-title">Dokumentasi lapangan</h2>
+                <p class="small muted" style="margin:2px 0 0">4 foto terbaru · minggu ke-6</p>
+              </div>
+              <button class="btn btn-outline btn-sm" type="button"><svg class="icon"><use href="#i-camera"/></svg> Unggah</button>
+            </div>
+            <div class="gallery mt-10">
+              <div class="shot">
+                <svg class="icon"><use href="#i-image"/></svg>
+                <span>Pondasi &amp; sloof</span>
+                <time>18 Nov</time>
+              </div>
+              <div class="shot">
+                <svg class="icon"><use href="#i-image"/></svg>
+                <span>Plat lantai</span>
+                <time>5 Des</time>
+              </div>
+              <div class="shot">
+                <svg class="icon"><use href="#i-image"/></svg>
+                <span>Dinding lantai 2</span>
+                <time>8 Des</time>
+              </div>
+              <div class="shot">
+                <svg class="icon"><use href="#i-image"/></svg>
+                <span>Tampak depan</span>
+                <time>9 Des</time>
+              </div>
+            </div>
+            <div class="plan-note mt-10" style="border-color:#e2e8f0;background:#f8fafc;color:var(--muted)">
+              <svg class="icon"><use href="#i-camera"/></svg>
+              <span>Foto pada prototipe ini adalah placeholder. Di aplikasi nyata, foto diunggah ke storage dan ditautkan ke fase.</span>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card card-pad">
+              <div class="row-between">
+                <h2 class="card-title">Catatan lapangan</h2>
+                <button class="btn btn-ghost btn-sm" type="button"><svg class="icon"><use href="#i-plus"/></svg> Tambah</button>
+              </div>
+              <div class="mt-6">
+                <div class="activity">
+                  <span class="activity-ico green"><svg class="icon"><use href="#i-check-circle"/></svg></span>
+                  <div class="grow">
+                    <p>Pengecoran plat lantai selesai, mutu beton K-300 sesuai spesifikasi.</p>
+                    <time>5 Des · Pengawas lapangan</time>
+                  </div>
+                </div>
+                <div class="activity">
+                  <span class="activity-ico amber"><svg class="icon"><use href="#i-building"/></svg></span>
+                  <div class="grow">
+                    <p>Dinding bata ringan lantai dua mencapai 65%, stok material cukup 3 hari.</p>
+                    <time>8 Des · Mandor</time>
+                  </div>
+                </div>
+                <div class="activity">
+                  <span class="activity-ico"><svg class="icon"><use href="#i-check"/></svg></span>
+                  <div class="grow">
+                    <p>Pemeriksaan QA struktur selesai tanpa temuan kritis.</p>
+                    <time>9 Des · Quality Assurance</time>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-pad">
+              <h2 class="card-title">Risiko jadwal</h2>
+              <div class="plan-note mt-6">
+                <svg class="icon"><use href="#i-alert"/></svg>
+                <span>Hujan diperkirakan meningkat akhir Desember. Siapkan terpal dan percepat pekerjaan dinding luar.</span>
+              </div>
+              <div class="area-summary">
+                <div><span>Cuaca</span><strong>Hujan sedang</strong></div>
+                <div><span>Buffer jadwal</span><strong>7 hari</strong></div>
+                <div><span>Material kritis</span><strong>Bata ringan</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= REPORTS ============================= -->
+      <section class="view" id="reports" aria-labelledby="reports-title">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Reports</p>
+            <h1 id="reports-title">Laporan proyek</h1>
+            <p class="page-sub">Unduh ringkasan progres, RAB, dan hasil pemeriksaan kualitas dalam satu tempat.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline" type="button">
+              <svg class="icon"><use href="#i-calendar"/></svg>
+              Jadwalkan
+            </button>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-plus"/></svg>
+              Buat laporan
+            </button>
+          </div>
+        </div>
+
+        <div class="report-hero">
+          <div>
+            <span class="badge badge-success" style="background:rgba(52,211,153,.16);color:#a7f3d0"><span class="dot" style="background:#34d399"></span>Terbaru</span>
+            <h2>Laporan mingguan #14 sudah siap</h2>
+            <p>Progres konstruksi, serapan anggaran, dokumentasi lapangan, dan risiko jadwal untuk periode 2–8 Desember 2026.</p>
+          </div>
+          <div class="row-wrap">
+            <button class="btn btn-outline" type="button" style="border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff">
+              <svg class="icon"><use href="#i-eye"/></svg>
+              Pratinjau
+            </button>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-download"/></svg>
+              Unduh PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="grid-4 mt-14">
+          <div class="card stat">
+            <p class="stat-label">Total laporan</p>
+            <p class="stat-value">12</p>
+            <span class="stat-trend flat">Sejak proyek dimulai</span>
+          </div>
+          <div class="card stat">
+            <p class="stat-label">Bulan ini</p>
+            <p class="stat-value">4</p>
+            <span class="stat-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> +1 dari November</span>
+          </div>
+          <div class="card stat">
+            <p class="stat-label">Terakhir dibuat</p>
+            <p class="stat-value">Kemarin</p>
+            <span class="stat-trend flat">Oleh sistem otomatis</span>
+          </div>
+          <div class="card stat">
+            <p class="stat-label">Format</p>
+            <p class="stat-value">PDF · CSV</p>
+            <span class="stat-trend flat">Siap cetak A4</span>
+          </div>
+        </div>
+
+        <div class="cols-side mt-14">
+          <div class="card table-card">
+            <div class="row-between" style="padding:11px 13px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px">
+              <div>
+                <h2 class="card-title">Daftar laporan</h2>
+                <p class="small muted" style="margin:2px 0 0">12 dokumen · 4,8 MB</p>
+              </div>
+              <div class="filters">
+                <button class="filter is-active" type="button">Semua</button>
+                <button class="filter" type="button">Mingguan</button>
+                <button class="filter" type="button">RAB</button>
+                <button class="filter" type="button">QA</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Laporan</th>
+                    <th>Jenis</th>
+                    <th>Periode</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="strong">Laporan mingguan #14<span class="sub">Progres konstruksi</span></td>
+                    <td><span class="badge badge-neutral">Mingguan</span></td>
+                    <td>2–8 Des 2026</td>
+                    <td><span class="badge badge-success">Siap</span></td>
+                    <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td class="strong">RAB final &amp; optimasi<span class="sub">Termasuk hemat Rp18,5 jt</span></td>
+                    <td><span class="badge badge-info">RAB</span></td>
+                    <td>Des 2026</td>
+                    <td><span class="badge badge-success">Siap</span></td>
+                    <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td class="strong">Laporan QA struktur<span class="sub">Pemeriksaan plat lantai</span></td>
+                    <td><span class="badge badge-warning">QA</span></td>
+                    <td>5 Des 2026</td>
+                    <td><span class="badge badge-success">Siap</span></td>
+                    <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td class="strong">Laporan mingguan #13<span class="sub">Progres konstruksi</span></td>
+                    <td><span class="badge badge-neutral">Mingguan</span></td>
+                    <td>25 Nov–1 Des</td>
+                    <td><span class="badge badge-success">Siap</span></td>
+                    <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td class="strong">Ringkasan proyek<span class="sub">Analisis &amp; denah</span></td>
+                    <td><span class="badge badge-info">Ringkasan</span></td>
+                    <td>Nov 2026</td>
+                    <td><span class="badge badge-success">Siap</span></td>
+                    <td class="actions"><button class="icon-btn" type="button" aria-label="Unduh"><svg class="icon"><use href="#i-download"/></svg></button></td>
+                  </tr>
+                  <tr>
+                    <td class="strong">Laporan mingguan #15<span class="sub">Dijadwalkan otomatis</span></td>
+                    <td><span class="badge badge-neutral">Mingguan</span></td>
+                    <td>9–15 Des 2026</td>
+                    <td><span class="badge badge-warning">Dijadwalkan</span></td>
+                    <td class="actions"><button class="icon-btn" type="button" aria-label="Lihat jadwal"><svg class="icon"><use href="#i-clock"/></svg></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="table-foot">
+              <span>Menampilkan 6 dari 12 laporan</span>
+              <div class="pagination">
+                <button class="page-btn" type="button" aria-label="Sebelumnya"><svg class="icon"><use href="#i-chev-left"/></svg></button>
+                <button class="page-btn is-active" type="button">1</button>
+                <button class="page-btn" type="button">2</button>
+                <button class="page-btn" type="button" aria-label="Berikutnya"><svg class="icon"><use href="#i-chev-right"/></svg></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card card-pad">
+              <div class="row-between">
+                <h2 class="card-title">Pratinjau laporan</h2>
+                <span class="badge badge-neutral">A4</span>
+              </div>
+
+              <div class="preview-sheet">
+                <div class="preview-brand">
+                  <span class="brand-mark">RT</span>
+                  Rumah Tumbuh AI
+                </div>
+                <h3 class="preview-title">Laporan Mingguan #14</h3>
+                <p class="preview-sub">Rumah Minimalis 2 Lantai · 2–8 Desember 2026</p>
+                <div class="preview-lines"><i></i><i></i><i></i><i></i></div>
+                <div class="preview-grid">
+                  <div><span>Progres</span><strong>55%</strong></div>
+                  <div><span>Terserap</span><strong>Rp282 jt</strong></div>
+                  <div><span>Insiden</span><strong>0</strong></div>
+                </div>
+                <div class="preview-lines" style="margin-top:12px"><i></i><i></i><i></i></div>
+              </div>
+
+              <div class="row-wrap mt-10">
+                <button class="btn btn-primary btn-sm" type="button"><svg class="icon"><use href="#i-download"/></svg> Unduh PDF</button>
+                <button class="btn btn-outline btn-sm" type="button"><svg class="icon"><use href="#i-eye"/></svg> Buka</button>
+                <button class="btn btn-ghost btn-sm" type="button">Bagikan</button>
+              </div>
+            </div>
+
+            <div class="card card-pad">
+              <h2 class="card-title">Jadwal otomatis</h2>
+              <div class="setting-row">
+                <div><strong>Laporan mingguan</strong><p>Setiap Senin, 08.00 WIB.</p></div>
+                <label class="switch"><input type="checkbox" checked aria-label="Aktifkan laporan mingguan"><span></span></label>
+              </div>
+              <div class="setting-row">
+                <div><strong>Ringkasan bulanan</strong><p>Tanggal 1 setiap bulan.</p></div>
+                <label class="switch"><input type="checkbox" checked aria-label="Aktifkan ringkasan bulanan"><span></span></label>
+              </div>
+              <div class="setting-row">
+                <div><strong>Kirim ke email</strong><p>raka@rumahtumbuh.ai</p></div>
+                <label class="switch"><input type="checkbox" aria-label="Kirim ke email"><span></span></label>
+              </div>
+              <button class="btn btn-outline btn-block btn-sm mt-10" type="button">Simpan preferensi</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= NOTIFICATIONS ============================= -->
+      <section class="view" id="notifications" aria-labelledby="notif-title">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Notifikasi</p>
+            <h1 id="notif-title">Semua notifikasi</h1>
+            <p class="page-sub">Pembaruan proyek, anggaran, laporan, dan aktivitas agen AI dalam satu daftar.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline" type="button">
+              <svg class="icon"><use href="#i-settings"/></svg>
+              Preferensi
+            </button>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-check"/></svg>
+              Tandai semua dibaca
+            </button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="filters" aria-label="Filter notifikasi">
+            <button class="filter is-active" type="button">Semua <span class="muted">5</span></button>
+            <button class="filter" type="button">Belum dibaca <span class="muted">2</span></button>
+            <button class="filter" type="button">Proyek</button>
+            <button class="filter" type="button">Anggaran</button>
+            <button class="filter" type="button">Laporan</button>
+          </div>
+          <div class="grow"></div>
+          <span class="small muted">Terbaru lebih dulu</span>
+        </div>
+
+        <div class="cols-side">
+          <div class="card notif-page">
+            <div class="notif-page-item unread">
+              <span class="activity-ico green"><svg class="icon"><use href="#i-check-circle"/></svg></span>
+              <div class="grow">
+                <strong>Analisis proyek selesai</strong>
+                <p>Rumah Minimalis 2 Lantai telah melewati pemeriksaan kualitas dengan keyakinan 92%.</p>
+                <time>1 jam lalu · Proyek</time>
+              </div>
+              <button class="icon-btn" type="button" aria-label="Tandai sudah dibaca"><svg class="icon"><use href="#i-check"/></svg></button>
+            </div>
+            <div class="notif-page-item unread">
+              <span class="activity-ico amber"><svg class="icon"><use href="#i-wallet"/></svg></span>
+              <div class="grow">
+                <strong>Optimasi anggaran tersedia</strong>
+                <p>Budget Optimization Agent menemukan potensi penghematan Rp18.500.000 tanpa mengubah struktur utama.</p>
+                <time>3 jam lalu · Anggaran</time>
+              </div>
+              <button class="icon-btn" type="button" aria-label="Tandai sudah dibaca"><svg class="icon"><use href="#i-check"/></svg></button>
+            </div>
+            <div class="notif-page-item">
+              <span class="activity-ico"><svg class="icon"><use href="#i-file"/></svg></span>
+              <div class="grow">
+                <strong>Laporan mingguan siap</strong>
+                <p>Ringkasan progres konstruksi minggu ke-14 sudah dapat diunduh dalam format PDF.</p>
+                <time>Kemarin · Laporan</time>
+              </div>
+              <a class="btn btn-ghost btn-sm" href="#reports">Buka</a>
+            </div>
+            <div class="notif-page-item">
+              <span class="activity-ico green"><svg class="icon"><use href="#i-building"/></svg></span>
+              <div class="grow">
+                <strong>Progres fase diperbarui</strong>
+                <p>Pengembangan Lantai Dua naik dari 58% menjadi 65%. Sisa anggaran fase Rp48 juta.</p>
+                <time>2 hari lalu · Konstruksi</time>
+              </div>
+              <a class="btn btn-ghost btn-sm" href="#construction">Lihat</a>
+            </div>
+            <div class="notif-page-item">
+              <span class="activity-ico"><svg class="icon"><use href="#i-folder"/></svg></span>
+              <div class="grow">
+                <strong>Proyek baru dibuat</strong>
+                <p>Rumah Keluarga Bogor ditambahkan dengan 3 fase konstruksi default.</p>
+                <time>5 hari lalu · Proyek</time>
+              </div>
+              <a class="btn btn-ghost btn-sm" href="#projects">Lihat</a>
+            </div>
+            <div class="table-foot">
+              <span>Menampilkan 5 notifikasi terbaru</span>
+              <button class="btn btn-ghost btn-sm" type="button">Muat lebih banyak</button>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card card-pad">
+              <div class="row-between">
+                <h2 class="card-title">Ringkasan</h2>
+                <span class="badge badge-warning">2 baru</span>
+              </div>
+              <div class="area-summary" style="background:transparent;padding:0;margin-top:6px">
+                <div><span>Belum dibaca</span><strong>2</strong></div>
+                <div><span>Proyek</span><strong>2</strong></div>
+                <div><span>Anggaran</span><strong>1</strong></div>
+                <div><span>Laporan</span><strong>1</strong></div>
+                <div><span>Konstruksi</span><strong>1</strong></div>
+              </div>
+            </div>
+
+            <div class="card card-pad">
+              <h2 class="card-title">Preferensi notifikasi</h2>
+              <div class="setting-row">
+                <div><strong>Email</strong><p>Ringkasan harian dan laporan.</p></div>
+                <label class="switch"><input type="checkbox" checked aria-label="Notifikasi email"><span></span></label>
+              </div>
+              <div class="setting-row">
+                <div><strong>Dalam aplikasi</strong><p>Badge dan dropdown header.</p></div>
+                <label class="switch"><input type="checkbox" checked aria-label="Notifikasi dalam aplikasi"><span></span></label>
+              </div>
+              <div class="setting-row">
+                <div><strong>Peringatan anggaran</strong><p>Saat realisasi melewati 80%.</p></div>
+                <label class="switch"><input type="checkbox" checked aria-label="Peringatan anggaran"><span></span></label>
+              </div>
+              <a class="btn btn-outline btn-block btn-sm mt-10" href="#settings">Buka pengaturan</a>
+            </div>
+
+            <div class="plan-note" style="border-color:#e2e8f0;background:#f8fafc;color:var(--muted)">
+              <svg class="icon"><use href="#i-bell"/></svg>
+              <span>Status baca disimpan di SQLite dan tetap sama setelah halaman dimuat ulang.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= SETTINGS ============================= -->
+      <section class="view" id="settings" aria-labelledby="settings-title">
+        <div class="page-head">
+          <div>
+            <p class="eyebrow">Akun</p>
+            <h1 id="settings-title">Profile &amp; Settings</h1>
+            <p class="page-sub">Kelola identitas, preferensi tampilan, keamanan, dan data proyek.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-outline" type="button">
+              <svg class="icon"><use href="#i-eye"/></svg>
+              Pratinjau profil
+            </button>
+            <button class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-check"/></svg>
+              Simpan perubahan
+            </button>
+          </div>
+        </div>
+
+        <div class="profile-banner">
+          <span class="avatar avatar-lg">RP</span>
+          <div>
+            <h2>Raka Pratama</h2>
+            <p>raka@rumahtumbuh.ai · Bergabung November 2026</p>
+            <div class="row-wrap">
+              <span class="badge"><span class="dot"></span>Pemilik Proyek</span>
+              <span class="badge">3 proyek aktif</span>
+            </div>
+          </div>
+          <button class="btn btn-sm" type="button">
+            <svg class="icon"><use href="#i-camera"/></svg>
+            Ganti foto
+          </button>
+        </div>
+
+        <div class="grid-2 mt-14">
+          <div class="card form-section">
+            <div class="form-section-head">
+              <svg class="icon"><use href="#i-user"/></svg>
+              <h2>Data pribadi</h2>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label class="label" for="settings-name">Nama lengkap</label>
+                <input class="input" id="settings-name" type="text" value="Raka Pratama">
+              </div>
+              <div class="field">
+                <label class="label" for="settings-email">Email</label>
+                <input class="input" id="settings-email" type="email" value="raka@rumahtumbuh.ai">
+              </div>
+              <div class="field">
+                <label class="label" for="settings-phone">Nomor telepon</label>
+                <input class="input" id="settings-phone" type="tel" value="+62 812 3456 7890">
+              </div>
+              <div class="field">
+                <label class="label" for="settings-city">Kota</label>
+                <input class="input" id="settings-city" type="text" value="Bandung">
+              </div>
+              <div class="field full">
+                <label class="label" for="settings-bio">Bio singkat</label>
+                <textarea class="textarea" id="settings-bio">Membangun rumah keluarga bertahap, fokus pada kenyamanan dan anggaran yang sehat.</textarea>
+              </div>
+            </div>
+            <div class="row-between mt-10">
+              <span class="hint">Data ini dipakai pada header dan laporan.</span>
+              <button class="btn btn-outline btn-sm" type="button">Simpan data</button>
+            </div>
+          </div>
+
+          <div class="card form-section">
+            <div class="form-section-head">
+              <svg class="icon"><use href="#i-settings"/></svg>
+              <h2>Preferensi</h2>
+            </div>
+            <div class="pref-grid">
+              <div class="field">
+                <label class="label" for="pref-lang">Bahasa</label>
+                <select class="select" id="pref-lang" style="width:100%"><option>Bahasa Indonesia</option><option>English</option></select>
+              </div>
+              <div class="field">
+                <label class="label" for="pref-currency">Mata uang</label>
+                <select class="select" id="pref-currency" style="width:100%"><option>IDR (Rp)</option><option>USD ($)</option></select>
+              </div>
+              <div class="field">
+                <label class="label" for="pref-unit">Satuan</label>
+                <select class="select" id="pref-unit" style="width:100%"><option>Metrik (m, m²)</option><option>Imperial (ft, ft²)</option></select>
+              </div>
+              <div class="field">
+                <label class="label" for="pref-tz">Zona waktu</label>
+                <select class="select" id="pref-tz" style="width:100%"><option>WIB (GMT+7)</option><option>WITA (GMT+8)</option><option>WIT (GMT+9)</option></select>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div><strong>Format tanggal</strong><p>Contoh: 9 Desember 2026.</p></div>
+              <span class="badge badge-neutral">id-ID</span>
+            </div>
+            <div class="setting-row">
+              <div><strong>Tema</strong><p>Terang, bersih, dan fokus pada data.</p></div>
+              <span class="badge badge-success">Terang</span>
+            </div>
+            <div class="row-between mt-10">
+              <span class="hint">Preferensi berlaku di seluruh workspace.</span>
+              <button class="btn btn-outline btn-sm" type="button">Simpan preferensi</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2 mt-14">
+          <div class="card form-section">
+            <div class="form-section-head">
+              <svg class="icon"><use href="#i-bell"/></svg>
+              <h2>Notifikasi</h2>
+            </div>
+            <div class="setting-row">
+              <div><strong>Ringkasan email harian</strong><p>Aktivitas proyek dan agen AI.</p></div>
+              <label class="switch"><input type="checkbox" checked aria-label="Ringkasan email harian"><span></span></label>
+            </div>
+            <div class="setting-row">
+              <div><strong>Notifikasi dalam aplikasi</strong><p>Badge pada header dan halaman notifikasi.</p></div>
+              <label class="switch"><input type="checkbox" checked aria-label="Notifikasi dalam aplikasi"><span></span></label>
+            </div>
+            <div class="setting-row">
+              <div><strong>Laporan mingguan otomatis</strong><p>Dikirim setiap Senin pagi.</p></div>
+              <label class="switch"><input type="checkbox" checked aria-label="Laporan mingguan otomatis"><span></span></label>
+            </div>
+            <div class="setting-row">
+              <div><strong>Peringatan overbudget</strong><p>Saat realisasi melewati 80% anggaran.</p></div>
+              <label class="switch"><input type="checkbox" checked aria-label="Peringatan overbudget"><span></span></label>
+            </div>
+          </div>
+
+          <div class="card form-section">
+            <div class="form-section-head">
+              <svg class="icon"><use href="#i-lock"/></svg>
+              <h2>Keamanan</h2>
+            </div>
+            <div class="setting-row">
+              <div><strong>Kata sandi</strong><p>Terakhir diubah 3 minggu lalu.</p></div>
+              <button class="btn btn-outline btn-sm" type="button">Ubah</button>
+            </div>
+            <div class="setting-row">
+              <div><strong>Autentikasi dua faktor</strong><p>Tambahkan lapisan keamanan saat masuk.</p></div>
+              <span class="badge badge-neutral">Segera</span>
+            </div>
+            <div class="setting-row">
+              <div><strong>Sesi aktif</strong><p>Chrome · Bandung · perangkat ini.</p></div>
+              <span class="badge badge-success"><span class="dot"></span>Aktif</span>
+            </div>
+            <div class="setting-row">
+              <div><strong>Keluar dari semua perangkat</strong><p>Akhiri semua sesi selain perangkat ini.</p></div>
+              <button class="btn btn-danger btn-sm" type="button">Keluar</button>
+            </div>
+            <div class="plan-note mt-10" style="border-color:#fde68a;background:#fffbeb;color:#92400e">
+              <svg class="icon"><use href="#i-alert"/></svg>
+              <span>Autentikasi belum diterapkan pada prototipe ini. Login hanya demonstrasi UI.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card form-section danger-zone mt-14">
+          <div class="form-section-head" style="border-bottom-color:#fee2e2">
+            <svg class="icon" style="color:var(--red)"><use href="#i-alert"/></svg>
+            <h2>Danger zone</h2>
+          </div>
+          <div class="danger-row">
+            <div><strong>Hapus semua proyek</strong><p>Tindakan ini menghapus proyek, fase, analisis, dan dokumen terkait.</p></div>
+            <button class="btn btn-danger btn-sm" type="button"><svg class="icon"><use href="#i-trash"/></svg> Hapus proyek</button>
+          </div>
+          <div class="danger-row">
+            <div><strong>Hapus akun</strong><p>Akun dan seluruh data akan dihapus permanen. Tidak dapat dibatalkan.</p></div>
+            <button class="btn btn-danger btn-sm" type="button"><svg class="icon"><use href="#i-trash"/></svg> Hapus akun</button>
+          </div>
+        </div>
+      </section>
+
+
+    </main>
+  </div>
+</div>
+
+</body>
+</html>
