@@ -1,5 +1,6 @@
 .env
 node_modules/
+prompts/
 backend/data/
 backend/uploads/
 backend/tmp-test-uploads/

@@ -90,6 +90,22 @@ Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 | Dokumentasi API | Swagger UI + OpenAPI 3 |
 | Deployment | Docker, Docker Compose, nginx |
 
+## Riwayat Pengerjaan
+
+| Tahap | Fokus | Hasil |
+| --- | --- | --- |
+| 1 | Frontend | Dashboard statis interaktif: hero prompt, 4 statistik, kartu proyek, 4 agen, timeline, RAB, wizard 3 langkah, modal approval. GSAP + ScrollTrigger, responsive, `prefers-reduced-motion`, fallback tanpa GSAP. |
+| 2 | Backend | Express API, SQLite (`node:sqlite`), JWT + bcrypt, rate limit, validasi Zod, proyek/wizard/analisis/RAB/timeline/files/notifikasi, Swagger/OpenAPI, dan test otomatis. |
+| 3 | AI | 4 agen (House Planning, Cost Estimation, Budget Optimization, QA), 15 tool deterministik, orkestrator tool-calling, log audit, cost tracking, approval HITL, dan fallback deterministik saat LLM gagal. |
+| 4 | Integrasi & deploy | Frontend memakai API nyata (auth, dashboard, proyek, agen, RAB, timeline, approval, notifikasi), polling analisis async, Dockerfile + nginx + Docker Compose, dokumentasi deployment, dan test tambahan. |
+| 4+ | Dokumentasi & handoff | README server/port, riwayat pengerjaan, `AGENTS.md` untuk agen berikutnya, dan `prompts/` diarsipkan dari repo. |
+
+Detail commit:
+
+```bash
+git log --oneline --decorate
+```
+
 ## Prasyarat
 
 - Node.js **24 atau lebih baru** (butuh `node:sqlite`).
@@ -126,7 +142,15 @@ python3 -m http.server 5500 --bind 0.0.0.0
 ```
 
 `frontend/config.js` otomatis memakai `http://<host>:4000/api` saat halaman
-disajikan dari port `5500`.
+disajikan dari port `5500` (juga `3000`, `5173`, `5174`).
+
+Jika memakai port frontend lain, tambahkan port tersebut ke `devPorts` di
+`frontend/config.js`, atau set base API sebelum `config.js`:
+
+```html
+<script>window.RT_CONFIG = { API_BASE: 'http://localhost:4000/api' };</script>
+<script src="config.js"></script>
+```
 
 ### 3. Tanpa LLM
 
@@ -167,35 +191,237 @@ Test mencakup health check, auth guard, alur proyek → analisis deterministik �
 approval → budget/timeline, validasi input, loop tool calling dengan mock LLM,
 fallback output LLM tidak valid, dashboard, dan liveness check.
 
-## Deployment
+## Menjalankan di Server (Docker)
 
-Panduan lengkap: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Panduan rinci dan troubleshooting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Arsitektur produksi: browser → nginx (`:80` di container) → `/api` → backend
+Express → SQLite/LLM. Hanya port web yang dibuka ke luar; backend tidak
+di-expose.
+
+### 1. Prasyarat server
+
+- Docker Engine 24+ dan Docker Compose v2 (`docker compose version`).
+- Git.
+- Port web yang akan dipakai (default `8080`) terbuka di firewall.
+- Server LLM OpenAI-compatible (llama.cpp/LM Studio/Ollama) — opsional jika
+  ingin memakai mode deterministik.
+- RAM minimal ±1 GB untuk web+backend; model LLM berjalan terpisah.
 
 ```bash
-cp backend/.env.example backend/.env   # isi secret + konfigurasi LLM
-cp .env.docker.example .env            # port web (pastikan .env valid)
-docker compose up -d --build
+sudo apt update && sudo apt install -y git
+git clone <URL_REPO> rumah-tumbuh-ai
+cd rumah-tumbuh-ai
 ```
 
-- Web: `http://<host>:8080`
-- API & Swagger lewat origin yang sama: `/api`, `/api/docs`
-- Data persisten: volume `rumah-tumbuh-data` dan `rumah-tumbuh-uploads`.
+### 2. Konfigurasi backend
 
-> Jika root `.env` berisi catatan bebas (bukan format `KEY=VALUE`), Docker
-> Compose akan gagal membacanya. Gunakan
-> `docker compose --env-file .env.docker.example up -d --build` atau rapikan
-> file `.env` terlebih dahulu.
+```bash
+cp backend/.env.example backend/.env
+nano backend/.env
+```
+
+Nilai minimum untuk produksi:
+
+```env
+NODE_ENV=production
+JWT_SECRET=ganti-dengan-string-acak-panjang
+APP_ORIGIN=*
+
+# LLM OpenAI-compatible. Contoh server LLM di LAN:
+AI_BASE_URL=http://192.168.100.67:1234/v1
+AI_API_KEY=isi-api-key-llm
+AI_MODEL=qwen3.5-4b
+AI_TIMEOUT_MS=60000
+ANALYSIS_BUDGET_MS=90000
+AGENT_MODE=auto
+```
+
+Buat secret acak:
+
+```bash
+openssl rand -hex 32
+```
+
+Jika llama.cpp berjalan di **mesin yang sama** dengan Docker, tambahkan ke
+service `backend` di `docker-compose.yml`:
+
+```yaml
+extra_hosts:
+  - "host.docker.internal:host-gateway"
+```
+
+lalu set `AI_BASE_URL=http://host.docker.internal:1234/v1`.
+
+### 3. Konfigurasi port web
+
+```bash
+cp .env.docker.example .env
+nano .env
+```
+
+```env
+WEB_PORT=8080
+```
+
+`WEB_PORT` adalah port publik di server. Port internal nginx tetap `80` dan
+backend tetap `4000` (hanya di jaringan Docker).
+
+### 4. Build dan jalankan
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f backend
+```
+
+Cek kesehatan:
+
+```bash
+curl http://localhost:8080/api/health
+curl http://localhost:8080/api/live
+```
+
+Buka:
+
+- Web: `http://<IP-SERVER>:8080`
+- Swagger: `http://<IP-SERVER>:8080/api/docs`
+- Login demo: `demo@rumahtumbuh.ai` / `demo123`
+
+Buka firewall (contoh UFW):
+
+```bash
+sudo ufw allow 8080/tcp
+```
+
+### 5. Cara mengganti port
+
+**Rekomendasi: ubah port web saja.** Semua akses memakai origin yang sama,
+jadi frontend tidak perlu diubah.
+
+1. Edit `.env` di root repo:
+
+   ```env
+   WEB_PORT=9000
+   ```
+
+2. Terapkan ulang container web:
+
+   ```bash
+   docker compose up -d
+   docker compose ps
+   ```
+
+3. Pastikan port terbuka dan tidak bentrok:
+
+   ```bash
+   ss -ltnp | grep :9000
+   sudo ufw allow 9000/tcp   # jika memakai UFW
+   ```
+
+4. Akses `http://<IP-SERVER>:9000`.
+
+Alternatif tanpa mengedit file:
+
+```bash
+WEB_PORT=9000 docker compose up -d
+```
+
+Jika root `.env` tidak bisa dipakai (mis. berisi catatan bebas), gunakan:
+
+```bash
+WEB_PORT=9000 docker compose --env-file .env.docker.example up -d
+```
+
+Mau port 80 langsung? Set `WEB_PORT=80`, lalu `docker compose up -d`. Pastikan
+tidak ada web server lain yang memakai port 80.
+
+**Mengganti port backend (`4000`) tidak disarankan** karena hanya dipakai di
+jaringan internal. Jika tetap perlu, ubah bersamaan:
+
+1. `backend/.env` → `PORT=4100`
+2. `docker-compose.yml` → `environment.PORT: "4100"`, healthcheck, dan
+   `expose`
+3. `frontend/nginx.conf` → `proxy_pass http://backend:4100;`
+4. `backend/Dockerfile` → `EXPOSE` dan healthcheck (opsional, untuk build
+   mandiri)
+
+lalu `docker compose up -d --build`.
+
+### 6. Operasional
+
+```bash
+# lihat log
+docker compose logs -f backend
+docker compose logs -f web
+
+# restart satu service
+docker compose restart backend
+
+# update kode
+git pull
+docker compose up -d --build
+
+# hentikan (data tetap aman di volume)
+docker compose down
+
+# hentikan + hapus data (HATI-HATI)
+docker compose down -v
+```
+
+Backup database SQLite:
+
+```bash
+docker run --rm -v rumah-tumbuh-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/rumah-tumbuh-data-$(date +%F).tar.gz -C /data .
+```
+
+### 7. Domain & HTTPS
+
+Letakkan reverse proxy (Caddy/Traefik/Nginx Proxy Manager) di depan
+`127.0.0.1:${WEB_PORT}`. Aplikasi memakai path relatif `/api`, jadi tidak perlu
+mengubah konfigurasi frontend.
+
+```caddyfile
+rumah-tumbuh.example.com {
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+### 8. Troubleshooting singkat
+
+| Gejala | Penyebab / solusi |
+| --- | --- |
+| `key cannot contain a space` | Root `.env` bukan format `KEY=VALUE`; pakai `--env-file .env.docker.example` atau rapikan `.env` |
+| Web terbuka tetapi data kosong | Cek `docker compose logs backend` dan `/api/live` |
+| `401 Invalid API Key` | `AI_API_KEY` harus sama dengan key server LLM |
+| `model_available=false` | `AI_MODEL` harus sama dengan `id` di `GET /v1/models` |
+| Analisis lambat | Model 4B + tool loop; gunakan `AGENT_MODE=deterministic` untuk demo cepat |
+| Port bentrok | Ganti `WEB_PORT`, lalu `docker compose up -d` |
+| Container backend restart | Cek log dan pastikan volume `rumah-tumbuh-data` dapat ditulis |
 
 ## Struktur Repo
 
 ```text
 frontend/   UI, GSAP, klien API, nginx config, Dockerfile
 backend/    Express API, SQLite, orkestrator AI, tools, tests, Dockerfile
-docs/       Arsitektur, API, HITL, biaya, LLM lokal, deployment
+docs/       Arsitektur, API, HITL, biaya, LLM lokal, deployment, kompetisi
 references/ Prototipe UI/UX asli (HTML/CSS) dan dokumen referensi
-prompts/    Prompt pengerjaan per tahap
+AGENTS.md   Handoff & catatan untuk AI agent berikutnya
 docker-compose.yml
 ```
+
+`prompts/` berisi prompt pengerjaan per tahap. Folder ini sudah **tidak
+digunakan** dan masuk `.gitignore`; file lama tetap tersimpan lokal tetapi tidak
+lagi dilacak Git.
+
+## Catatan untuk AI Agent Berikutnya
+
+Baca [`AGENTS.md`](AGENTS.md) sebelum mengubah kode. Isinya: kondisi repo saat
+ini, peta file penting, perintah aman, konvensi kode, batasan yang diketahui,
+prioritas pengembangan berikutnya, dan aturan agar tidak membocorkan secret.
+Untuk konteks arsitektur, lanjutkan ke
+[`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md); untuk deployment,
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Batasan & Rencana Lanjutan
 

@@ -93,6 +93,10 @@ Edit `.env` (root) untuk port web:
 WEB_PORT=8080
 ```
 
+Ubah nilai itu lalu jalankan `docker compose up -d` untuk mengganti port publik.
+Panduan lengkap (termasuk firewall, port dev, dan port backend internal) ada di
+[`../README.md`](../README.md#5-cara-mengganti-port).
+
 > Jika backend container berjalan di **mesin yang sama** dengan llama.cpp,
 > `AI_BASE_URL` tetap bisa memakai IP LAN server. Bila IP tidak dapat diakses
 > dari container, tambahkan ke service `backend`:
