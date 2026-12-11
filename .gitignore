@@ -1,1 +1,7 @@
 .env
+node_modules/
+backend/data/
+backend/uploads/
+backend/tmp-test-uploads/
+*.log
+.DS_Store

@@ -1,0 +1,510 @@
+import { config } from '../config.js';
+import { getDb } from '../db.js';
+import {
+  AGENTS, agentTools, buildAgentUserPrompt,
+} from './agents.js';
+import { defaultLLM, extractJSON, estimateCost } from './llm.js';
+import { executeTool } from './tools.js';
+
+const FACT_KEY = {
+  house_planning: 'house',
+  cost_estimation: 'cost',
+  budget_optimization: 'optimization',
+  quality_assurance: 'qa',
+};
+
+const parseJson = (value, fallback = null) => {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'object') return value;
+  try { return JSON.parse(value); } catch { return fallback; }
+};
+
+export const safeJson = (value) => {
+  try { return JSON.stringify(value); } catch { return JSON.stringify({ error: 'tidak dapat diserialisasi' }); }
+};
+
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+const round = (value, digits = 2) => {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+};
+
+export const formatIDR = (value) => `Rp${Number(value || 0).toLocaleString('id-ID')}`;
+
+export function parseProject(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    land_info: parseJson(row.land_info, {}),
+    building_requirements: parseJson(row.building_requirements, {}),
+  };
+}
+
+export function createAnalysis(projectId, mode = config.ai.mode) {
+  const db = getDb();
+  const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId);
+  if (!project) {
+    const error = new Error('Proyek tidak ditemukan');
+    error.status = 404;
+    error.code = 'PROJECT_NOT_FOUND';
+    throw error;
+  }
+
+  const result = db.prepare(
+    `INSERT INTO analysis_results (project_id, status, mode, progress)
+     VALUES (?, 'queued', ?, 0)`
+  ).run(projectId, mode);
+
+  return { id: Number(result.lastInsertRowid), project_id: Number(projectId), status: 'queued', mode };
+}
+
+/* ------------------------------------------------------------------ */
+/* LLM agent loop                                                      */
+/* ------------------------------------------------------------------ */
+
+async function runLlmAgent(agent, ctx, llm, deadline) {
+  const tools = agentTools(agent);
+  const messages = [
+    { role: 'system', content: agent.systemPrompt },
+    { role: 'user', content: buildAgentUserPrompt(agent, ctx) },
+  ];
+
+  const usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+  let reasoning = '';
+
+  for (let step = 1; step <= config.ai.maxSteps; step += 1) {
+    if (Date.now() > deadline) throw new Error('Batas waktu analisis LLM tercapai');
+
+    const response = await llm.chat({ messages, tools });
+    usage.prompt_tokens += response.usage.prompt_tokens;
+    usage.completion_tokens += response.usage.completion_tokens;
+    usage.total_tokens += response.usage.total_tokens;
+
+    const { message, toolCalls } = response;
+
+    if (toolCalls.length > 0) {
+      messages.push({
+        role: 'assistant',
+        content: message.content ?? null,
+        tool_calls: toolCalls,
+      });
+
+      for (const call of toolCalls) {
+        const name = call.function?.name;
+        let args = {};
+        try {
+          args = typeof call.function?.arguments === 'string'
+            ? JSON.parse(call.function.arguments || '{}')
+            : (call.function?.arguments || {});
+        } catch {
+          args = {};
+        }
+
+        let content;
+        try {
+          const result = await ctx.callTool(name, args);
+          content = safeJson(result);
+        } catch (error) {
+          content = safeJson({ error: error.message });
+        }
+
+        messages.push({
+          role: 'tool',
+          tool_call_id: call.id || `call_${step}_${name}`,
+          name,
+          content,
+        });
+      }
+      reasoning = message.content || `Memanggil ${toolCalls.length} tool pada langkah ${step}.`;
+      continue;
+    }
+
+    const parsed = extractJSON(message.content);
+    if (parsed && typeof parsed === 'object') {
+      return {
+        output: parsed,
+        reasoning: message.content,
+        usage,
+        steps: step,
+      };
+    }
+
+    throw new Error('LLM tidak mengembalikan JSON yang valid');
+  }
+
+  throw new Error(`LLM melebihi batas ${config.ai.maxSteps} langkah tool`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Timeline & approvals                                                */
+/* ------------------------------------------------------------------ */
+
+function addDays(date, days) {
+  const next = new Date(date.getTime() + days * 86400000);
+  return next.toISOString().slice(0, 10);
+}
+
+export function buildTimeline({ project, cost, house }) {
+  const total = Number(cost?.total_estimate) || 300000000;
+  const totalWeeks = clamp(Math.round(total / 22000000) + 6, 8, 48);
+  const start = new Date();
+  const progress = clamp(Number(project.progress) || 0, 0, 100);
+
+  const blueprint = [
+    { id: 'persiapan', name: 'Persiapan', weight: 0.08, tasks: ['Survei lahan', 'Perizinan', 'Mobilisasi'] },
+    { id: 'struktur', name: 'Struktur', weight: 0.37, tasks: ['Pondasi', 'Kolom & balok', 'Plat lantai'] },
+    { id: 'fasing', name: 'Fasing', weight: 0.25, tasks: ['Dinding', 'Plester & acian', 'Kusen'] },
+    { id: 'finishing', name: 'Finishing', weight: 0.25, tasks: ['Keramik', 'Pengecatan', 'Instalasi MEP'] },
+    { id: 'serah_terima', name: 'Serah Terima', weight: 0.05, tasks: ['Pembersihan', 'Punch list', 'Serah terima'] },
+  ];
+
+  let cursor = 0;
+  const phases = blueprint.map((phase, index) => {
+    const startWeek = Math.round(totalWeeks * cursor);
+    cursor += phase.weight;
+    const endWeek = Math.round(totalWeeks * cursor);
+    const startDay = Math.round(startWeek * 7);
+    const endDay = Math.round(endWeek * 7);
+    const startPct = Math.round((startWeek / totalWeeks) * 100);
+    const endPct = Math.round((endWeek / totalWeeks) * 100);
+    const phaseProgress = clamp(Math.round(((progress - startPct) / Math.max(1, endPct - startPct)) * 100), 0, 100);
+
+    return {
+      id: phase.id,
+      name: phase.name,
+      order: index + 1,
+      start_date: addDays(start, startDay),
+      end_date: addDays(start, endDay),
+      duration_weeks: Math.max(1, endWeek - startWeek),
+      progress: phaseProgress,
+      status: phaseProgress >= 100 ? 'completed' : phaseProgress > 0 ? 'active' : 'pending',
+      tasks: phase.tasks.map((task, i) => ({
+        name: task,
+        done: phaseProgress >= ((i + 1) / phase.tasks.length) * 100,
+      })),
+    };
+  });
+
+  return {
+    start_date: addDays(start, 0),
+    end_date: addDays(start, totalWeeks * 7),
+    total_weeks: totalWeeks,
+    progress,
+    current_phase: phases.find((phase) => phase.status === 'active')?.id || phases[0].id,
+    phases,
+    phases_from_planning: house?.phases || [],
+  };
+}
+
+function buildApprovals({ analysisId, project, cost, qa }) {
+  const db = getDb();
+  const approvals = [];
+  const budgetLimit = Number(project.budget_limit) || 0;
+  const totalEstimate = Number(cost?.total_estimate) || 0;
+
+  if (budgetLimit > 0 && totalEstimate > budgetLimit) {
+    approvals.push({
+      decision_type: 'budget_approval',
+      title: 'RAB melebihi batas anggaran',
+      description: `Estimasi ${formatIDR(totalEstimate)} melebihi batas ${formatIDR(budgetLimit)} (${round((totalEstimate / budgetLimit) * 100, 1)}%).`,
+      options: [
+        { value: 'approve', label: 'Setujui anggaran lebih tinggi', description: 'Lanjutkan dengan batas anggaran baru.' },
+        { value: 'adjust', label: 'Sesuaikan kebutuhan', description: 'Kurangi lingkup ruang/material.' },
+        { value: 'reject', label: 'Tolak estimasi', description: 'Minta agen menghitung ulang.' },
+      ],
+    });
+  }
+
+  const issues = Array.isArray(qa?.issues) ? qa.issues : [];
+  const critical = issues.filter((issue) => issue.severity === 'critical');
+  if (critical.length > 0 || (qa?.compliance_status && qa.compliance_status !== 'PASSED')) {
+    approvals.push({
+      decision_type: 'safety_approval',
+      title: 'Temuan kualitas perlu keputusan manusia',
+      description: critical.length > 0
+        ? `${critical.length} temuan kritis: ${critical.map((item) => item.message).join(' ')}`
+        : `Status kepatuhan ${qa?.compliance_status}; tinjau rekomendasi QA.`,
+      options: [
+        { value: 'approve', label: 'Setujui dengan modifikasi', description: 'Terapkan perbaikan lalu lanjutkan.' },
+        { value: 'engineer', label: 'Minta review engineer', description: 'Tahan alur sampai review manual.' },
+        { value: 'reject', label: 'Tolak', description: 'Tetap di tahap QA dan simpan laporan.' },
+      ],
+    });
+  }
+
+  const insert = db.prepare(
+    `INSERT INTO approvals (analysis_id, decision_type, title, description, options, status)
+     VALUES (?, ?, ?, ?, ?, 'pending')`
+  );
+  for (const approval of approvals) {
+    insert.run(analysisId, approval.decision_type, approval.title, approval.description, safeJson(approval.options));
+  }
+  return approvals;
+}
+
+function buildSummary({ project, cost, optimization, qa, approvals }) {
+  const parts = [
+    `Analisis 4 agen selesai untuk “${project.name}”.`,
+    cost?.total_estimate ? `Estimasi RAB ${formatIDR(cost.total_estimate)}.` : null,
+  ];
+
+  const budgetLimit = Number(project.budget_limit) || 0;
+  if (budgetLimit > 0 && cost?.total_estimate) {
+    parts.push(`Setara ${round((cost.total_estimate / budgetLimit) * 100, 1)}% dari anggaran.`);
+  }
+  if (optimization?.potential_savings) {
+    parts.push(`Potensi penghematan ${formatIDR(optimization.potential_savings)}.`);
+  }
+  if (qa?.compliance_status) {
+    parts.push(`Status QA: ${qa.compliance_status} (skor ${qa.quality_score ?? '-'}).`);
+  }
+  if (approvals.length > 0) {
+    parts.push(`${approvals.length} keputusan menunggu approval manusia.`);
+  } else {
+    parts.push('Tidak ada approval kritis; hasil siap ditinjau.');
+  }
+  return parts.filter(Boolean).join(' ');
+}
+
+/* ------------------------------------------------------------------ */
+/* Orchestration                                                       */
+/* ------------------------------------------------------------------ */
+
+export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = defaultLLM }) {
+  const db = getDb();
+  const analysis = db.prepare('SELECT * FROM analysis_results WHERE id = ?').get(analysisId);
+  if (!analysis) throw new Error('Analisis tidak ditemukan');
+
+  const project = parseProject(db.prepare('SELECT * FROM projects WHERE id = ?').get(analysis.project_id));
+  if (!project) throw new Error('Proyek tidak ditemukan');
+
+  const runMode = mode || analysis.mode || config.ai.mode;
+  const deadline = Date.now() + (config.ai.analysisBudgetMs || 30000);
+
+  db.prepare(`UPDATE analysis_results SET status = 'running', progress = 2, error = NULL WHERE id = ?`).run(analysisId);
+  db.prepare(`UPDATE projects SET status = 'in_analysis', updated_at = datetime('now') WHERE id = ?`).run(project.id);
+
+  const ctx = {
+    db,
+    project,
+    analysisId,
+    facts: {},
+    toolTrace: [],
+    currentExecutionId: null,
+    agentName: null,
+    callTool: null,
+  };
+
+  const totalCost = { prompt_tokens: 0, completion_tokens: 0, cost: 0 };
+  const perAgent = {};
+  let llmDisabled = false;
+
+  ctx.callTool = async (name, args) => {
+    const started = Date.now();
+    const insert = db.prepare(
+      `INSERT INTO tool_calls (analysis_id, execution_id, agent_name, tool_name, arguments, status, duration_ms)
+       VALUES (?, ?, ?, ?, ?, 'running', 0)`
+    ).run(analysisId, ctx.currentExecutionId, ctx.agentName, name, safeJson(args || {}));
+    const toolCallId = Number(insert.lastInsertRowid);
+
+    try {
+      const { result, durationMs } = await executeTool(name, args || {}, ctx);
+      db.prepare(`UPDATE tool_calls SET result = ?, status = 'ok', duration_ms = ? WHERE id = ?`)
+        .run(safeJson(result), durationMs, toolCallId);
+      ctx.toolTrace.push({ agent: ctx.agentName, tool: name, arguments: args || {}, status: 'ok', duration_ms: durationMs });
+      return result;
+    } catch (error) {
+      const durationMs = Date.now() - started;
+      db.prepare(`UPDATE tool_calls SET result = ?, status = 'error', duration_ms = ? WHERE id = ?`)
+        .run(safeJson({ error: error.message }), durationMs, toolCallId);
+      ctx.toolTrace.push({ agent: ctx.agentName, tool: name, arguments: args || {}, status: 'error', error: error.message, duration_ms: durationMs });
+      throw error;
+    }
+  };
+
+  try {
+    for (let index = 0; index < AGENTS.length; index += 1) {
+      const agent = AGENTS[index];
+      const progress = 5 + Math.round((index / AGENTS.length) * 80);
+
+      const execution = db.prepare(
+        `INSERT INTO agent_executions (analysis_id, project_id, agent_name, agent_label, status, progress, mode)
+         VALUES (?, ?, ?, ?, 'running', 5, 'pending')`
+      ).run(analysisId, project.id, agent.name, agent.label);
+      const executionId = Number(execution.lastInsertRowid);
+
+      ctx.currentExecutionId = executionId;
+      ctx.agentName = agent.name;
+      db.prepare(`UPDATE analysis_results SET progress = ? WHERE id = ?`).run(progress, analysisId);
+
+      let output = null;
+      let agentMode = 'deterministic';
+      let reasoning = '';
+      let usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+      let errorMessage = null;
+      const traceStart = ctx.toolTrace.length;
+
+      if (runMode !== 'deterministic' && !llmDisabled) {
+        try {
+          const result = await runLlmAgent(agent, ctx, llm, deadline);
+          output = result.output;
+          reasoning = result.reasoning;
+          usage = result.usage;
+          agentMode = 'llm';
+          db.prepare(`UPDATE agent_executions SET mode = 'llm' WHERE id = ?`).run(executionId);
+        } catch (error) {
+          errorMessage = error.message;
+          llmDisabled = true; // circuit breaker: satu gagal, sisanya deterministik
+          reasoning = `Fallback deterministik: ${error.message}`;
+        }
+      }
+
+      if (!output) {
+        try {
+          output = await agent.fallback(ctx);
+          if (agentMode !== 'llm') agentMode = 'deterministic';
+          if (!reasoning) {
+            const trace = ctx.toolTrace.slice(traceStart);
+            reasoning = trace
+              .map((item, i) => `${i + 1}. ${item.tool}(${Object.keys(item.arguments || {}).map((key) => `${key}=${safeJson(item.arguments[key])}`).join(', ')}) → ${item.status}`)
+              .join('\n');
+          }
+        } catch (fallbackError) {
+          db.prepare(`UPDATE agent_executions SET status = 'failed', error = ?, executed_at = datetime('now') WHERE id = ?`)
+            .run(fallbackError.message, executionId);
+          throw fallbackError;
+        }
+      }
+
+      const cost = estimateCost(usage);
+      totalCost.prompt_tokens += usage.prompt_tokens;
+      totalCost.completion_tokens += usage.completion_tokens;
+      totalCost.cost += cost;
+      perAgent[agent.name] = {
+        mode: agentMode,
+        prompt_tokens: usage.prompt_tokens,
+        completion_tokens: usage.completion_tokens,
+        cost,
+        tool_calls: ctx.toolTrace.slice(traceStart).length,
+      };
+
+      ctx.facts[FACT_KEY[agent.name]] = output;
+
+      db.prepare(
+        `UPDATE agent_executions
+         SET status = 'completed', progress = 100, mode = ?, reasoning = ?, output = ?,
+             tokens_input = ?, tokens_output = ?, cost = ?, error = ?, executed_at = datetime('now')
+         WHERE id = ?`
+      ).run(
+        agentMode, reasoning || 'Selesai.', safeJson(output),
+        usage.prompt_tokens, usage.completion_tokens, cost, errorMessage, executionId
+      );
+    }
+
+    const house = ctx.facts.house || {};
+    const cost = ctx.facts.cost || {};
+    const optimization = ctx.facts.optimization || {};
+    const qa = ctx.facts.qa || {};
+
+    const timeline = buildTimeline({ project, cost, house });
+    const approvals = buildApprovals({ analysisId, project, cost, qa });
+    const summary = buildSummary({ project, cost, optimization, qa, approvals });
+
+    const confidences = [house.confidence, cost.confidence, optimization.confidence, qa.confidence]
+      .map(Number).filter(Number.isFinite);
+    const confidence = confidences.length
+      ? round(confidences.reduce((sum, value) => sum + value, 0) / confidences.length, 2)
+      : 0;
+
+    const status = approvals.length > 0 ? 'waiting_approval' : 'completed';
+    const costTracking = {
+      mode: runMode,
+      total_prompt_tokens: totalCost.prompt_tokens,
+      total_completion_tokens: totalCost.completion_tokens,
+      total_cost: Number(totalCost.cost.toFixed(6)),
+      per_agent: perAgent,
+      total_tool_calls: ctx.toolTrace.length,
+      llm_disabled_after_error: llmDisabled,
+    };
+
+    db.prepare(
+      `UPDATE analysis_results
+       SET status = ?, progress = 100, confidence_score = ?, summary = ?,
+           zonations = ?, rab_estimate = ?, timeline = ?, optimization = ?, qa_report = ?,
+           feasibility = ?, cost_tracking = ?, completed_at = datetime('now')
+       WHERE id = ?`
+    ).run(
+      status, confidence, summary,
+      safeJson(house.zonations || []),
+      safeJson(cost),
+      safeJson(timeline),
+      safeJson(optimization),
+      safeJson(qa),
+      safeJson(house.feasibility || {}),
+      safeJson(costTracking),
+      analysisId
+    );
+
+    db.prepare(`UPDATE projects SET latest_analysis_id = ?, status = ?, updated_at = datetime('now') WHERE id = ?`)
+      .run(analysisId, status === 'waiting_approval' ? 'waiting_approval' : 'in_progress', project.id);
+
+    db.prepare(
+      `INSERT INTO notifications (user_id, title, message) VALUES (?, ?, ?)`
+    ).run(
+      project.user_id,
+      'Analisis AI selesai',
+      summary.slice(0, 280)
+    );
+
+    return getAnalysisDetail(analysisId);
+  } catch (error) {
+    db.prepare(`UPDATE analysis_results SET status = 'failed', error = ?, progress = 100 WHERE id = ?`)
+      .run(error.message, analysisId);
+    db.prepare(`UPDATE projects SET status = 'failed', updated_at = datetime('now') WHERE id = ?`).run(project.id);
+    throw error;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Read helpers                                                        */
+/* ------------------------------------------------------------------ */
+
+export function getAnalysisDetail(analysisId) {
+  const db = getDb();
+  const analysis = db.prepare('SELECT * FROM analysis_results WHERE id = ?').get(analysisId);
+  if (!analysis) return null;
+
+  const agents = db.prepare('SELECT * FROM agent_executions WHERE analysis_id = ? ORDER BY id').all(analysisId)
+    .map((row) => ({
+      ...row,
+      output: parseJson(row.output, null),
+    }));
+  const toolCalls = db.prepare('SELECT * FROM tool_calls WHERE analysis_id = ? ORDER BY id').all(analysisId)
+    .map((row) => ({
+      ...row,
+      arguments: parseJson(row.arguments, {}),
+      result: parseJson(row.result, null),
+    }));
+  const approvals = db.prepare('SELECT * FROM approvals WHERE analysis_id = ? ORDER BY id').all(analysisId)
+    .map((row) => ({ ...row, options: parseJson(row.options, []) }));
+
+  return {
+    ...analysis,
+    zonations: parseJson(analysis.zonations, []),
+    rab_estimate: parseJson(analysis.rab_estimate, null),
+    timeline: parseJson(analysis.timeline, null),
+    optimization: parseJson(analysis.optimization, null),
+    qa_report: parseJson(analysis.qa_report, null),
+    feasibility: parseJson(analysis.feasibility, {}),
+    cost_tracking: parseJson(analysis.cost_tracking, null),
+    agents,
+    tool_calls: toolCalls,
+    approvals,
+  };
+}
+
+export function getLatestAnalysis(projectId) {
+  const db = getDb();
+  const row = db.prepare('SELECT id FROM analysis_results WHERE project_id = ? ORDER BY id DESC LIMIT 1').get(projectId);
+  return row ? getAnalysisDetail(row.id) : null;
+}

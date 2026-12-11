@@ -1,0 +1,274 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import bcrypt from 'bcryptjs';
+import { config } from './config.js';
+
+let db;
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  student_id TEXT,
+  institution TEXT,
+  level TEXT,
+  is_verified INTEGER NOT NULL DEFAULT 0,
+  role TEXT NOT NULL DEFAULT 'user',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  location TEXT,
+  status TEXT NOT NULL DEFAULT 'draft',
+  progress INTEGER NOT NULL DEFAULT 0,
+  budget_limit INTEGER,
+  land_info TEXT NOT NULL DEFAULT '{}',
+  building_requirements TEXT NOT NULL DEFAULT '{}',
+  latest_analysis_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS project_steps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  step_number INTEGER NOT NULL CHECK (step_number BETWEEN 1 AND 4),
+  data TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (project_id, step_number)
+);
+
+CREATE TABLE IF NOT EXISTS analysis_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending',
+  mode TEXT NOT NULL DEFAULT 'auto',
+  progress INTEGER NOT NULL DEFAULT 0,
+  confidence_score REAL,
+  summary TEXT,
+  zonations TEXT,
+  rab_estimate TEXT,
+  timeline TEXT,
+  optimization TEXT,
+  qa_report TEXT,
+  feasibility TEXT,
+  cost_tracking TEXT,
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  completed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS agent_executions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  analysis_id INTEGER NOT NULL REFERENCES analysis_results(id) ON DELETE CASCADE,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  agent_name TEXT NOT NULL,
+  agent_label TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  progress INTEGER NOT NULL DEFAULT 0,
+  mode TEXT,
+  reasoning TEXT,
+  output TEXT,
+  tokens_input INTEGER NOT NULL DEFAULT 0,
+  tokens_output INTEGER NOT NULL DEFAULT 0,
+  cost REAL NOT NULL DEFAULT 0,
+  error TEXT,
+  started_at TEXT NOT NULL DEFAULT (datetime('now')),
+  executed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS tool_calls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  analysis_id INTEGER REFERENCES analysis_results(id) ON DELETE CASCADE,
+  execution_id INTEGER REFERENCES agent_executions(id) ON DELETE CASCADE,
+  agent_name TEXT,
+  tool_name TEXT NOT NULL,
+  arguments TEXT NOT NULL DEFAULT '{}',
+  result TEXT,
+  status TEXT NOT NULL DEFAULT 'ok',
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  analysis_id INTEGER NOT NULL REFERENCES analysis_results(id) ON DELETE CASCADE,
+  execution_id INTEGER REFERENCES agent_executions(id) ON DELETE SET NULL,
+  decision_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  options TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'pending',
+  selected_option TEXT,
+  approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at TEXT,
+  rejection_reason TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS project_files (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  file_name TEXT NOT NULL,
+  file_path TEXT NOT NULL,
+  file_type TEXT,
+  file_size INTEGER,
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  message TEXT,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS materials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  unit TEXT NOT NULL,
+  unit_price INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  location TEXT NOT NULL DEFAULT 'nasional'
+);
+
+CREATE TABLE IF NOT EXISTS suppliers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  material_name TEXT NOT NULL,
+  supplier_name TEXT NOT NULL,
+  unit_price INTEGER NOT NULL,
+  location TEXT NOT NULL DEFAULT 'nasional',
+  lead_days INTEGER NOT NULL DEFAULT 3
+);
+
+CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
+CREATE INDEX IF NOT EXISTS idx_analysis_project ON analysis_results(project_id);
+CREATE INDEX IF NOT EXISTS idx_agent_analysis ON agent_executions(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_tool_analysis ON tool_calls(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_approval_analysis ON approvals(analysis_id);
+`;
+
+const MATERIALS = [
+  ['Semen Portland 50 kg', 'sak', 65000, 'struktur'],
+  ['Pasir Beton', 'm3', 250000, 'struktur'],
+  ['Batu Split', 'm3', 300000, 'struktur'],
+  ['Besi Beton 10 mm', 'batang', 95000, 'struktur'],
+  ['Beton Ready Mix K-250', 'm3', 950000, 'struktur'],
+  ['Beton Ready Mix K-300', 'm3', 1050000, 'struktur'],
+  ['Bata Merah', 'buah', 1200, 'finishing'],
+  ['Keramik 60x60', 'm2', 85000, 'finishing'],
+  ['Cat Tembok', 'pail', 350000, 'finishing'],
+  ['Gypsum Board', 'lembar', 75000, 'finishing'],
+  ['Kusen Aluminium', 'm2', 450000, 'finishing'],
+  ['Atap Metal', 'm2', 120000, 'atap'],
+  ['Baja Ringan', 'm2', 45000, 'atap'],
+  ['Kayu Kaso', 'batang', 18000, 'struktur'],
+];
+
+const SUPPLIERS = [
+  ['Semen Portland 50 kg', 'Toko Bangunan Jaya', 63500, 'Bogor', 2],
+  ['Semen Portland 50 kg', 'Mitra Material', 65000, 'Bogor', 1],
+  ['Semen Portland 50 kg', 'Sumber Rejeki', 62000, 'Bogor', 4],
+  ['Besi Beton 10 mm', 'Baja Nusantara', 92000, 'Bogor', 3],
+  ['Besi Beton 10 mm', 'Toko Bangunan Jaya', 95000, 'Bogor', 2],
+  ['Besi Beton 10 mm', 'Mitra Material', 97500, 'Bogor', 1],
+  ['Bata Merah', 'Bata Cikarang', 1150, 'Bogor', 5],
+  ['Bata Merah', 'Mitra Material', 1200, 'Bogor', 2],
+  ['Bata Merah', 'Sumber Rejeki', 1220, 'Bogor', 3],
+  ['Beton Ready Mix K-250', 'Adhimix', 940000, 'Bogor', 2],
+  ['Beton Ready Mix K-250', 'Holcim', 965000, 'Bogor', 2],
+  ['Beton Ready Mix K-300', 'Adhimix', 1040000, 'Bogor', 2],
+  ['Beton Ready Mix K-300', 'Holcim', 1075000, 'Bogor', 2],
+];
+
+export function getDb() {
+  if (!db) initDb();
+  return db;
+}
+
+export function initDb() {
+  if (db) return db;
+
+  if (config.databasePath !== ':memory:') {
+    fs.mkdirSync(path.dirname(config.databasePath), { recursive: true });
+  }
+  db = new DatabaseSync(config.databasePath);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec(SCHEMA);
+  seed(db);
+  return db;
+}
+
+function seed(database) {
+  const materialCount = database.prepare('SELECT COUNT(*) AS n FROM materials').get().n;
+  if (materialCount === 0) {
+    const insert = database.prepare(
+      'INSERT INTO materials (name, unit, unit_price, category, location) VALUES (?, ?, ?, ?, ?)'
+    );
+    for (const [name, unit, price, category] of MATERIALS) {
+      insert.run(name, unit, price, category, 'nasional');
+    }
+  }
+
+  const supplierCount = database.prepare('SELECT COUNT(*) AS n FROM suppliers').get().n;
+  if (supplierCount === 0) {
+    const insert = database.prepare(
+      'INSERT INTO suppliers (material_name, supplier_name, unit_price, location, lead_days) VALUES (?, ?, ?, ?, ?)'
+    );
+    for (const row of SUPPLIERS) insert.run(...row);
+  }
+
+  const userCount = database.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  if (userCount === 0) {
+    const hash = bcrypt.hashSync('demo123', 10);
+    const result = database.prepare(
+      `INSERT INTO users (name, email, password_hash, student_id, institution, level, is_verified, role)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 'user')`
+    ).run('Ari Ramadhan', 'demo@rumahtumbuh.ai', hash, 'G6401201001', 'IPB University', 'Mahasiswa');
+
+    const project = database.prepare(
+      `INSERT INTO projects (user_id, name, location, status, progress, budget_limit, land_info, building_requirements)
+       VALUES (?, ?, ?, 'in_progress', 55, 450000000, ?, ?)`
+    ).run(
+      result.lastInsertRowid,
+      'Rumah Minimalis 2 Lantai',
+      'Bogor, Jawa Barat',
+      JSON.stringify({ length: 12, width: 10, area: 120, location: 'Bogor, Jawa Barat' }),
+      JSON.stringify({ floors: 2, bedrooms: 3, bathrooms: 2, style: 'Minimalis', quality: 'standar', extra_rooms: ['Musholla'] })
+    );
+
+    database.prepare(
+      `INSERT INTO project_steps (project_id, step_number, data) VALUES (?, 1, ?)`
+    ).run(project.lastInsertRowid, JSON.stringify({ length: 12, width: 10, location: 'Bogor, Jawa Barat', floors: 2 }));
+  }
+}
+
+export function closeDb() {
+  if (db) {
+    db.close();
+    db = undefined;
+  }
+}
+
+export function resetDbForTests() {
+  closeDb();
+  initDb();
+}
+
+// Jalankan langsung: node src/db.js --seed
+if (process.argv[1] && process.argv[1].endsWith('db.js')) {
+  initDb();
+  const count = (table) => getDb().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+  console.log(`Database siap: ${config.databasePath}`);
+  console.log(`users=${count('users')} projects=${count('projects')} materials=${count('materials')}`);
+}

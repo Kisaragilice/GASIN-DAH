@@ -1,0 +1,48 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const backendRoot = path.resolve(here, '..');
+const repoRoot = path.resolve(backendRoot, '..');
+
+// .env backend diutamakan, lalu .env di root repo.
+dotenv.config({ path: path.join(backendRoot, '.env') });
+dotenv.config({ path: path.join(repoRoot, '.env') });
+
+const num = (value, fallback) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+const bool = (value, fallback = false) => {
+  if (value === undefined || value === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
+};
+
+export const config = {
+  env: process.env.NODE_ENV || 'development',
+  port: num(process.env.PORT, 4000),
+  appOrigin: process.env.APP_ORIGIN || '*',
+  jwtSecret: process.env.JWT_SECRET || 'dev-secret-ganti-di-produksi',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  databasePath: process.env.DATABASE_PATH || path.join(backendRoot, 'data', 'rumah-tumbuh.db'),
+  uploadDir: process.env.UPLOAD_DIR || path.join(backendRoot, 'uploads'),
+  uploadMaxBytes: num(process.env.UPLOAD_MAX_BYTES, 10 * 1024 * 1024),
+
+  ai: {
+    baseUrl: (process.env.AI_BASE_URL || 'http://192.168.100.67:1234/v1').replace(/\/+$/, ''),
+    apiKey: process.env.AI_API_KEY || '',
+    model: process.env.AI_MODEL || 'qwen3.5-4b',
+    temperature: num(process.env.AI_TEMPERATURE, 0.2),
+    maxTokens: num(process.env.AI_MAX_TOKENS, 1200),
+    timeoutMs: num(process.env.AI_TIMEOUT_MS, 20000),
+    maxSteps: num(process.env.AI_MAX_STEPS, 3),
+    analysisBudgetMs: num(process.env.ANALYSIS_BUDGET_MS, 30000),
+    mode: process.env.AGENT_MODE || 'auto', // auto | deterministic
+    costInputPer1M: num(process.env.AI_COST_INPUT_PER_1M, 0),
+    costOutputPer1M: num(process.env.AI_COST_OUTPUT_PER_1M, 0),
+  },
+};
+
+export const paths = { backendRoot, repoRoot };
