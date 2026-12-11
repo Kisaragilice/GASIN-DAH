@@ -49,8 +49,14 @@ export const openapi = {
   },
   security: [{ bearerAuth: [] }],
   paths: {
+    '/api/live': {
+      get: { tags: ['Meta'], summary: 'Liveness check ringan (tanpa LLM)', security: [], responses: { 200: { description: 'OK' } } },
+    },
     '/api/health': {
       get: { tags: ['Meta'], summary: 'Health check database & LLM', security: [], responses: { 200: { description: 'OK' } } },
+    },
+    '/api/dashboard': {
+      get: { tags: ['Meta'], summary: 'Ringkasan dashboard pengguna', responses: { 200: { description: 'OK' } } },
     },
     '/api/auth/register': {
       post: {

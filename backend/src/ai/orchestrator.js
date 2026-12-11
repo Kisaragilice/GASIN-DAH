@@ -62,6 +62,23 @@ export function createAnalysis(projectId, mode = config.ai.mode) {
 /* LLM agent loop                                                      */
 /* ------------------------------------------------------------------ */
 
+const OUTPUT_VALIDATORS = {
+  house_planning: (output) => (Array.isArray(output.zonations) && output.zonations.length > 0)
+    || Number(output.building_area) > 0,
+  cost_estimation: (output) => Number(output.total_estimate) > 0
+    && output.breakdown && typeof output.breakdown === 'object',
+  budget_optimization: (output) => Number.isFinite(Number(output.potential_savings))
+    || Array.isArray(output.suggestions),
+  quality_assurance: (output) => typeof output.compliance_status === 'string'
+    || Array.isArray(output.issues),
+};
+
+function validateAgentOutput(agentName, output) {
+  const validator = OUTPUT_VALIDATORS[agentName];
+  if (!validator) return true;
+  try { return Boolean(validator(output)); } catch { return false; }
+}
+
 async function runLlmAgent(agent, ctx, llm, deadline) {
   const tools = agentTools(agent);
   const messages = [
@@ -347,6 +364,9 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
       if (runMode !== 'deterministic' && !llmDisabled) {
         try {
           const result = await runLlmAgent(agent, ctx, llm, deadline);
+          if (!validateAgentOutput(agent.name, result.output)) {
+            throw new Error('Output LLM tidak memenuhi skema minimum');
+          }
           output = result.output;
           reasoning = result.reasoning;
           usage = result.usage;

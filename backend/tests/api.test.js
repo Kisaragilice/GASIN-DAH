@@ -134,6 +134,21 @@ test('alur lengkap: login, proyek, wizard, analisis deterministik, approval, bud
 
   const notifications = await request('/api/notifications', { token });
   assert.ok(notifications.body.data.items.length >= 1);
+
+  const dashboard = await request('/api/dashboard', { token });
+  assert.equal(dashboard.status, 200);
+  assert.ok(dashboard.body.data.projects >= 1);
+  assert.ok(dashboard.body.data.analyses >= 1);
+  assert.ok(dashboard.body.data.total_budget >= 200000000);
+  assert.ok(dashboard.body.data.avg_progress >= 0);
+  assert.ok(dashboard.body.data.latest_project_id);
+  assert.equal(typeof dashboard.body.data.unread_notifications, 'number');
+});
+
+test('liveness check tersedia untuk Docker healthcheck', async () => {
+  const live = await request('/api/live');
+  assert.equal(live.status, 200);
+  assert.equal(live.body.data.status, 'ok');
 });
 
 test('validasi input mengembalikan 422', async () => {
@@ -226,4 +241,30 @@ test('loop tool calling LLM teruji dengan mock client', async () => {
   assert.equal(detail.cost_tracking.total_prompt_tokens, 800);
   assert.equal(detail.cost_tracking.total_completion_tokens, 400);
   assert.equal(fakeLlm.calls, 8); // 4 agen x (tool call + jawaban final)
+});
+
+test('output LLM tidak valid jatuh ke fallback deterministik', async () => {
+  const token = await loginDemo();
+  const project = await createProject(token);
+  const created = createAnalysis(project.id, 'auto');
+
+  const brokenLlm = {
+    calls: 0,
+    async chat() {
+      this.calls += 1;
+      return {
+        message: { role: 'assistant', content: '{"unexpected": true}' },
+        toolCalls: [],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      };
+    },
+  };
+
+  const detail = await runAnalysis({ analysisId: created.id, mode: 'auto', llm: brokenLlm });
+  assert.equal(detail.status !== 'failed', true);
+  assert.equal(detail.agents.length, 4);
+  assert.ok(detail.agents.every((agent) => agent.mode === 'deterministic'));
+  assert.ok(detail.agents[0].error.includes('skema minimum'));
+  assert.equal(brokenLlm.calls, 1, 'circuit breaker menghentikan panggilan LLM berikutnya');
+  assert.ok(detail.rab_estimate.total_estimate > 0);
 });

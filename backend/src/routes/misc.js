@@ -9,6 +9,9 @@ import { TOOLS } from '../ai/tools.js';
 
 const router = Router();
 
+// Liveness ringan untuk Docker healthcheck (tanpa memanggil LLM).
+router.get('/live', (req, res) => ok(res, { status: 'ok' }, 'Alive'));
+
 router.get('/health', wrap(async (req, res) => {
   let dbStatus = 'ok';
   try { getDb().prepare('SELECT 1 AS ok').get(); } catch { dbStatus = 'error'; }
@@ -56,6 +59,68 @@ router.get('/meta/llm', wrap(async (req, res) => {
     mode: config.ai.mode,
     ...health,
   }, 'Konfigurasi LLM');
+}));
+
+/* ------------------------------ Dashboard ------------------------------ */
+
+router.get('/dashboard', authRequired, wrap(async (req, res) => {
+  const db = getDb();
+  const userId = req.user.id;
+
+  const aggregate = db.prepare(
+    `SELECT COUNT(*) AS projects,
+            COALESCE(SUM(budget_limit), 0) AS total_budget,
+            COALESCE(AVG(progress), 0) AS avg_progress
+     FROM projects WHERE user_id = ?`
+  ).get(userId);
+
+  const analyses = db.prepare(
+    `SELECT COUNT(*) AS n FROM analysis_results a
+     JOIN projects p ON p.id = a.project_id WHERE p.user_id = ?`
+  ).get(userId).n;
+
+  const pendingApprovals = db.prepare(
+    `SELECT COUNT(*) AS n FROM approvals ap
+     JOIN analysis_results a ON a.id = ap.analysis_id
+     JOIN projects p ON p.id = a.project_id
+     WHERE p.user_id = ? AND ap.status = 'pending'`
+  ).get(userId).n;
+
+  const toolCalls = db.prepare(
+    `SELECT COUNT(*) AS n FROM tool_calls t
+     JOIN analysis_results a ON a.id = t.analysis_id
+     JOIN projects p ON p.id = a.project_id WHERE p.user_id = ?`
+  ).get(userId).n;
+
+  const unread = db.prepare(
+    'SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0'
+  ).get(userId).n;
+
+  const latest = db.prepare(
+    `SELECT p.id AS project_id, p.latest_analysis_id AS analysis_id
+     FROM projects p WHERE p.user_id = ?
+     ORDER BY datetime(p.updated_at) DESC, p.id DESC LIMIT 1`
+  ).get(userId);
+
+  const recent = db.prepare(
+    `SELECT a.id, a.project_id, a.status, a.confidence_score, a.summary, a.completed_at,
+            p.name AS project_name
+     FROM analysis_results a JOIN projects p ON p.id = a.project_id
+     WHERE p.user_id = ? ORDER BY a.id DESC LIMIT 5`
+  ).all(userId);
+
+  return ok(res, {
+    projects: aggregate.projects,
+    total_budget: aggregate.total_budget,
+    avg_progress: Math.round(Number(aggregate.avg_progress) * 10) / 10,
+    analyses,
+    pending_approvals: pendingApprovals,
+    tool_calls: toolCalls,
+    unread_notifications: unread,
+    latest_project_id: latest?.project_id || null,
+    latest_analysis_id: latest?.analysis_id || null,
+    recent_analyses: recent,
+  }, 'Ringkasan dashboard');
 }));
 
 /* ------------------------------ Notifications ------------------------------ */

@@ -41,9 +41,9 @@ npm run seed
 | `AI_MODEL` | `qwen3.5-4b` | Harus sama dengan `id` dari `GET /v1/models` |
 | `AI_TEMPERATURE` | `0.2` | Rendah agar tool calling stabil |
 | `AI_MAX_TOKENS` | `1200` | Batas output per panggilan |
-| `AI_TIMEOUT_MS` | `20000` | Timeout per panggilan LLM |
+| `AI_TIMEOUT_MS` | `60000` | Timeout per panggilan LLM |
 | `AI_MAX_STEPS` | `3` | Maksimum langkah tool per agen |
-| `ANALYSIS_BUDGET_MS` | `30000` | Batas total waktu LLM per analisis |
+| `ANALYSIS_BUDGET_MS` | `90000` | Batas total waktu LLM per analisis |
 | `AGENT_MODE` | `auto` | `auto` (LLM + fallback) atau `deterministic` (tanpa LLM) |
 | `AI_COST_*_PER_1M` | `0` | Isi 0 untuk model lokal |
 
@@ -118,6 +118,8 @@ Lihat detail di:
 | `GET` | `/api/analyses/:id/cost` | Cost tracking |
 | `POST` | `/api/analyses/:id/approvals/:approvalId/decision` | Keputusan HITL |
 | `GET` | `/api/notifications` | Notifikasi |
+| `GET` | `/api/dashboard` | Ringkasan dashboard pengguna |
+| `GET` | `/api/live` | Liveness ringan untuk Docker healthcheck |
 | `GET` | `/api/health` | Status DB + LLM |
 | `GET` | `/api/docs` | Swagger UI |
 
@@ -161,7 +163,8 @@ npm test
 ```
 
 Test mencakup: health/auth guard, alur proyek → wizard → analisis → approval →
-budget → timeline, validasi 422, dan loop tool calling LLM dengan mock client.
+budget → timeline, validasi 422, loop tool calling LLM dengan mock client,
+fallback saat output LLM tidak valid, dashboard, dan liveness check.
 
 ## Catatan Keamanan
 

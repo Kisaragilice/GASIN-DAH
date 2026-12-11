@@ -72,7 +72,7 @@ router.post('/:id/approvals/:approvalId/decision', wrap(async (req, res) => {
 
   const inferredStatus = input.selected_option === 'reject'
     ? 'rejected'
-    : input.selected_option === 'engineer'
+    : (input.selected_option === 'engineer' || input.selected_option === 'adjust')
       ? 'changes_requested'
       : 'approved';
   const decisionStatus = input.status || inferredStatus;

@@ -1,174 +1,216 @@
-# Prototype UI/UX — Rumah Tumbuh AI
+# Rumah Tumbuh AI
 
-Prototipe visual untuk seluruh layar Rumah Tumbuh AI. Dibuat dengan **HTML dan
-CSS murni** — tanpa JavaScript, React, build step, atau dependency eksternal.
-Prototipe ini menjadi acuan tampilan untuk implementasi di aplikasi Next.js,
-bukan aplikasi produksi.
+Asisten perencanaan rumah berbasis **4 agen AI** untuk membantu masyarakat
+merancang rumah yang layak, terjangkau, dan aman. Pengguna memilih lahan,
+menentukan kebutuhan ruang dan anggaran, lalu sistem menjalankan analisis
+multi-agen: zonasi, estimasi RAB, optimasi anggaran, dan quality assurance —
+dengan keputusan kritis yang tetap berada di tangan manusia
+(*human-in-the-loop*).
 
-- Aplikasi nyata: [`../README.md`](../README.md)
-- Topologi & status backend: [`../docs/topologi-fitur.md`](../docs/topologi-fitur.md)
-- Prototipe: [`uiux-prototype.html`](uiux-prototype.html)
-- Layar masuk: [`login.html`](login.html)
+> Tech League / Software Development Competition — prototipe Fase 1.
+> Frontend statis + backend Express + SQLite + LLM lokal (OpenAI-compatible).
 
-## Mulai
+## Demo
 
-Buka `design/uiux-prototype.html` langsung di browser. Seluruh aset (CSS dan SVG
-icon sprite) bersifat lokal, jadi tidak perlu server.
-
-Jika ingin memakai server statis:
-
-```bash
-cd design
-python3 -m http.server 8080
-# buka http://localhost:8080/uiux-prototype.html
-```
-
-Tidak ada perintah `npm install` atau build untuk prototipe ini.
-
-## Isi Folder
-
-| File | Isi |
+| Item | Nilai |
 | --- | --- |
-| `uiux-prototype.html` | Semua layar aplikasi dalam satu dokumen; navigasi berbasis hash. |
-| `login.html` | Layar masuk, daftar, dan lupa kata sandi. |
-| `uiux.css` | Token desain, shell, sidebar/topbar, tipografi, tombol, kartu, badge, form, dan dashboard. |
-| `uiux-pages.css` | Gaya per halaman, tabel, wizard, denah, AI workspace, budget, laporan, auth, dan responsive rules. |
-| `README.md` | Dokumen ini. |
+| Web (development) | `http://localhost:5500` |
+| API | `http://localhost:4000/api` |
+| Swagger UI | `http://localhost:4000/api/docs` |
+| Akun demo | `demo@rumahtumbuh.ai` / `demo123` |
 
-## Peta Layar
+Alur demo yang disarankan:
 
-Buka file utama lalu tambahkan hash pada URL, atau klik sidebar. Tanpa hash,
-layar Dashboard yang tampil.
+1. Masuk dengan akun demo.
+2. Isi prompt di hero (*"Lahan 120 m² di Bogor, budget 450 juta"*) atau isi
+   wizard 3 langkah.
+3. Klik **Buat & analisis** — orkestrator menjalankan 4 agen dan mencatat
+   setiap tool call.
+4. Tinjau kartu agen, timeline, dan ringkasan RAB yang terisi dari API.
+5. Buka **Approval** saat analisis meminta keputusan (mis. RAB melebihi
+   anggaran), lalu pilih tindakan.
+6. Cek notifikasi di ikon lonceng dan aktivitas terbaru di dashboard.
 
-| Hash | Layar | Isi utama |
-| --- | --- | --- |
-| `#dashboard` | Dashboard | 4 statistik, hero prompt AI, 3 proyek terbaru, 4 agen AI, 3 fase, aktivitas, ringkasan anggaran. |
-| `#projects` | Daftar proyek | Pencarian, filter status, sort, 6 kartu proyek, kartu buat proyek, pagination. |
-| `#new-project` | Proyek baru | Wizard 4 langkah: info dasar, lahan & kebutuhan, anggaran, review. |
-| `#project-detail` | Detail proyek | Header proyek, 4 fakta, 6 tab: Ringkasan, Denah, RAB, Timeline, AI Insights, Dokumen. |
-| `#ai-workspace` | AI Workspace | Daftar percakapan, thread chat, kartu hasil, composer, status agen. |
-| `#house-plan` | House Plan | Fakta lahan, switch Lantai 1/2, denah SVG, daftar ruang, spesifikasi, unduhan. |
-| `#budget` | Budget & RAB | Total anggaran, kesehatan anggaran, komposisi RAB, optimasi AI, tabel realisasi. |
-| `#construction` | Construction | Statistik progres, Gantt 3 fase, kartu fase, galeri dokumentasi, catatan lapangan, risiko. |
-| `#reports` | Reports | Laporan terbaru, daftar laporan, pratinjau A4, jadwal otomatis. |
-| `#notifications` | Notifikasi | Daftar notifikasi, filter, ringkasan, preferensi. |
-| `#settings` | Profile & Settings | Profil, preferensi, notifikasi, keamanan, danger zone. |
-| `login.html` | Auth | Login demo; state `#daftar` dan `#lupa` ada di file yang sama. |
+## Fitur Utama
 
-Contoh deep link:
+- **Dashboard terhubung API** — statistik proyek, total anggaran, progres,
+  jumlah analisis, kuota, dan aktivitas terbaru.
+- **Wizard 3 langkah** — data lahan, kebutuhan ruang, dan anggaran; membuat
+  proyek nyata lewat `POST /api/projects` lalu memicu analisis.
+- **4 agen spesialis** — House Planning, Cost Estimation, Budget Optimization,
+  dan Quality Assurance.
+- **15 tool deterministik** — kalkulasi area, kebutuhan material, harga
+  supplier, validasi spesifikasi, penyusunan RAB/timeline, dan lainnya.
+- **LLM + fallback** — agen memakai model OpenAI-compatible (llama.cpp/Qwen),
+  dengan *circuit breaker* dan fallback deterministik bila LLM gagal/timeout.
+- **Human-in-the-loop** — approval anggaran dan kualitas dengan opsi
+  setujui/sesuaikan/tolak; keputusan tercatat dan mengubah status analisis.
+- **Audit & biaya** — log tool call, durasi, token, dan estimasi biaya per agen.
+- **Timeline, RAB, notifikasi, pencarian, dan filter proyek**.
+- **Aksesibilitas** — ARIA, fokus modal, `prefers-reduced-motion`, dan fallback
+  tanpa GSAP.
+
+## Arsitektur
 
 ```text
-design/uiux-prototype.html#house-plan
-design/uiux-prototype.html#project-detail
-design/login.html#daftar
+Browser
+  │  HTML + CSS + vanilla JS + GSAP (tanpa build step)
+  ▼
+Frontend statis ──(dev: http://host:4000/api)──┐
+  │                                           ▼
+  │                                   Express API (Node 24+)
+  │                                     ├── JWT auth + rate limit
+  │                                     ├── projects / wizard / files
+  │                                     ├── analyses / approvals
+  │                                     ├── notifications / dashboard
+  │                                     ├── SQLite (node:sqlite)
+  │                                     └── AI orchestrator
+  │                                            ├── 4 agents
+  │                                            ├── 15 tools
+  │                                            └── OpenAI-compatible LLM
+  ▼
+Production: nginx menyajikan frontend dan mem-proxy /api ke backend
 ```
 
-## Interaksi Tanpa JavaScript
+Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
+[`docs/TOOL_SPECS.md`](docs/TOOL_SPECS.md),
+[`docs/HUMAN_IN_THE_LOOP.md`](docs/HUMAN_IN_THE_LOOP.md),
+[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).
 
-Semua state memakai fitur bawaan HTML/CSS:
+## Tech Stack
 
-| Interaksi | Mekanisme |
+| Layer | Teknologi |
 | --- | --- |
-| Pindah layar | `:target` pada `.view`, dengan Dashboard sebagai tampilan default. |
-| Menu aktif & breadcrumb | `body:has(.view:target)` memilih nav item dan label breadcrumb. |
-| Wizard 4 langkah | Radio `wstep-1..4` + label; panel `wpanel-1..4` ditampilkan lewat `:checked`. |
-| Tab detail proyek | Radio `dt-1..6` + label; panel `dp-1..6`. |
-| Switch lantai denah | Radio `floor-1..2` + label; panel `fp-1..2`. |
-| Popover notifikasi & akun | Elemen `<details>` / `<summary>`. |
-| Drawer mobile | Checkbox `#nav-toggle`; tombol hamburger, backdrop, dan tombol tutup adalah `<label>`. |
-| Pilihan & switch pengaturan | Input radio/checkbox asli, visual lewat `:checked` dan `:has`. |
-| State login | `:has(.auth-alt-view:target)` menukar tampilan login/daftar/lupa. |
+| Frontend | HTML, CSS, JavaScript (ES2020), GSAP 3.12.5 + ScrollTrigger (vendored) |
+| Backend | Node.js 24+, Express 4 |
+| Database | SQLite via `node:sqlite` (`DatabaseSync`) |
+| Auth | JWT (`jsonwebtoken`) + bcrypt |
+| AI | OpenAI-compatible chat completions, tool calling, llama.cpp/Qwen |
+| Validasi | Zod |
+| Dokumentasi API | Swagger UI + OpenAPI 3 |
+| Deployment | Docker, Docker Compose, nginx |
 
-Konsekuensi yang perlu diketahui:
+## Prasyarat
 
-- Reload halaman mengembalikan wizard, tab detail, dan lantai ke state awal.
-- Deep link hanya bisa ke layar (`#budget`), belum ke tab atau langkah wizard.
-- Beberapa form hanya visual; tidak ada pengiriman data atau validasi di klien.
-- Status baca notifikasi dan data lain **tidak** berubah di prototipe ini.
+- Node.js **24 atau lebih baru** (butuh `node:sqlite`).
+- npm.
+- Server LLM OpenAI-compatible (llama.cpp, LM Studio, Ollama, dsb.) — opsional
+  untuk mode deterministik.
+- Docker + Docker Compose — hanya untuk deployment.
 
-## Struktur CSS
+## Menjalankan di Lokal
 
-`uiux.css` berisi fondasi yang dipakai semua layar:
+### 1. Backend
 
-1. Token warna, radius, shadow, dan lebar sidebar.
-2. Reset ringan dan tipografi dasar (Inter dengan fallback sistem).
-3. Shell aplikasi: sidebar, topbar, breadcrumb, pencarian, popover.
-4. Komponen: tombol, kartu, badge, progress, stat, tabel, form, avatar.
-5. Gaya khusus dashboard: hero prompt, kartu proyek, agen, timeline.
+```bash
+cd backend
+cp .env.example .env
+# isi AI_BASE_URL, AI_API_KEY, AI_MODEL sesuai server LLM
+npm install
+npm start
+```
 
-`uiux-pages.css` berisi gaya yang lebih spesifik per layar, termasuk wizard,
-tab detail, denah, chat, budget, Gantt, laporan, notifikasi, settings, auth, dan
-semua media query.
+Backend berjalan di `http://localhost:4000`. Cek:
 
-### Token utama
+```bash
+curl http://localhost:4000/api/health
+curl http://localhost:4000/api/meta/llm
+```
 
-| Token | Nilai | Pemakaian |
+### 2. Frontend
+
+```bash
+cd frontend
+python3 -m http.server 5500 --bind 0.0.0.0
+# buka http://localhost:5500
+```
+
+`frontend/config.js` otomatis memakai `http://<host>:4000/api` saat halaman
+disajikan dari port `5500`.
+
+### 3. Tanpa LLM
+
+Set `AGENT_MODE=deterministic` di `backend/.env` (atau kirim
+`{"mode":"deterministic"}` saat analisis) untuk menjalankan seluruh alur tanpa
+memanggil model. Berguna untuk demo offline dan pengujian.
+
+## Environment Variables
+
+Salin [`backend/.env.example`](backend/.env.example) menjadi `backend/.env`.
+Jangan commit file `.env`.
+
+| Variabel | Default | Keterangan |
 | --- | --- | --- |
-| `--navy` | `#102a43` | Judul, sidebar aktif, hero gelap. |
-| `--navy-2` | `#243b53` | Teks gelap sekunder. |
-| `--brand` | `#16a36a` | Tombol utama, progres, aksen. |
-| `--brand-strong` | `#0f7a4f` | Teks hijau yang perlu kontras. |
-| `--brand-soft` | `#e8f5ee` | Latar nav aktif dan badge sukses. |
-| `--canvas` | `#f5f7fa` | Latar halaman. |
-| `--text` | `#172b4d` | Teks utama. |
-| `--muted` | `#64748b` | Teks sekunder. |
-| `--border` | `#e2e8f0` | Garis kartu, input, tabel. |
-| `--radius` | `12px` | Sudut kartu. |
+| `PORT` | `4000` | Port API |
+| `NODE_ENV` | `development` | `production` saat deploy |
+| `JWT_SECRET` | dev secret | **Wajib diganti** di produksi |
+| `JWT_EXPIRES_IN` | `7d` | Masa berlaku token |
+| `DATABASE_PATH` | `./data/rumah-tumbuh.db` | Lokasi SQLite |
+| `UPLOAD_DIR` | `./uploads` | Folder unggahan |
+| `APP_ORIGIN` | `*` | Origin CORS (dev) |
+| `AI_BASE_URL` | `http://127.0.0.1:1234/v1` | Endpoint OpenAI-compatible |
+| `AI_API_KEY` | — | API key LLM |
+| `AI_MODEL` | `qwen3.5-4b` | Nama model (harus cocok `/v1/models`) |
+| `AI_TIMEOUT_MS` | `60000` | Timeout satu panggilan LLM |
+| `ANALYSIS_BUDGET_MS` | `90000` | Batas total satu analisis |
+| `AI_MAX_STEPS` | `3` | Maksimum langkah tool-calling per agen |
+| `AGENT_MODE` | `auto` | `auto` / `llm` / `deterministic` |
 
-### Breakpoint
+## Pengujian
 
-| Lebar | Perilaku |
-| --- | --- |
-| `≤1180px` | Grid 4/3 kolom menjadi 2 kolom; kolom samping menumpuk. |
-| `≤1024px` | Sidebar menjadi drawer; topbar menampilkan tombol menu. |
-| `≤820px` | Pencarian header disembunyikan; form menjadi satu kolom; panel kiri auth disembunyikan. |
-| `≤640px` | Satu kolom untuk sebagian besar grid; aksi halaman melebar; tabel tetap bisa di-scroll horizontal. |
-| `≤400px` | Padding dan tipografi lebih rapat; fakta lahan menjadi satu kolom. |
+```bash
+cd backend
+npm test
+```
 
-## Pemetaan ke Aplikasi Nyata
+Test mencakup health check, auth guard, alur proyek → analisis deterministik →
+approval → budget/timeline, validasi input, loop tool calling dengan mock LLM,
+fallback output LLM tidak valid, dashboard, dan liveness check.
 
-Prototipe ini mencakup seluruh layar yang direncanakan. Status implementasi
-aplikasi Next.js berbeda:
+## Deployment
 
-| Area | Prototipe | Aplikasi Next.js |
-| --- | --- | --- |
-| Dashboard | Visual lengkap | **Aktif** — data dari SQLite. |
-| Prompt AI | Visual + hasil simulasi | **Aktif** — `POST /api/ai/analyze`, hasil disimpan. |
-| Notifikasi | Visual lengkap | **Aktif** — status baca persisten. |
-| Proyek, detail, wizard | Visual lengkap | Sebagian masih placeholder; API sudah siap. |
-| AI Workspace, House Plan, Budget, Construction, Reports | Visual lengkap | Masih placeholder. |
-| Settings, login, auth | Visual lengkap | Belum terhubung; tidak ada sesi nyata. |
+Panduan lengkap: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-Saat mengimplementasikan:
+```bash
+cp backend/.env.example backend/.env   # isi secret + konfigurasi LLM
+cp .env.docker.example .env            # port web (pastikan .env valid)
+docker compose up -d --build
+```
 
-1. Pakai token dan pola komponen dari `uiux.css` / `uiux-pages.css`.
-2. Ganti navigasi hash dengan routing Next.js dan komponen React.
-3. Ganti data demo dengan data dari repository/API.
-4. Pertahankan copy Indonesia, kepadatan informasi, dan hierarki visual.
-5. Jangan membawa mekanisme radio/checkbox untuk state produksi; itu hanya
-   alat prototipe agar interaksi bisa didemokan tanpa JavaScript.
+- Web: `http://<host>:8080`
+- API & Swagger lewat origin yang sama: `/api`, `/api/docs`
+- Data persisten: volume `rumah-tumbuh-data` dan `rumah-tumbuh-uploads`.
 
-## QA yang Sudah Dilakukan
+> Jika root `.env` berisi catatan bebas (bukan format `KEY=VALUE`), Docker
+> Compose akan gagal membacanya. Gunakan
+> `docker compose --env-file .env.docker.example up -d --build` atau rapikan
+> file `.env` terlebih dahulu.
 
-- Dirender dengan Chrome headless pada **1440 px** dan **390 px**.
-- Tidak ada horizontal overflow di seluruh layar dan tab detail.
-- Tab detail `Denah`, `RAB`, `Timeline`, `AI Insights`, dan `Dokumen` diuji.
-- Switch lantai 1/2 diuji; panel nonaktif benar-benar tersembunyi.
-- Drawer mobile diuji: buka lewat hamburger, tutup lewat tombol × atau backdrop.
-- Login, daftar, dan lupa kata sandi diuji pada kedua lebar.
-- Kurung kurawal CSS seimbang; seluruh class HTML yang dipakai terdefinisi.
+## Struktur Repo
 
-## Batasan
+```text
+frontend/   UI, GSAP, klien API, nginx config, Dockerfile
+backend/    Express API, SQLite, orkestrator AI, tools, tests, Dockerfile
+docs/       Arsitektur, API, HITL, biaya, LLM lokal, deployment
+references/ Prototipe UI/UX asli (HTML/CSS) dan dokumen referensi
+prompts/    Prompt pengerjaan per tahap
+docker-compose.yml
+```
 
-- Tidak ada JavaScript, sehingga tidak ada validasi form, unggah file nyata,
-  pencarian, atau perubahan data.
-- Semua angka, proyek, agen, dan notifikasi adalah data demo.
-- Autentikasi hanya tampilan; tidak ada sesi atau otorisasi.
-- Hanya mode terang; belum ada tema gelap.
-- Bergantung pada browser modern yang mendukung `:has()` dan `:target`.
-- Drawer mobile tidak menutup otomatis setelah memilih menu; tutup lewat tombol
-  × atau backdrop (tanpa JavaScript).
-- Denah adalah skema zonasi, bukan gambar kerja arsitektur/struktur/MEP.
+## Batasan & Rencana Lanjutan
 
-Untuk pertanyaan handover, mulai dari `README.md` utama dan
-`docs/topologi-fitur.md`. Dokumen ini menjelaskan sisi desain.
+- Perhitungan RAB memakai katalog harga contoh; produksi perlu integrasi harga
+  supplier real-time per daerah.
+- SQLite cukup untuk demo satu server; skala produksi dapat pindah ke
+  PostgreSQL.
+- Belum ada multi-tenant/organisasi, pembayaran, atau integrasi kontraktor.
+- Model 4B lokal cepat untuk demo, tetapi kualitas reasoning masih di bawah
+  model besar; fallback deterministik menjaga hasil tetap konsisten.
+- Rencana lanjutan: ekspor PDF RAB/denah, kolaborasi tim, notifikasi email,
+  dan marketplace kontraktor.
+
+## Lisensi & Kredit
+
+MIT License. Dibangun dengan Express, GSAP, dan model Qwen yang dijalankan
+melalui llama.cpp. Lihat `package.json` dan `frontend/vendor/` untuk detail
+dependensi.

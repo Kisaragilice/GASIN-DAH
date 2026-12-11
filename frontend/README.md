@@ -1,58 +1,103 @@
-# Rumah Tumbuh AI — Frontend (Tahap 1)
+# Rumah Tumbuh AI — Frontend
 
-Implementasi Tahap 1: frontend interaktif dengan **GSAP 3 + ScrollTrigger**,
-CSS modern, dan JavaScript murni (tanpa framework atau build step).
-
-Tampilan mengikuti design token dan struktur dari `../references/uiux-prototype.html`
-serta `../references/uiux.css`.
+Frontend dashboard yang terhubung ke backend: autentikasi, proyek, wizard,
+analisis 4 agen, RAB, timeline, approval human-in-the-loop, dan notifikasi.
+Dibangun dengan **HTML + CSS + JavaScript murni + GSAP 3.12.5** (tanpa framework
+atau build step). GSAP dan ScrollTrigger di-vendor di `vendor/`.
 
 ## Menjalankan
 
-Tidak ada `npm install`. Cukup buka langsung atau pakai server statis:
+Backend harus berjalan lebih dulu (lihat `../backend/README.md`).
 
 ```bash
 cd frontend
-python3 -m http.server 8080
-# buka http://localhost:8080
+python3 -m http.server 5500 --bind 0.0.0.0
+# buka http://localhost:5500
 ```
 
-GSAP dan ScrollTrigger sudah di-vendor di `vendor/` sehingga demo tetap
-berjalan tanpa koneksi internet.
+`config.js` memilih base API secara otomatis:
+
+| Disajikan dari | Base API |
+| --- | --- |
+| `localhost:5500` (dev) | `http://<host>:4000/api` |
+| `file://` | `http://localhost:4000/api` |
+| Origin lain (nginx produksi) | `/api` (same-origin) |
+
+Override manual bila perlu:
+
+```html
+<script>window.RT_CONFIG = { API_BASE: 'https://api.example.com' };</script>
+<script src="config.js"></script>
+```
 
 ## File
 
 | File | Isi |
 | --- | --- |
-| `index.html` | Satu halaman dashboard: hero, 4 statistik, 4 agen AI, timeline, ringkasan anggaran, aktivitas, grid proyek, dan wizard 3 langkah. |
-| `styles.css` | Token desain, shell (sidebar/topbar), komponen, modal, toast, responsive, dan aturan `prefers-reduced-motion`. |
-| `utils.js` | Helper query, format angka `id-ID`, toast, animasi angka, dan animation queue. |
-| `animations.js` | Seluruh orkestrasi GSAP & ScrollTrigger. |
-| `vendor/` | `gsap.min.js` dan `ScrollTrigger.min.js` versi 3.12.5 (lokal). |
+| `index.html` | Shell dashboard, hero, statistik, agen, timeline, budget, aktivitas, grid proyek, wizard, modal approval & auth. |
+| `styles.css` | Token desain, komponen, modal, toast, state dinamis, auth, responsive, dan `prefers-reduced-motion`. |
+| `config.js` | Deteksi base URL API untuk dev/produksi. |
+| `api.js` | Klien fetch + penyimpanan JWT, error terstruktur, dan timeout. |
+| `app.js` | Seluruh integrasi: sesi, dashboard, render proyek/agen/timeline/RAB, wizard, polling analisis, approval, notifikasi, pencarian, filter. |
+| `utils.js` | Helper query, format `id-ID`, toast, animasi angka, debounce. |
+| `animations.js` | GSAP untuk elemen statis: preloader, hero entrance, reveal saat scroll. |
+| `vendor/` | GSAP + ScrollTrigger 3.12.5. |
+| `favicon.svg` | Ikon aplikasi. |
+| `nginx.conf` | Sajikan aset statis dan proxy `/api/` ke backend. |
+| `Dockerfile` | Image nginx untuk deployment. |
 
-## Animasi yang Diimplementasikan
+## Alur Integrasi
 
-- Preloader dengan progress bar dan transisi keluar.
-- Hero entrance berurutan + parallax glow saat scroll.
-- Reveal kartu dengan `ScrollTrigger.batch` (stagger).
-- Angka statistik berjalan dari 0 ke nilai target (format `id-ID`).
-- Progress bar agen, timeline, dan proyek terisi saat masuk viewport.
-- Segmen stacked bar anggaran tumbuh berurutan.
-- Node timeline aktif berdenyut; log agen berganti pesan otomatis.
-- Transisi wizard 3 langkah dengan GSAP (maju/mundur).
-- Modal approval Human-in-the-Loop dengan animasi buka/tutup dan toast hasil.
-- Toast untuk aksi, validasi prompt, dan keputusan approval.
+1. **Sesi** — token JWT di `localStorage`; `GET /api/auth/me` memvalidasi sesi
+   saat halaman dibuka. Tanpa sesi, modal login tampil dan dashboard memakai
+   empty state.
+2. **Dashboard** — `GET /api/dashboard` + `GET /api/projects` +
+   `GET /api/notifications` dimuat paralel.
+3. **Pilih proyek** — `GET /api/projects/:id` dan
+   `GET /api/projects/:id/analysis` mengisi kartu agen, timeline, dan RAB.
+4. **Wizard** — `POST /api/projects` lalu `POST /api/projects/:id/analyze`.
+   UI melakukan polling `GET .../analysis` sampai status tidak lagi
+   `queued`/`running`.
+5. **Approval** — `GET /api/analyses/:id/approvals` dan
+   `POST /api/analyses/:id/approvals/:approvalId/decision`, dengan dukungan
+   beberapa keputusan berurutan.
+6. **Notifikasi** — lonceng mengambil daftar, menampilkan toast, lalu
+   `POST /api/notifications/read-all`.
 
-## Aksesibilitas & Performa
+Analisis bisa memakan puluhan detik pada model lokal. Indikator agen, pill
+status, dan tombol approval memberi umpan balik selama proses berjalan.
 
-- Menghormati `prefers-reduced-motion`: animasi dilewati dan konten langsung
-  tampil pada posisi akhir.
-- Ada fallback bila GSAP gagal dimuat (`no-gsap`): semua konten tetap terlihat.
-- Animasi memakai `transform`/`opacity` dan `will-change` seperlunya.
-- Label ARIA pada navigasi, pencarian, tombol ikon, dan dialog approval.
-- Diuji headless pada lebar 1440, 1024, dan 390 px tanpa horizontal overflow.
+## Animasi & Aksesibilitas
 
-## Batasan Tahap 1
+- Preloader, hero entrance, dan reveal kartu via GSAP/ScrollTrigger.
+- Konten dinamis memakai transisi CSS agar tidak konflik saat re-render.
+- Menghormati `prefers-reduced-motion`; fallback tanpa GSAP membuat semua
+  konten langsung terlihat.
+- Modal memakai `role="dialog"`, `aria-modal`, label, dan tombol tutup.
+- Diuji headless pada lebar 1440, 1024, dan 390 px tanpa overflow horizontal.
 
-- Data masih statis (demo); belum terhubung ke API/backend.
-- Approval dan pembuatan proyek masih simulasi di sisi klien.
-- Wizard belum melakukan validasi/penyimpanan sungguhan.
+## Pengujian Manual
+
+1. Buka halaman tanpa login → modal auth muncul.
+2. Klik **Gunakan akun demo** → dashboard terisi proyek dan RAB.
+3. Cari proyek, ganti filter, klik kartu → kartu agen/timeline/RAB berubah.
+4. Isi wizard dengan budget kecil (mis. Rp220 jt) → analisis meminta approval
+   anggaran; pilih **Setujui** dan pastikan status berubah.
+5. Muat ulang halaman → sesi tetap aktif sampai logout.
+
+## Build & Deploy
+
+```bash
+docker build -t rumah-tumbuh-web .
+# atau dari root repo:
+docker compose up -d --build
+```
+
+Nginx menyajikan `/` dari image dan mem-proxy `/api/` ke service `backend`,
+sehingga tidak ada masalah CORS di produksi.
+
+## Batasan
+
+- Satu halaman dashboard; halaman detail terpisah belum ada.
+- Belum ada unggah dokumen dari UI (endpoint backend tersedia).
+- Belum ada ekspor PDF atau peta interaktif.

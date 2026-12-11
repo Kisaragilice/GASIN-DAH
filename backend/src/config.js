@@ -36,9 +36,9 @@ export const config = {
     model: process.env.AI_MODEL || 'qwen3.5-4b',
     temperature: num(process.env.AI_TEMPERATURE, 0.2),
     maxTokens: num(process.env.AI_MAX_TOKENS, 1200),
-    timeoutMs: num(process.env.AI_TIMEOUT_MS, 20000),
+    timeoutMs: num(process.env.AI_TIMEOUT_MS, 60000),
     maxSteps: num(process.env.AI_MAX_STEPS, 3),
-    analysisBudgetMs: num(process.env.ANALYSIS_BUDGET_MS, 30000),
+    analysisBudgetMs: num(process.env.ANALYSIS_BUDGET_MS, 90000),
     mode: process.env.AGENT_MODE || 'auto', // auto | deterministic
     costInputPer1M: num(process.env.AI_COST_INPUT_PER_1M, 0),
     costOutputPer1M: num(process.env.AI_COST_OUTPUT_PER_1M, 0),

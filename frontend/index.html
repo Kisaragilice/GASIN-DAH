@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="description" content="Rumah Tumbuh AI — ruang kerja perencanaan rumah berbasis agen AI.">
   <title>Rumah Tumbuh AI — Workspace</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css">
   <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -87,13 +88,13 @@
       <div class="sidebar-card">
         <span class="sidebar-card-icon"><svg class="icon"><use href="#i-sparkles"/></svg></span>
         <strong>Kuota analisis AI</strong>
-        <p>8 dari 12 analisis tersisa bulan ini.</p>
-        <div class="meter"><span style="width:66%"></span></div>
+        <p id="quota-text">Masuk untuk melihat kuota.</p>
+        <div class="meter"><span id="quota-fill" style="width:0%"></span></div>
       </div>
 
-      <a class="user-mini" href="#settings">
-        <span class="avatar">AR</span>
-        <span class="user-mini-text"><strong>Ari R.</strong><small>Mahasiswa · IPB</small></span>
+      <a class="user-mini" href="#settings" id="user-mini">
+        <span class="avatar" id="user-avatar">?</span>
+        <span class="user-mini-text"><strong id="user-name">Belum masuk</strong><small id="user-role">Klik untuk login</small></span>
         <svg class="icon"><use href="#i-chev-down"/></svg>
       </a>
     </aside>
@@ -110,14 +111,17 @@
         </div>
         <div class="topbar-search">
           <svg class="icon"><use href="#i-search"/></svg>
-          <input type="search" placeholder="Cari proyek, dokumen, atau analisis…" aria-label="Cari">
+          <input type="search" id="search-input" placeholder="Cari proyek, dokumen, atau analisis…" aria-label="Cari">
           <kbd>⌘K</kbd>
         </div>
         <div class="topbar-actions">
-          <button class="icon-btn has-dot" type="button" aria-label="Notifikasi">
+          <button class="icon-btn" type="button" id="btn-logout" aria-label="Keluar" title="Keluar">
+            <svg class="icon"><use href="#i-logout"/></svg>
+          </button>
+          <button class="icon-btn has-dot" type="button" id="btn-notif" aria-label="Notifikasi">
             <svg class="icon"><use href="#i-bell"/></svg>
           </button>
-          <button class="btn btn-ghost" type="button" data-open-approval>
+          <button class="btn btn-ghost" type="button" id="btn-approval">
             <svg class="icon"><use href="#i-check-circle"/></svg> Approval
           </button>
           <button class="btn btn-primary" type="button" data-scroll-to="wizard">
@@ -163,33 +167,33 @@
           <article class="card stat" data-reveal>
             <div class="stat-top">
               <span class="stat-icon green"><svg class="icon"><use href="#i-folder"/></svg></span>
-              <span class="stat-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> +1 bulan ini</span>
+              <span class="stat-trend" id="stat-projects-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> memuat…</span>
             </div>
-            <p class="stat-value"><span data-count="3">0</span></p>
-            <p class="stat-label">Proyek berjalan</p>
+            <p class="stat-value" id="stat-projects">0</p>
+            <p class="stat-label">Proyek terdaftar</p>
           </article>
           <article class="card stat" data-reveal>
             <div class="stat-top">
               <span class="stat-icon blue"><svg class="icon"><use href="#i-money"/></svg></span>
-              <span class="stat-trend flat">3 proyek aktif</span>
+              <span class="stat-trend flat" id="stat-budget-trend">—</span>
             </div>
-            <p class="stat-value"><span data-count="1.25" data-decimals="2" data-prefix="Rp" data-suffix=" M">0</span></p>
+            <p class="stat-value" id="stat-budget">Rp0</p>
             <p class="stat-label">Total anggaran</p>
           </article>
           <article class="card stat" data-reveal>
             <div class="stat-top">
               <span class="stat-icon amber"><svg class="icon"><use href="#i-building"/></svg></span>
-              <span class="stat-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> +12% minggu ini</span>
+              <span class="stat-trend" id="stat-progress-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> —</span>
             </div>
-            <p class="stat-value"><span data-count="55" data-suffix="%">0</span></p>
-            <p class="stat-label">Progres konstruksi</p>
+            <p class="stat-value" id="stat-progress">0%</p>
+            <p class="stat-label">Rata-rata progres</p>
           </article>
           <article class="card stat" data-reveal>
             <div class="stat-top">
               <span class="stat-icon navy"><svg class="icon"><use href="#i-sparkles"/></svg></span>
-              <span class="stat-trend flat">1 menunggu approval</span>
+              <span class="stat-trend flat" id="stat-analyses-trend">—</span>
             </div>
-            <p class="stat-value"><span data-count="12">0</span></p>
+            <p class="stat-value" id="stat-analyses">0</p>
             <p class="stat-label">Analisis AI tersimpan</p>
           </article>
         </section>
@@ -200,53 +204,18 @@
             <header class="card-head">
               <div>
                 <h2 class="card-title">AI Agents</h2>
-                <p class="card-sub">Orkestrasi 4 agen spesialis</p>
+                <p class="card-sub" id="agents-sub">Orkestrasi 4 agen spesialis</p>
               </div>
-              <span class="pill pill-live"><span class="dot"></span> Live</span>
+              <span class="pill pill-live" id="agents-pill"><span class="dot"></span> Live</span>
             </header>
 
-            <ul class="agent-list">
-              <li class="agent" data-agent>
-                <span class="agent-icon green"><svg class="icon"><use href="#i-plan"/></svg></span>
-                <div class="agent-body">
-                  <div class="agent-line"><strong>House Planning Agent</strong><span class="agent-state"></span></div>
-                  <p>Zonasi &amp; tata ruang</p>
-                  <div class="meter small"><span data-fill="100" style="width:0%"></span></div>
-                </div>
-                <span class="agent-pct">100%</span>
-              </li>
-              <li class="agent" data-agent>
-                <span class="agent-icon blue"><svg class="icon"><use href="#i-receipt"/></svg></span>
-                <div class="agent-body">
-                  <div class="agent-line"><strong>Cost Estimation Agent</strong><span class="agent-state"></span></div>
-                  <p>Material &amp; RAB</p>
-                  <div class="meter small"><span data-fill="100" style="width:0%"></span></div>
-                </div>
-                <span class="agent-pct">100%</span>
-              </li>
-              <li class="agent" data-agent>
-                <span class="agent-icon amber"><svg class="icon"><use href="#i-wallet"/></svg></span>
-                <div class="agent-body">
-                  <div class="agent-line"><strong>Budget Optimization</strong><span class="agent-state run"></span></div>
-                  <p>Efisiensi anggaran</p>
-                  <div class="meter small"><span data-fill="68" style="width:0%"></span></div>
-                </div>
-                <span class="agent-pct">68%</span>
-              </li>
-              <li class="agent" data-agent>
-                <span class="agent-icon navy"><svg class="icon"><use href="#i-check-circle"/></svg></span>
-                <div class="agent-body">
-                  <div class="agent-line"><strong>Quality Assurance</strong><span class="agent-state wait"></span></div>
-                  <p>Kepatuhan &amp; laporan</p>
-                  <div class="meter small"><span data-fill="24" style="width:0%"></span></div>
-                </div>
-                <button class="btn btn-mini" type="button" data-open-approval>Tinjau</button>
-              </li>
+            <ul class="agent-list" id="agent-list">
+              <li class="agent"><div class="agent-body"><p>Memuat status agen…</p></div></li>
             </ul>
 
             <div class="agent-log" aria-live="polite">
               <span class="log-dot"></span>
-              <p id="agent-log-text">Budget Optimization Agent membandingkan harga 3 supplier…</p>
+              <p id="agent-log-text">Menghubungkan ke backend…</p>
             </div>
           </article>
 
@@ -254,41 +223,13 @@
             <header class="card-head">
               <div>
                 <h2 class="card-title">Timeline konstruksi</h2>
-                <p class="card-sub">Rumah Minimalis 2 Lantai</p>
+                <p class="card-sub" id="timeline-sub">Belum ada proyek dipilih</p>
               </div>
-              <span class="pill">55% selesai</span>
+              <span class="pill" id="timeline-pill">—</span>
             </header>
 
-            <ol class="timeline">
-              <li class="tl done" data-tl>
-                <span class="tl-node"><svg class="icon"><use href="#i-check"/></svg></span>
-                <div class="tl-body">
-                  <div class="tl-line"><strong>Perencanaan</strong><span>12 hari</span></div>
-                  <p>Zonasi, denah, dan RAB disetujui.</p>
-                </div>
-              </li>
-              <li class="tl active" data-tl>
-                <span class="tl-node"></span>
-                <div class="tl-body">
-                  <div class="tl-line"><strong>Struktur</strong><span>berjalan</span></div>
-                  <p>Pondasi &amp; kolom lantai 1 · 62%</p>
-                  <div class="meter small"><span data-fill="62" style="width:0%"></span></div>
-                </div>
-              </li>
-              <li class="tl" data-tl>
-                <span class="tl-node"></span>
-                <div class="tl-body">
-                  <div class="tl-line"><strong>Fasing</strong><span>Estimasi Apr</span></div>
-                  <p>Dinding, plester, kusen.</p>
-                </div>
-              </li>
-              <li class="tl" data-tl>
-                <span class="tl-node"></span>
-                <div class="tl-body">
-                  <div class="tl-line"><strong>Finishing</strong><span>Estimasi Jun</span></div>
-                  <p>Lantai, cat, dan landscaping.</p>
-                </div>
-              </li>
+            <ol class="timeline" id="timeline-list">
+              <li class="empty-note">Memuat timeline…</li>
             </ol>
           </article>
         </section>
@@ -299,40 +240,30 @@
             <header class="card-head">
               <div>
                 <h2 class="card-title">Ringkasan anggaran</h2>
-                <p class="card-sub">Total RAB Rp450 jt</p>
+                <p class="card-sub" id="budget-sub">Belum ada RAB</p>
               </div>
-              <button class="btn btn-ghost btn-mini" type="button" data-toast="Rincian RAB dibuka di halaman Budget.">
+              <button class="btn btn-ghost btn-mini" type="button" id="budget-detail-btn">
                 Rincian <svg class="icon"><use href="#i-arrow-right"/></svg>
               </button>
             </header>
 
             <div class="budget-total">
               <div>
-                <span class="budget-label">Terserap</span>
-                <strong>Rp282 jt</strong>
+                <span class="budget-label">Total RAB</span>
+                <strong id="budget-spent">Rp0</strong>
               </div>
-              <span class="pill pill-ok">62,7%</span>
+              <span class="pill" id="budget-pill">—</span>
             </div>
 
-            <div class="stack" role="img" aria-label="Komposisi anggaran">
-              <span class="stack-seg s1" data-seg="33" title="Struktur 33%"></span>
-              <span class="stack-seg s2" data-seg="45" title="Finishing 45%"></span>
-              <span class="stack-seg s3" data-seg="12" title="Landscaping 12%"></span>
-              <span class="stack-seg s4" data-seg="10" title="Kontingensi 10%"></span>
-            </div>
+            <div class="stack" id="budget-stack" role="img" aria-label="Komposisi anggaran"></div>
 
-            <ul class="legend">
-              <li><span class="swatch s1"></span> Struktur <strong>Rp150 jt</strong></li>
-              <li><span class="swatch s2"></span> Finishing <strong>Rp200 jt</strong></li>
-              <li><span class="swatch s3"></span> Landscaping <strong>Rp50 jt</strong></li>
-              <li><span class="swatch s4"></span> Kontingensi <strong>Rp50 jt</strong></li>
-            </ul>
+            <ul class="legend" id="budget-legend"></ul>
 
             <div class="insight">
               <span class="insight-icon"><svg class="icon"><use href="#i-sparkles"/></svg></span>
               <div>
-                <strong>Potensi penghematan Rp18,5 jt</strong>
-                <p>Budget Optimization menyarankan Beton Grade 25 untuk area non-struktural.</p>
+                <strong id="insight-title">Belum ada insight</strong>
+                <p id="insight-text">Jalankan analisis untuk melihat potensi penghematan.</p>
               </div>
             </div>
           </article>
@@ -344,7 +275,7 @@
                 <p class="card-sub">Jejak eksekusi agen</p>
               </div>
             </header>
-            <ul class="feed">
+            <ul class="feed" id="feed-list">
               <li data-feed>
                 <span class="feed-icon green"><svg class="icon"><use href="#i-check"/></svg></span>
                 <div><strong>Cost Estimation selesai</strong><p>RAB 7 kategori · 128 item material.</p><small>2 menit lalu</small></div>
@@ -370,10 +301,10 @@
           <header class="section-head">
             <div>
               <h2 id="projects-title">Proyek terbaru</h2>
-              <p>Pantau proyek yang sedang berjalan.</p>
+              <p id="projects-sub">Pantau proyek yang sedang berjalan.</p>
             </div>
             <div class="section-actions">
-              <button class="btn btn-ghost" type="button" data-toast="Filter proyek: semua status.">
+              <button class="btn btn-ghost" type="button" id="filter-status" data-filter="all">
                 <svg class="icon"><use href="#i-layers"/></svg> Semua status
               </button>
               <button class="btn btn-primary" type="button" data-scroll-to="wizard">
@@ -382,45 +313,8 @@
             </div>
           </header>
 
-          <div class="project-grid">
-            <article class="card project" data-reveal>
-              <div class="project-cover cover-1" aria-hidden="true"><span class="cover-plan"></span></div>
-              <div class="project-body">
-                <div class="project-top"><span class="pill pill-ok">Konstruksi</span><span class="project-budget">Rp450 jt</span></div>
-                <h3>Rumah Minimalis 2 Lantai</h3>
-                <p class="project-meta"><svg class="icon"><use href="#i-pin"/></svg> Bogor · 120 m²</p>
-                <div class="meter"><span data-fill="55" style="width:0%"></span></div>
-                <div class="project-foot"><span>55% selesai</span><button class="link-btn" type="button" data-toast="Membuka detail proyek.">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></button></div>
-              </div>
-            </article>
-
-            <article class="card project" data-reveal>
-              <div class="project-cover cover-2" aria-hidden="true"><span class="cover-plan"></span></div>
-              <div class="project-body">
-                <div class="project-top"><span class="pill pill-warn">Perencanaan</span><span class="project-budget">Rp800 jt</span></div>
-                <h3>Tropis Modern Bandung</h3>
-                <p class="project-meta"><svg class="icon"><use href="#i-pin"/></svg> Bandung · 180 m²</p>
-                <div class="meter"><span data-fill="32" style="width:0%"></span></div>
-                <div class="project-foot"><span>32% selesai</span><button class="link-btn" type="button" data-toast="Membuka detail proyek.">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></button></div>
-              </div>
-            </article>
-
-            <article class="card project" data-reveal>
-              <div class="project-cover cover-3" aria-hidden="true"><span class="cover-plan"></span></div>
-              <div class="project-body">
-                <div class="project-top"><span class="pill">Renovasi</span><span class="project-budget">Rp250 jt</span></div>
-                <h3>Renovasi Rumah Surabaya</h3>
-                <p class="project-meta"><svg class="icon"><use href="#i-pin"/></svg> Surabaya · 90 m²</p>
-                <div class="meter"><span data-fill="18" style="width:0%"></span></div>
-                <div class="project-foot"><span>18% selesai</span><button class="link-btn" type="button" data-toast="Membuka detail proyek.">Detail <svg class="icon"><use href="#i-arrow-right"/></svg></button></div>
-              </div>
-            </article>
-
-            <button class="card project project-new" type="button" data-scroll-to="wizard">
-              <span class="project-new-icon"><svg class="icon"><use href="#i-plus"/></svg></span>
-              <strong>Buat proyek baru</strong>
-              <p>Mulai dari data lahan dan kebutuhan ruang.</p>
-            </button>
+          <div class="project-grid" id="project-grid">
+            <p class="empty-note">Memuat proyek…</p>
           </div>
         </section>
 
@@ -431,7 +325,7 @@
               <h2 id="wizard-title">Mulai dari lahanmu</h2>
               <p>Tiga langkah singkat sebelum agen mulai bekerja.</p>
             </div>
-            <span class="pill pill-live"><span class="dot"></span> Draft tersimpan otomatis</span>
+            <span class="pill pill-live" id="wizard-live"><span class="dot"></span> Terhubung ke API</span>
           </header>
 
           <article class="card wizard" data-reveal>
@@ -448,30 +342,36 @@
                 <fieldset class="wpanel active" data-wpanel="1">
                   <legend class="sr-only">Data lahan</legend>
                   <div class="field-row">
-                    <label class="field"><span>Panjang lahan (m)</span><input type="number" min="1" value="12" required></label>
-                    <label class="field"><span>Lebar lahan (m)</span><input type="number" min="1" value="10" required></label>
+                    <label class="field"><span>Nama proyek</span><input type="text" id="w-name" value="Rumah Minimalis 2 Lantai" required></label>
+                    <label class="field"><span>Lokasi</span><input type="text" id="w-location" value="Bogor, Jawa Barat" required></label>
                   </div>
                   <div class="field-row">
-                    <label class="field"><span>Lokasi</span><input type="text" value="Bogor, Jawa Barat" required></label>
+                    <label class="field"><span>Panjang lahan (m)</span><input type="number" id="w-length" min="1" value="12" required></label>
+                    <label class="field"><span>Lebar lahan (m)</span><input type="number" id="w-width" min="1" value="10" required></label>
+                  </div>
+                  <div class="field-row">
                     <label class="field"><span>Jumlah lantai</span>
-                      <select><option>1 lantai</option><option selected>2 lantai</option></select>
+                      <select id="w-floors"><option value="1">1 lantai</option><option value="2" selected>2 lantai</option><option value="3">3 lantai</option></select>
+                    </label>
+                    <label class="field"><span>Kualitas material</span>
+                      <select id="w-quality"><option value="hemat">Hemat</option><option value="standar" selected>Standar</option><option value="premium">Premium</option></select>
                     </label>
                   </div>
-                  <p class="field-note"><svg class="icon"><use href="#i-target"/></svg> Area terbangun dihitung otomatis oleh <strong>calculateArea()</strong>.</p>
+                  <p class="field-note"><svg class="icon"><use href="#i-target"/></svg> Area lahan <strong id="w-area-preview">120 m²</strong> dihitung otomatis.</p>
                 </fieldset>
 
                 <fieldset class="wpanel" data-wpanel="2">
                   <legend class="sr-only">Kebutuhan ruang</legend>
                   <div class="field-row">
-                    <label class="field"><span>Kamar tidur</span><input type="number" min="1" value="3"></label>
-                    <label class="field"><span>Kamar mandi</span><input type="number" min="1" value="2"></label>
+                    <label class="field"><span>Kamar tidur</span><input type="number" id="w-bedrooms" min="1" value="3"></label>
+                    <label class="field"><span>Kamar mandi</span><input type="number" id="w-bathrooms" min="1" value="2"></label>
                   </div>
                   <div class="field-row">
                     <label class="field"><span>Gaya</span>
-                      <select><option selected>Minimalis</option><option>Tropis modern</option><option>Skandinavia</option></select>
+                      <select id="w-style"><option selected>Minimalis</option><option>Tropis modern</option><option>Skandinavia</option></select>
                     </label>
                     <label class="field"><span>Ruang tambahan</span>
-                      <select><option selected>Musholla</option><option>Workspace</option><option>Rooftop</option></select>
+                      <select id="w-extra"><option selected>Musholla</option><option>Workspace</option><option>Rooftop</option></select>
                     </label>
                   </div>
                   <p class="field-note"><svg class="icon"><use href="#i-sparkles"/></svg> Agen akan menyusun 3+ alternatif zonasi.</p>
@@ -480,12 +380,12 @@
                 <fieldset class="wpanel" data-wpanel="3">
                   <legend class="sr-only">Anggaran</legend>
                   <div class="field-row">
-                    <label class="field"><span>Budget total (juta Rp)</span><input type="number" min="50" value="450" required></label>
+                    <label class="field"><span>Budget total (juta Rp)</span><input type="number" id="w-budget" min="50" value="450" required></label>
                     <label class="field"><span>Prioritas</span>
-                      <select><option selected>Kualitas struktur</option><option>Kecepatan</option><option>Biaya</option></select>
+                      <select id="w-priority"><option selected>Kualitas struktur</option><option>Kecepatan</option><option>Biaya</option></select>
                     </label>
                   </div>
-                  <label class="field"><span>Catatan untuk agen</span><textarea rows="3" placeholder="Opsional…"></textarea></label>
+                  <label class="field"><span>Catatan untuk agen</span><textarea id="w-notes" rows="3" placeholder="Opsional…"></textarea></label>
                   <p class="field-note"><svg class="icon"><use href="#i-check-circle"/></svg> Keputusan kritis akan meminta approval-mu.</p>
                 </fieldset>
               </div>
@@ -523,23 +423,19 @@
         <span class="modal-icon"><svg class="icon"><use href="#i-alert"/></svg></span>
         <div>
           <h2 id="approval-title">Approval diperlukan</h2>
-          <p>Quality Assurance Agent menemukan 2 temuan sebelum finalisasi.</p>
+          <p id="approval-sub">Keputusan manusia diperlukan sebelum agen melanjutkan.</p>
         </div>
         <button class="icon-btn" type="button" data-close-approval aria-label="Tutup">
           <svg class="icon"><use href="#i-x"/></svg>
         </button>
       </header>
 
-      <ul class="finding-list">
-        <li><span class="pill pill-warn">Ventilasi</span> Ruang tamu butuh ventilasi tambahan (min. 10% luas lantai).</li>
-        <li><span class="pill pill-warn">Kelembapan</span> Area pondasi timur disarankan lapis kedap air.</li>
-      </ul>
+      <p class="modal-progress" id="approval-progress"></p>
 
-      <fieldset class="approval-options">
+      <ul class="finding-list" id="approval-findings"></ul>
+
+      <fieldset class="approval-options" id="approval-options">
         <legend>Pilih tindakan</legend>
-        <label class="radio"><input type="radio" name="approval" value="approve" checked><span><strong>Setujui dengan modifikasi</strong><small>Agen menerapkan 2 perbaikan lalu melanjutkan.</small></span></label>
-        <label class="radio"><input type="radio" name="approval" value="engineer"><span><strong>Minta review engineer</strong><small>Alur ditahan sampai review manual selesai.</small></span></label>
-        <label class="radio"><input type="radio" name="approval" value="reject"><span><strong>Tolak</strong><small>Proyek tetap di tahap QA, laporan disimpan.</small></span></label>
       </fieldset>
 
       <footer class="modal-foot">
@@ -551,9 +447,48 @@
     </div>
   </div>
 
+  <!-- Auth modal -->
+  <div class="modal" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" hidden>
+    <div class="modal-backdrop" data-close-auth></div>
+    <div class="modal-card auth-card">
+      <header class="auth-head">
+        <span class="brand-mark">RT</span>
+        <div>
+          <h2 id="auth-title">Masuk ke Rumah Tumbuh AI</h2>
+          <p>Kelola proyek dan jalankan 4 agen AI.</p>
+        </div>
+      </header>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-tab="login" role="tab">Masuk</button>
+        <button type="button" class="auth-tab" data-auth-tab="register" role="tab">Daftar</button>
+      </div>
+
+      <form id="auth-form" class="auth-form">
+        <label class="field" data-register-only hidden><span>Nama</span><input type="text" id="auth-name" autocomplete="name" placeholder="Nama lengkap"></label>
+        <label class="field"><span>Email</span><input type="email" id="auth-email" autocomplete="username" value="demo@rumahtumbuh.ai" required></label>
+        <label class="field"><span>Kata sandi</span><input type="password" id="auth-password" autocomplete="current-password" value="demo123" required></label>
+        <div class="field-row" data-register-only hidden>
+          <label class="field"><span>Institusi</span><input type="text" id="auth-institution" placeholder="Kampus / sekolah"></label>
+          <label class="field"><span>Jenjang</span>
+            <select id="auth-level"><option value="Mahasiswa">Mahasiswa</option><option value="SMA">SMA</option><option value="SMK">SMK</option><option value="Umum">Umum</option></select>
+          </label>
+        </div>
+        <p class="auth-error" id="auth-error" role="alert"></p>
+        <button class="btn btn-primary auth-submit" type="submit" id="auth-submit">Masuk</button>
+        <button class="btn btn-ghost auth-submit" type="button" id="auth-demo">Gunakan akun demo</button>
+      </form>
+
+      <p class="auth-foot">API: <code id="auth-api-base">—</code></p>
+    </div>
+  </div>
+
   <script src="vendor/gsap.min.js"></script>
   <script src="vendor/ScrollTrigger.min.js"></script>
+  <script src="config.js"></script>
   <script src="utils.js"></script>
+  <script src="api.js"></script>
+  <script src="app.js"></script>
   <script src="animations.js"></script>
 </body>
 </html>
