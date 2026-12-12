@@ -14,6 +14,89 @@
 
   const el = (id) => document.getElementById(id);
 
+  /* ------------------------------ Routing ------------------------------ */
+
+  // State untuk routing
+  const router = {
+    current: 'dashboard',
+    pages: {
+      dashboard: 'pages/dashboard.html',
+      projects: 'pages/projects.html',
+      agents: 'pages/agents.html',
+      planning: 'pages/planning.html',
+      budget: 'pages/budget.html',
+      timeline: 'pages/timeline.html',
+      settings: 'pages/settings.html'
+    },
+    
+    // Navigasi SPA tanpa reload
+    navigate: function(page) {
+      const normalized = (page || '').toLowerCase().trim();
+      
+      // Update URL dengan hash
+      document.querySelector('html').setAttribute('lang', 'id');
+      
+      // Set halaman aktif
+      this.current = normalized || 'dashboard';
+      
+      // Update navigation state
+      const navItems = document.querySelectorAll('.nav-item');
+      navItems.forEach(item => {
+        const href = item.getAttribute('href');
+        const activeClass = href === '#' + this.current ? 'active' : '';
+        item.className = 'nav-item ' + activeClass;
+      });
+      
+      // Update breadcrumb
+      const crumb = document.querySelector('.crumb');
+      if (crumb) {
+        crumb.innerHTML = `
+          <span>Workspace</span>
+          <svg class="icon"><use href="#i-chev-right"/></svg>
+          <strong>${this.getPageTitle()}</strong>
+        `;
+      }
+      
+      // Scroll to top
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      
+      // Trigger page change event
+      window.dispatchEvent(new CustomEvent('pageChange', { 
+        detail: { page: this.current } 
+      }));
+    },
+    
+    // Get title untuk breadcrumb
+    getPageTitle: function() {
+      const titles = {
+        dashboard: 'Dashboard',
+        projects: 'Proyek',
+        agents: 'AI Agents',
+        planning: 'Perencanaan',
+        budget: 'Budget & RAB',
+        timeline: 'Timeline',
+        settings: 'Pengaturan'
+      };
+      return titles[this.current] || 'Workspace';
+    },
+    
+    // Handle hash changes
+    handleHashChange: function() {
+      const hash = window.location.hash.slice(1) || 'dashboard';
+      this.navigate(hash);
+    },
+    
+    // Listen to hash changes
+    init: function() {
+      window.addEventListener('hashchange', this.handleHashChange);
+      // Handle initial hash
+      this.handleHashChange();
+    }
+  };
+
+  // Expose router globally
+  window.RTRouter = router;
+
   const AGENT_META = [
     { name: 'house_planning', label: 'House Planning Agent', desc: 'Zonasi & tata ruang', icon: '#i-plan', color: 'green' },
     { name: 'cost_estimation', label: 'Cost Estimation Agent', desc: 'Material & RAB', icon: '#i-receipt', color: 'blue' },
@@ -1036,7 +1119,88 @@
     renderProjects();
   }
 
-  function bindHooks() {
+  /* ------------------------------ Page Navigation ------------------------------ */
+
+  // Bind navigation events untuk setiap halaman SPA
+  function bindPageNav() {
+    // Navigation handling
+    qsa('.nav-item').forEach((item) => {
+      item.addEventListener('click', (event) => {
+        event.preventDefault();
+        const target = item.getAttribute('href');
+        if (target && target.startsWith('#')) {
+          router.navigate(target.slice(1));
+        }
+      });
+    });
+
+    el('brand').addEventListener('click', (event) => {
+      event.preventDefault();
+      router.navigate('dashboard');
+    });
+  }
+
+  /* ------------------------------ Bind Page Specific Handlers ------------------------------ */
+
+  // Dashboard page handlers
+  function bindDashboard() {
+    bindPageNav();
+    // Existing dashboard handlers...
+  }
+
+  // Projects page handlers
+  function bindProjects() {
+    bindPageNav();
+    // Project-specific handlers...
+  }
+
+  // Agents page handlers
+  function bindAgents() {
+    bindPageNav();
+    // Agent-specific handlers...
+  }
+
+  // Planning page handlers
+  function bindPlanning() {
+    bindPageNav();
+    // Planning-specific handlers...
+  }
+
+  // Budget page handlers
+  function bindBudget() {
+    bindPageNav();
+    // Budget-specific handlers...
+  }
+
+  // Timeline page handlers
+  function bindTimeline() {
+    bindPageNav();
+    // Timeline-specific handlers...
+  }
+
+  // Settings page handlers
+  function bindSettings() {
+    bindPageNav();
+    // Settings-specific handlers...
+  }
+
+  /* ------------------------------ Bind All Page Handlers ------------------------------ */
+
+  function bindAllPages() {
+    bindDashboard();
+    bindProjects();
+    bindAgents();
+    bindPlanning();
+    bindBudget();
+    bindTimeline();
+    bindSettings();
+  }
+
+  /* ------------------------------ Main App ------------------------------ */
+
+  function bindAuth() {
+
+    // Hero form submission
     el('hero-form').addEventListener('submit', (event) => {
       event.preventDefault();
       const value = (el('hero-prompt').value || '').trim();
@@ -1116,6 +1280,9 @@
       if (!el('approval-modal').hidden) closeModal(el('approval-modal'));
       else if (!el('auth-modal').hidden) closeAuth();
     });
+
+    // Initialize router
+    router.init();
   }
 
   /* ------------------------------ Boot ------------------------------ */

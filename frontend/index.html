@@ -490,5 +490,55 @@
   <script src="api.js"></script>
   <script src="app.js"></script>
   <script src="animations.js"></script>
+  <script>
+    /* ------------------------------ SPA Navigation Handler ------------------------------ */
+    (function() {
+      const el = document.getElementById;
+      
+      // Listen for hash changes
+      window.addEventListener('hashchange', handleHashChange);
+      
+      // Handle initial load
+      handleHashChange();
+      
+      function handleHashChange() {
+        const hash = window.location.hash.slice(1) || 'dashboard';
+        
+        // Update URL to use hash
+        window.location.hash = '#' + hash;
+        
+        // Update navigation state
+        const navItems = document.querySelectorAll('.nav-item');
+        navItems.forEach(item => {
+          const href = item.getAttribute('href');
+          const activeClass = href === '#' + hash ? 'active' : '';
+          item.className = 'nav-item ' + activeClass;
+        });
+        
+        // Update breadcrumb
+        const crumb = document.querySelector('.crumb');
+        if (crumb) {
+          const titles = {
+            'dashboard': 'Dashboard',
+            'projects': 'Proyek',
+            'agents': 'AI Agents',
+            'planning': 'Perencanaan',
+            'budget': 'Budget & RAB',
+            'timeline': 'Timeline',
+            'settings': 'Pengaturan'
+          };
+          const title = titles[hash] || 'Workspace';
+          crumb.innerHTML = `
+            <span>Workspace</span>
+            <svg class="icon"><use href="#i-chev-right"/></svg>
+            <strong>${title}</strong>
+          `;
+        }
+        
+        // Scroll to top
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    })();
+  </script>
 </body>
 </html>

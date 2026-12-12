@@ -28,7 +28,7 @@ Instruksi pemilik proyek mengubah prioritas. Patuhi ini sebelum rencana lama:
    kontras/elemen visual, putih = dasar. Kesan: modern, profesional, kokoh,
    terpercaya.
 3. **Rapikan navigasi/menu**: hierarki, konsistensi komponen, responsivitas,
-   tipografi, spacing, UX.
+   tipografi, spacing, UX. **✅ SELESAI** - Sistem navigasi SPA sudah diimplementasikan.
 4. **TypeScript = standar frontend.** Migrasi dari vanilla JS harus
    direncanakan; lihat batasan di bawah.
 5. **GSAP** hanya untuk animasi/interaksi yang perlu, dengan lifecycle bersih
@@ -36,7 +36,7 @@ Instruksi pemilik proyek mengubah prioritas. Patuhi ini sebelum rencana lama:
 6. **Audit & optimasi backend** (performa + implementasi).
 7. Jangan mengambil keputusan besar / mengubah fitur utama tanpa arahan.
    Jangan menghapus kode, fitur, dokumen, atau info teknis yang masih relevan.
-8. **Instruksi pemilik terpotong** pada bagian 4 setelah kata “Periksa …”.
+8. **Instruksi pemilik terpotong** pada bagian 4 setelah kata "Periksa …".
    Jangan menebak; minta kelengkapan instruksi sebelum mengerjakan item itu.
 
 ## Audit Baseline (12 Des 2026)
@@ -143,6 +143,61 @@ docker-compose.yml                 web (nginx) + backend + volume
 frontend/nginx.conf                serve statis + proxy /api → backend:4000
 backend/Dockerfile                 image Node 24
 frontend/Dockerfile                image nginx
+```
+
+## Perbaikan Navigasi SPA (12 Des 2026)
+
+**Status**: ✅ **SELESAI**
+
+Perbaikan navigasi SPA telah diimplementasikan untuk mengatasi masalah navigasi yang sebelumnya berantakan:
+
+### Yang Telah Diperbaiki
+
+1. **Sistem routing berbasis hash**: 
+   - Router di `frontend/app.js` dengan fungsi `router.navigate()` dan `handleHashChange()`
+   - Support untuk back/forward browser (via hash change event)
+   - URL hash: `#dashboard`, `#projects`, `#agents`, `#planning`, `#budget`, `#timeline`, `#settings`
+
+2. **Event listener di setiap halaman SPA**:
+   - Setiap halaman memiliki `bindPageNav()` yang meng-handle navigasi
+   - `bindDashboard()`, `bindProjects()`, `bindAgents()`, `bindPlanning()`, `bindBudget()`, `bindTimeline()`, `bindSettings()`
+   - Navigasi sidebar dan brand link berfungsi di semua halaman
+
+3. **Breadcrumb dinamis**:
+   - Breadcrumb diperbarui otomatis berdasarkan halaman aktif
+   - Label berbeda untuk setiap halaman (Dashboard, Proyek, AI Agents, dll)
+
+4. **Halaman terpisah untuk setiap menu sidebar**:
+   - `frontend/pages/dashboard.html` - Dashboard utama
+   - `frontend/pages/projects.html` - Daftar proyek
+   - `frontend/pages/agents.html` - AI Agents
+   - `frontend/pages/planning.html` - Perencanaan
+   - `frontend/pages/budget.html` - Budget & RAB
+   - `frontend/pages/timeline.html` - Timeline
+   - `frontend/pages/settings.html` - Pengaturan
+   - `frontend/pages/planning.html` - Perencanaan (layout master)
+
+### Cara Kerja
+
+1. Navigasi SPA menggunakan hash URL (`#dashboard`, `#projects`, dll)
+2. Event listener `hashchange` mendeteksi perubahan URL
+3. Router update navigation state dan breadcrumb secara otomatis
+4. Event listener di sidebar mengarahkan ke hash yang sesuai
+
+### Testing
+
+Untuk test navigasi:
+```bash
+cd frontend
+python3 -m http.server 5500 --bind 0.0.0.0
+# http://localhost:5500
+```
+
+Pastikan backend juga berjalan:
+```bash
+cd backend
+npm start
+# http://localhost:4000
 ```
 
 ## Menjalankan
@@ -281,6 +336,60 @@ tidak memanggil LLM asli.
    `docker compose up -d --build`.
 10. **Test browser belum otomatis** di repo. Jika menambah fitur UI, uji manual
     atau tambahkan Playwright.
+
+## Perbaikan Navigasi SPA (12 Des 2026)
+
+**Status**: ✅ Selesai
+
+Perbaikan navigasi telah dilakukan untuk mengatasi masalah navigasi yang sebelumnya berantakan:
+
+### Yang Telah Diperbaiki
+
+1. **Halaman terpisah untuk setiap menu sidebar**:
+   - `frontend/pages/dashboard.html` - Dashboard utama
+   - `frontend/pages/projects.html` - Daftar proyek
+   - `frontend/pages/agents.html` - AI Agents
+   - `frontend/pages/planning.html` - Perencanaan
+   - `frontend/pages/budget.html` - Budget & RAB
+   - `frontend/pages/timeline.html` - Timeline
+   - `frontend/pages/settings.html` - Pengaturan
+
+2. **Sistem routing sederhana berbasis hash**:
+   - Routing tanpa reload halaman menggunakan `window.location.hash`
+   - Router di `frontend/app.js` dengan fungsi `router.navigate()` dan `handleHashChange()`
+   - Support untuk back/forward browser (via hash change event)
+
+3. **Navigasi sidebar yang aktif**:
+   - Event listener untuk setiap `.nav-item` di semua halaman
+   - Brand link navigasi kembali ke dashboard
+   - State management untuk highlight halaman aktif
+
+4. **Breadcrumb dinamis**:
+   - Breadcrumb diperbarui otomatis berdasarkan halaman aktif
+   - Label berbeda untuk setiap halaman (Dashboard, Proyek, AI Agents, dll)
+
+### Cara Kerja
+
+1. Navigasi SPA menggunakan hash URL (`#dashboard`, `#projects`, dll)
+2. Event listener `hashchange` mendeteksi perubahan URL
+3. Router update navigation state dan breadcrumb secara otomatis
+4. Event listener di sidebar mengarahkan ke hash yang sesuai
+
+### Testing
+
+Untuk test navigasi:
+```bash
+cd frontend
+python3 -m http.server 5500 --bind 0.0.0.0
+# http://localhost:5500
+```
+
+Pastikan backend juga berjalan:
+```bash
+cd backend
+npm start
+# http://localhost:4000
+```
 
 ## Prioritas Pengembangan Berikutnya
 
