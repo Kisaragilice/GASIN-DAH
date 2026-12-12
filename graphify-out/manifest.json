@@ -171,10 +171,10 @@
     "ast_empty": true
   },
   "AGENTS.md": {
-    "mtime": 1797087483.8814366,
-    "seen": 1797088658.5818496,
-    "ast_hash": "94066b106c7f84100c4ffdf400f07967",
-    "semantic_hash": ""
+    "mtime": 1796978812.550558,
+    "seen": 1797063028.2042346,
+    "ast_hash": "6ee837a386d4a5665de85219400c58b0",
+    "semantic_hash": "6ee837a386d4a5665de85219400c58b0"
   },
   "README.md": {
     "mtime": 1796978829.3960729,
@@ -243,8 +243,8 @@
     "semantic_hash": "db3d989f4d57de8f9ed7db021006bebd"
   },
   "frontend/index.html": {
-    "mtime": 1797088253.3486595,
-    "seen": 1797088658.5819228,
+    "mtime": 1796976833.2144527,
+    "seen": 1797063028.2043023,
     "ast_hash": "4575d092d9cbb261caa1d2e064c559e5",
     "semantic_hash": "4575d092d9cbb261caa1d2e064c559e5"
   },
