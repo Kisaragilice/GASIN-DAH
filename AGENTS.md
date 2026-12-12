@@ -9,12 +9,97 @@ disebut di bagian “Baca Dulu”.
 - Nama: **Rumah Tumbuh AI** — asisten perencanaan rumah dengan 4 agen AI.
 - Branch aktif: `main`.
 - Tahap 1–4 selesai: frontend, backend, AI orchestration, integrasi, Docker.
-- Commit terakhir saat handoff: `1d6db20` (Stage 4). Dokumen ini ditambahkan
-  setelahnya.
-- Kondisi saat handoff: seluruh test backend lulus (6/6), UI sudah diuji
-  headless, dan stack Docker sudah diuji jalan.
+- Commit terakhir saat handoff: `3f76d1b` (docs server/port + `AGENTS.md`).
+- Kondisi saat audit (12 Des 2026): test backend lulus **6/6**, UI pernah diuji
+  headless, stack Docker pernah diuji jalan.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
+- `graphify-out/` (hasil audit graph) saat ini **untracked**. Lihat bagian
+  “Working Tree” sebelum commit.
+
+## Arah Pengembangan Aktif (12 Des 2026)
+
+Instruksi pemilik proyek mengubah prioritas. Patuhi ini sebelum rencana lama:
+
+1. **Fokus non-AI dulu.** Jangan mengerjakan integrasi AI lebih lanjut
+   (orkestrator, prompt, tool, LLM) sampai ada instruksi lanjutan. Kode AI
+   yang ada dipertahankan dan tidak boleh rusak.
+2. **Redesain UI/UX bertema CAT** (Caterpillar): kuning = aksen utama, hitam =
+   kontras/elemen visual, putih = dasar. Kesan: modern, profesional, kokoh,
+   terpercaya.
+3. **Rapikan navigasi/menu**: hierarki, konsistensi komponen, responsivitas,
+   tipografi, spacing, UX.
+4. **TypeScript = standar frontend.** Migrasi dari vanilla JS harus
+   direncanakan; lihat batasan di bawah.
+5. **GSAP** hanya untuk animasi/interaksi yang perlu, dengan lifecycle bersih
+   (tanpa memory leak).
+6. **Audit & optimasi backend** (performa + implementasi).
+7. Jangan mengambil keputusan besar / mengubah fitur utama tanpa arahan.
+   Jangan menghapus kode, fitur, dokumen, atau info teknis yang masih relevan.
+8. **Instruksi pemilik terpotong** pada bagian 4 setelah kata “Periksa …”.
+   Jangan menebak; minta kelengkapan instruksi sebelum mengerjakan item itu.
+
+## Audit Baseline (12 Des 2026)
+
+Kondisi terukur sebelum perubahan apa pun:
+
+- **Frontend**: vanilla JS tanpa build step. `index.html` (494 baris), `app.js`
+  (1.160 baris), `styles.css` (752 baris), `api.js` (173), `utils.js` (146),
+  `config.js` (30), `animations.js` (119). GSAP + ScrollTrigger di-vendor di
+  `frontend/vendor/`. Tidak ada `package.json`, `tsconfig`, atau tipe.
+- **Navigasi bermasalah**: tautan sidebar `#planning` dan `#settings` tidak
+  memiliki elemen target; `#agents` dan `#timeline` adalah bagian dalam satu
+  halaman, bukan halaman terpisah. Breadcrumb hanya diperbarui saat detail
+  proyek dibuka; selain itu selalu “Dashboard”. Ini sumber kesan menu
+  “berantakan”.
+- **Halaman**: satu halaman panjang berisi hero (`#dashboard`), stats, split
+  agen/timeline, split budget/aktivitas, proyek, wizard. Belum ada routing
+  per-halaman.
+- **Backend**: Express 4 + `node:sqlite` (`DatabaseSync`), JWT, Zod, multer,
+  express-rate-limit, Swagger. Modul inti: `server.js`, `config.js`, `db.js`,
+  `routes/*`, `ai/*`. `express.json` limit 1 MB.
+- **Database**: SQLite, schema di `backend/src/db.js`, seed demo.
+- **Test**: `backend/tests/api.test.js`, 6 test, semuanya lulus pada audit.
+- **Risiko regresi utama**: `app.js` memegang seluruh integrasi UI–API dan
+  selektor DOM langsung; migrasi TypeScript harus menjaga ID/struktur HTML
+  atau memperbarui keduanya bersamaan.
+- **Temuan graphify**: god node `getDb()`, `loadDashboard()`, `runAnalysis()`;
+  `app.js` (Frontend App Logic) kohesi rendah (0.124) → kandidat dipecah saat
+  migrasi TS. Banyak edge “GSAP internals” adalah artefak fungsi minified
+  (`r()`, `s()`, `Bc()`), bukan arsitektur aplikasi. Graph dibangun dari commit
+  `3f76d1b`; jalankan `graphify update .` setelah perubahan struktur.
+
+### Temuan audit yang belum diperbaiki
+
+Frontend:
+
+1. `stopPolling()` tidak efektif: `state.pollTimer` tidak pernah di-set, dan
+   `pollAnalysis()` memakai loop `sleep`. Logout tidak membatalkan polling
+   yang sedang berjalan (bisa sampai 3 menit).
+2. Modal tidak punya *focus trap* dan tidak mengembalikan fokus ke pemicu
+   setelah ditutup.
+3. `index.html` memakai navigasi anchor; `#planning` dan `#settings` tanpa
+   target. Breadcrumb statis.
+4. `animations.js` tidak menyimpan referensi tween/ScrollTrigger untuk
+   `kill()`; aman untuk elemen statis, tetapi perlu lifecycle saat konten
+   dinamis mulai dianimasikan.
+
+Backend:
+
+1. `node:sqlite` (`DatabaseSync`) sinkron → memblokir event loop saat query
+   berat/analisis. Cukup untuk demo satu server, bukan untuk konkurensi tinggi.
+2. Index minim: hanya 5 index. Belum ada index untuk
+   `notifications(user_id, is_read)`, `project_files(project_id)`,
+   `projects(status)`, `approvals(status)`, `analysis_results(status)`.
+3. Belum ada `helmet`, belum ada transaksi DB untuk operasi multi-tulis,
+   belum ada request ID/log terstruktur.
+4. `JWT_SECRET` punya fallback `dev-secret-ganti-di-produksi`; wajib di-override
+   di produksi. CORS default `*` bila `APP_ORIGIN` kosong.
+5. Pemeriksaan path upload memakai `startsWith()` (lemah terhadap prefiks
+   serupa); `file_path` berasal dari DB sehingga risiko rendah, tapi sebaiknya
+   diganti pemeriksaan relatif yang ketat.
+6. Pesan error internal dikirim ke klien saat `NODE_ENV !== 'production'`
+   (disengaja untuk debugging, jangan sampai aktif di produksi).
 
 ## Baca Dulu
 
@@ -138,8 +223,11 @@ tidak memanggil LLM asli.
 
 ## Konvensi Kode
 
-- Frontend **tanpa framework/build step**: HTML + CSS + JS vanilla + GSAP
-  vendored. Jangan menambah bundler tanpa alasan kuat.
+- Frontend saat ini **tanpa framework/build step**: HTML + CSS + JS vanilla +
+  GSAP vendored. Target baru adalah **TypeScript**; jangan menambah bundler
+  besar tanpa rencana migrasi yang disetujui. Selama transisi, setiap file
+  Typescript harus punya `tsconfig` dan pipeline build yang jelas agar output
+  statis tetap bisa dilayani nginx.
 - Semua respons API memakai envelope:
   `{ success, data, message, timestamp }`; error:
   `{ success: false, error: { code, message, details? } }`.
@@ -164,6 +252,14 @@ tidak memanggil LLM asli.
 - Akun demo (`demo@rumahtumbuh.ai` / `demo123`) hanya untuk demo; nonaktifkan
   atau ganti password jika publik.
 - Jangan force-push `main` dan jangan menulis ulang history tanpa instruksi.
+
+## Working Tree (per 12 Des 2026)
+
+- `git status` bersih kecuali `graphify-out/` yang untracked.
+- `graphify-out/` berisi `graph.html`, `GRAPH_REPORT.md`, `graph.json`,
+  `cost.json`. Putuskan bersama pemilik apakah di-commit, di-`.gitignore`, atau
+  dibuang. Jangan commit artefak ini diam-diam.
+- `prompts/` ada di disk tetapi di-`.gitignore`; jangan dihapus tanpa konfirmasi.
 
 ## Batasan & Masalah yang Diketahui
 
