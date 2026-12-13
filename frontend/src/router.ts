@@ -1,6 +1,7 @@
 /** Routing berbasis History API. Setiap halaman punya URL sendiri. */
 
 export type RouteName =
+  | 'landing'
   | 'login'
   | 'dashboard'
   | 'projects'
@@ -22,6 +23,7 @@ export interface RouteInfo {
 }
 
 const PAGE_TITLES: Record<RouteName, string> = {
+  landing: 'Rumah Tumbuh AI',
   login: 'Masuk',
   dashboard: 'Dashboard',
   projects: 'Proyek',
@@ -43,7 +45,7 @@ export function parsePath(pathname: string, search = window.location.search): Ro
   const query = new URLSearchParams(search);
   const base: RouteInfo = { name: 'not-found', path: clean, segments, params: {}, query };
 
-  if (segments.length === 0) return { ...base, name: 'dashboard' };
+  if (segments.length === 0) return { ...base, name: 'landing' };
   const [first, second, third] = segments;
 
   if (first === 'login' && segments.length === 1) return { ...base, name: 'login' };
@@ -100,11 +102,16 @@ export function projectUrl(id: number, tab?: string): string {
 }
 
 /** Intersepsi tautan internal agar tidak memuat ulang halaman. */
+const boundRoots = new WeakSet<EventTarget>();
+
 export function interceptLinks(root: ParentNode = document): void {
-  root.addEventListener('click', (event) => {
+  const target = root as unknown as EventTarget;
+  if (boundRoots.has(target)) return;
+  boundRoots.add(target);
+  target.addEventListener('click', (event) => {
     const mouse = event as MouseEvent;
-    const target = mouse.target as HTMLElement | null;
-    const link = target?.closest<HTMLAnchorElement>('a[href]');
+    const node = mouse.target as HTMLElement | null;
+    const link = node?.closest<HTMLAnchorElement>('a[href]');
     if (!link) return;
     if (link.target && link.target !== '_self') return;
     if (link.dataset.external === 'true') return;
@@ -112,6 +119,8 @@ export function interceptLinks(root: ParentNode = document): void {
     const url = new URL(link.href, window.location.origin);
     if (url.origin !== window.location.origin) return;
     if (url.pathname.startsWith('/api/')) return;
+    // Anchor ke bagian di halaman yang sama: biarkan browser menggulir.
+    if (url.pathname === window.location.pathname && url.hash) return;
     event.preventDefault();
     navigate(`${url.pathname}${url.search}${url.hash}`);
   });

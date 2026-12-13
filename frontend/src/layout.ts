@@ -1,7 +1,7 @@
 import { api, clearSession } from './api.js';
 import type { NotificationItem, User } from './types.js';
 import type { RouteInfo, RouteName } from './router.js';
-import { interceptLinks, navigate } from './router.js';
+import { navigate } from './router.js';
 import {
   escapeHtml, icon, initials, qs, qsa, relativeTime, toast,
 } from './utils.js';
@@ -40,6 +40,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
 ];
 
 const ROUTE_LABEL: Record<RouteName, string> = {
+  landing: 'Beranda',
   login: 'Masuk',
   dashboard: 'Dashboard',
   projects: 'Proyek',
@@ -71,13 +72,12 @@ function navMarkup(): string {
 }
 
 export function mountShell(user: User): void {
-  if (qs('#app-shell')) return;
   shellUser = user;
+  if (qs('.app-shell')) return;
   const root = qs('#app');
   if (!root) return;
 
   root.innerHTML = `
-    <a class="skip-link" href="#view">Lewati ke konten utama</a>
     <div class="app-shell">
       <div class="drawer-scrim" data-drawer-close aria-hidden="true"></div>
       <aside class="sidebar" id="sidebar" aria-label="Navigasi aplikasi">
@@ -144,7 +144,6 @@ export function mountShell(user: User): void {
       </div>
     </div>`;
 
-  interceptLinks(root);
   bindShellEvents();
   void refreshQuota();
 }

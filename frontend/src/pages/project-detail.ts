@@ -10,8 +10,9 @@ import {
 } from '../utils.js';
 import { animatePage } from '../animations.js';
 import { setBreadcrumb } from '../layout.js';
+import { onRouteCleanup } from '../lifecycle.js';
 import {
-  openApprovalDialog, pageHeader, runAnalysisFlow,
+  AnalysisCancelledError, openApprovalDialog, pageHeader, runAnalysisFlow,
 } from '../components/ui.js';
 
 type Tab = 'ringkasan' | 'perencanaan' | 'rab' | 'timeline' | 'ai' | 'dokumen';
@@ -44,6 +45,11 @@ export async function renderProjectDetail(container: HTMLElement, route: RouteIn
   const tab = (route.query.get('tab') as Tab) || 'ringkasan';
   const token = ++renderToken;
   if (pollTimer) { window.clearTimeout(pollTimer); pollTimer = null; }
+  // Saat pengguna pindah rute, hentikan polling dan batalkan render yang tertunda.
+  onRouteCleanup(() => {
+    renderToken += 1;
+    if (pollTimer) { window.clearTimeout(pollTimer); pollTimer = null; }
+  });
 
   container.className = 'view view-page';
   container.innerHTML = skeleton(4);
@@ -581,6 +587,7 @@ async function runAnalysis(container: HTMLElement, project: ProjectDetail, butto
     }
     navigate(buildUrl(`/projects/${project.id}`, { tab: 'ringkasan' }), { replace: true });
   } catch (error) {
+    if (error instanceof AnalysisCancelledError) return;
     toast(error instanceof Error ? error.message : 'Analisis gagal.', 'error');
     setBusy(button, false);
     if (status) status.hidden = true;

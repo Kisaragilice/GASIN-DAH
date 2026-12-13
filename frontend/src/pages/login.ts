@@ -8,9 +8,11 @@ type Tab = 'login' | 'register';
 let tab: Tab = 'login';
 
 export async function renderLogin(container: HTMLElement, route: RouteInfo): Promise<void> {
-  if (api.getToken()) { navigate(route.query.get('next') || '/dashboard', { replace: true }); return; }
+  if (api.getToken()) { navigate(nextTarget(route), { replace: true }); return; }
+  tab = route.query.get('tab') === 'register' ? 'register' : 'login';
 
   container.className = 'view view-auth';
+  document.title = 'Masuk · Rumah Tumbuh AI';
   container.innerHTML = `
     <div class="auth-screen">
       <section class="auth-brand" aria-label="Rumah Tumbuh AI">
@@ -110,6 +112,15 @@ function setError(container: HTMLElement, message: string): void {
   node.classList.toggle('show', Boolean(message));
 }
 
+/** Tujuan setelah login; halaman publik tidak dijadikan tujuan. */
+function nextTarget(route: RouteInfo): string {
+  const raw = route.query.get('next') || '';
+  if (!raw || raw === '/' || raw === '/login' || raw.startsWith('/login?') || raw.startsWith('/login#')) {
+    return '/dashboard';
+  }
+  return raw.startsWith('/') ? raw : '/dashboard';
+}
+
 function bindLogin(container: HTMLElement, route: RouteInfo): void {
   qsa('[data-auth-tab]', container).forEach((button) => {
     button.addEventListener('click', () => applyTab(container, button.getAttribute('data-auth-tab') as Tab));
@@ -158,7 +169,7 @@ async function submitAuth(container: HTMLElement, route: RouteInfo): Promise<voi
       : await api.login(email, password);
     api.setSession(result);
     toast(tab === 'register' ? 'Akun dibuat. Selamat datang!' : `Halo, ${result.user.name}.`, 'success');
-    navigate(route.query.get('next') || '/dashboard', { replace: true });
+    navigate(nextTarget(route), { replace: true });
   } catch (error) {
     setError(container, error instanceof Error ? error.message : 'Autentikasi gagal.');
   } finally {

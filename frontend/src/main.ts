@@ -1,9 +1,11 @@
 import { api, clearSession, getUser, getToken, setUser } from './api.js';
 import { cleanupAnimations } from './animations.js';
+import { runRouteCleanups } from './lifecycle.js';
 import { setBreadcrumb, mountShell, updateShell } from './layout.js';
 import { currentRoute, interceptLinks, navigate, type RouteInfo } from './router.js';
 import type { User } from './types.js';
 import { emptyState, icon, qs } from './utils.js';
+import { renderLanding } from './pages/landing.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderLogin } from './pages/login.js';
 import { renderProjects } from './pages/projects.js';
@@ -50,7 +52,29 @@ function renderNotFound(container: HTMLElement): void {
 
 async function handleRoute(route: RouteInfo): Promise<void> {
   const seq = ++routeSeq;
+  // Hentikan timer/loop dari halaman sebelumnya sebelum merender halaman baru.
+  runRouteCleanups();
   const container = view();
+
+  if (route.name === 'landing') {
+    if (getToken()) {
+      const cached = getUser();
+      if (cached) {
+        navigate('/dashboard', { replace: true });
+        return;
+      }
+      clearSession();
+    }
+    cleanupAnimations();
+    const root = qs('#app');
+    if (root) root.innerHTML = '';
+    const landingHost = document.createElement('div');
+    landingHost.id = 'view';
+    landingHost.className = 'view view-landing';
+    root?.appendChild(landingHost);
+    await renderLanding(landingHost, route);
+    return;
+  }
 
   if (route.name === 'login') {
     if (getToken()) {

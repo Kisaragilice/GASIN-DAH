@@ -8,10 +8,12 @@ halaman.
 
 ## Arsitektur
 
-- **Routing per halaman** memakai History API: `/dashboard`, `/projects`,
-  `/projects/new`, `/projects/:id`, `/agents`, `/planning`, `/budget`,
-  `/timeline`, `/settings`, `/login`. Back/Forward dan refresh langsung bekerja
-  melalui fallback nginx.
+- **Routing per halaman** memakai History API: `/` (landing publik), `/login`,
+  `/dashboard`, `/projects`, `/projects/new`, `/projects/:id`, `/agents`,
+  `/planning`, `/budget`, `/timeline`, `/settings`. Back/Forward dan refresh
+  langsung bekerja melalui fallback nginx. Pengguna yang sudah login dan membuka
+  `/` diarahkan ke `/dashboard`; `/login` menangani masuk dan daftar
+  (`?tab=register`).
 - **Satu shell** (sidebar hitam, topbar putih, breadcrumb dinamis, popover
   notifikasi/akun) dirender sekali; setiap perubahan rute hanya mengganti isi
   `#view`.
@@ -23,7 +25,11 @@ halaman.
 - **GSAP lifecycle**: setiap halaman membuat `gsap.context` dan
   `cleanupAnimations()` me-revert tween/ScrollTrigger saat pindah rute.
 - **Polling analisis** memakai `setTimeout` yang dilacak dan dibatalkan saat
-  rute berubah; tidak ada loop tidur yang tak bisa dihentikan.
+  rute berubah; tidak ada loop tidur yang tak bisa dihentikan. Timer/poll/loop
+  async per halaman didaftarkan lewat `onRouteCleanup()` di `src/lifecycle.ts`,
+  yang dijalankan saat rute berganti dan saat logout.
+- **Landing publik** di `/` (hero, masalah, 4 agen, alur kerja, keunggulan,
+  CTA, footer) memakai label struktural tanpa data statistik karangan.
 
 ## Menjalankan
 
@@ -66,13 +72,14 @@ Override manual sebelum bundle dimuat:
 | `index.html` | Shell statis: sprite SVG, `#app`, `#dialog-root`, toast, preload GSAP lalu `/dist/app.js`. |
 | `src/main.ts` | Bootstrap, guard sesi, dispatch rute, halaman 404. |
 | `src/router.ts` | Parser path, `navigate()`, intersepsi tautan internal, URL builder. |
+| `src/lifecycle.ts` | Registry cleanup per rute: timer, poll, dan loop async per halaman. |
 | `src/layout.ts` | Shell sidebar/topbar, breadcrumb, popover notifikasi, badge approval, kuota. |
 | `src/api.ts` | Klien fetch bertipe, JWT, timeout/abort, envelope error. |
 | `src/types.ts` | Tipe data API (proyek, analisis, RAB, timeline, approval, file, meta). |
 | `src/utils.ts` | Escape HTML, format `id-ID`, tanggal relatif, toast, dialog + focus trap, skeleton, empty/error state. |
 | `src/animations.ts` | GSAP context, animasi halaman, counter angka, cleanup. |
 | `src/components/ui.ts` | Header halaman, kartu statistik/proyek, pemilih proyek, alur analisis, dialog approval. |
-| `src/pages/*.ts` | Halaman: login, dashboard, projects, project-new, project-detail, agents, planning, budget, timeline, settings. |
+| `src/pages/*.ts` | Halaman: landing, login, dashboard, projects, project-new, project-detail, agents, planning, budget, timeline, settings. |
 | `src/styles/*.css` | Design system CAT: `base`, `shell`, `components`, `pages`, `responsive`. |
 | `scripts/build.mjs` | Konfigurasi esbuild (bundle ESM + CSS, sourcemap). |
 | `vendor/` | GSAP + ScrollTrigger 3.12.5. |
@@ -95,10 +102,11 @@ npm run typecheck
 npm run build
 ```
 
-Uji browser (Playwright, viewport 1440 & 390): login, seluruh rute, back/forward,
-breadcrumb, active menu, wizard → analisis, RAB, timeline update, unggah/unduh
-dokumen, pengaturan, logout, dan redirect rute privat. Tidak ada error console
-maupun overflow horizontal.
+Uji browser (Playwright, viewport 1440 & 390): landing publik → login/daftar,
+guard rute privat, redirect pengguna login dari `/`, dashboard (idle tanpa
+request latar), seluruh rute, back/forward, breadcrumb, active menu, wizard →
+analisis, pembatalan poll saat pindah rute, RAB, timeline update, unggah/unduh
+dokumen, pengaturan, logout. Tidak ada error console maupun overflow horizontal.
 
 ## Build & Deploy
 

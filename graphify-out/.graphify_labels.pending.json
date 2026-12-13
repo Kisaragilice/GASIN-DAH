@@ -1,9 +1,15 @@
 {
-  "0": "qs",
-  "15": "types.ts",
-  "22": "frontend/package.json",
-  "23": "GsapStatic",
-  "31": "compilerOptions",
-  "32": "scripts",
-  "35": "initDb"
+  "0": "ui.ts",
+  "31": "t",
+  "35": "v",
+  "39": "icon",
+  "40": "main.ts",
+  "41": "qs",
+  "42": "project-detail.ts",
+  "43": "dashboard.ts",
+  "44": "utils.ts",
+  "45": "project-new.ts",
+  "46": "escapeHtml",
+  "47": "projects.ts",
+  "48": "bindWizard"
 }

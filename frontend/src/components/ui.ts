@@ -3,6 +3,7 @@ import type {
   Analysis, Approval, Project,
 } from '../types.js';
 import { buildUrl, navigate, projectUrl } from '../router.js';
+import { onRouteCleanup } from '../lifecycle.js';
 import {
   areaOf, closeDialog, escapeHtml, formatNumber, icon, moneyShort, openDialog, statusPill, toast,
 } from '../utils.js';
@@ -142,23 +143,39 @@ export function bindProjectSwitcher(): void {
   });
 }
 
+/** Dilempar saat pengguna meninggalkan halaman sebelum analisis selesai. */
+export class AnalysisCancelledError extends Error {
+  constructor() {
+    super('Analisis dihentikan karena halaman ditinggalkan.');
+    this.name = 'AnalysisCancelledError';
+  }
+}
+
 /** Jalankan analisis lalu polling sampai selesai. */
 export async function runAnalysisFlow(projectId: number, onProgress?: (analysis: Analysis) => void): Promise<Analysis> {
-  await api.analyze(projectId, { mode: 'auto' });
-  const deadline = Date.now() + 180000;
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => window.setTimeout(resolve, 1600));
-    let analysis: Analysis;
-    try {
-      analysis = await api.getAnalysis(projectId);
-    } catch (error) {
-      if (error instanceof Error && 'status' in error && (error as { status?: number }).status === 404) continue;
-      throw error;
+  let cancelled = false;
+  const release = onRouteCleanup(() => { cancelled = true; });
+  try {
+    await api.analyze(projectId, { mode: 'auto' });
+    const deadline = Date.now() + 180000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      if (cancelled) throw new AnalysisCancelledError();
+      let analysis: Analysis;
+      try {
+        analysis = await api.getAnalysis(projectId);
+      } catch (error) {
+        if (error instanceof Error && 'status' in error && (error as { status?: number }).status === 404) continue;
+        throw error;
+      }
+      if (cancelled) throw new AnalysisCancelledError();
+      if (onProgress) onProgress(analysis);
+      if (!['queued', 'running'].includes(analysis.status)) return analysis;
     }
-    if (onProgress) onProgress(analysis);
-    if (!['queued', 'running'].includes(analysis.status)) return analysis;
+    throw new Error('Analisis melewati batas waktu 3 menit. Buka halaman AI Agents untuk memeriksa status.');
+  } finally {
+    release();
   }
-  throw new Error('Analisis melewati batas waktu 3 menit. Buka halaman AI Agents untuk memeriksa status.');
 }
 
 export function openApprovalDialog(analysis: Analysis, onDone: () => void): void {

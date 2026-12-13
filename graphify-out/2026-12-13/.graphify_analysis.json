@@ -1022,13 +1022,13 @@
       "degree": 29
     },
     {
-      "id": "frontend_src_utils_formatnumber",
-      "label": "formatNumber()",
+      "id": "frontend_src_utils_emptystate",
+      "label": "emptyState()",
       "degree": 28
     },
     {
-      "id": "frontend_src_utils_emptystate",
-      "label": "emptyState()",
+      "id": "frontend_src_utils_formatnumber",
+      "label": "formatNumber()",
       "degree": 28
     },
     {
@@ -1057,7 +1057,7 @@
       ],
       "confidence": "INFERRED",
       "relation": "semantically_similar_to",
-      "why": "inferred connection - not explicitly stated in source; crosses file types (paper \u2194 image); connects across different repos/directories; semantically similar concepts with no structural link; peripheral node `Rumah Tumbuh AI Favicon (House Mark)` unexpectedly reaches hub `Agentic Era: Human-AI Collaboration in the Digital Economy`"
+      "why": "inferred connection - not explicitly stated in source; crosses file types (paper ↔ image); connects across different repos/directories; semantically similar concepts with no structural link; peripheral node `Rumah Tumbuh AI Favicon (House Mark)` unexpectedly reaches hub `Agentic Era: Human-AI Collaboration in the Digital Economy`"
     },
     {
       "source": "Construction Timeline Card",
@@ -1069,6 +1069,17 @@
       "confidence": "INFERRED",
       "relation": "semantically_similar_to",
       "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; semantically similar concepts with no structural link; peripheral node `Construction Timeline Card` unexpectedly reaches hub `Construction Progress View with Gantt`"
+    },
+    {
+      "source": "Secret & Security Rules",
+      "target": "Production Security Notes",
+      "source_files": [
+        "AGENTS.md",
+        "docs/DEPLOYMENT.md"
+      ],
+      "confidence": "INFERRED",
+      "relation": "semantically_similar_to",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; semantically similar concepts with no structural link"
     },
     {
       "source": "AI Agents Status List",
@@ -1091,21 +1102,43 @@
       "confidence": "INFERRED",
       "relation": "semantically_similar_to",
       "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; semantically similar concepts with no structural link"
-    },
-    {
-      "source": "Frontend Dashboard Shell (index.html)",
-      "target": "Dashboard Prototype View",
-      "source_files": [
-        "frontend/index.html",
-        "references/uiux-prototype.html"
-      ],
-      "confidence": "INFERRED",
-      "relation": "semantically_similar_to",
-      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories; semantically similar concepts with no structural link"
     }
   ],
-  "tokens": {
-    "input": 0,
-    "output": 0
-  }
+  "questions": [
+    {
+      "type": "bridge_node",
+      "question": "Why does `initDb()` connect `initDb` to `Docker Compose Stack`, `Backend Dependencies`?",
+      "why": "High betweenness centrality (0.102) - this node is a cross-community bridge."
+    },
+    {
+      "type": "isolated_nodes",
+      "question": "What connects `Definition of Done Checklist`, `Next Development Priorities`, `Secret & Security Rules` to the rest of the system?",
+      "why": "33 weakly-connected nodes found - possible documentation gaps or missing edges."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `qs` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.05174046226677806 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `db()` connect `initDb` to `Competition Program Brief`, `Project Documentation`?",
+      "why": "High betweenness centrality (0.102) - this node is a cross-community bridge."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `UI/UX Prototype Screens` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.05152394775036284 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `getDb()` connect `Docker Compose Stack` to `GSAP Vendor Internals C`, `Database & Files`, `initDb`, `Backend Dependencies`?",
+      "why": "High betweenness centrality (0.048) - this node is a cross-community bridge."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `GSAP Core Runtime` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.07777777777777778 - nodes in this community are weakly interconnected."
+    }
+  ]
 }

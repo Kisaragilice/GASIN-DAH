@@ -12,14 +12,20 @@ disebut di bagian “Baca Dulu”.
 - **Redesain besar 13 Des 2026** (belum di-commit saat handoff ini):
   frontend TypeScript + routing per halaman + design system CAT; hardening
   backend (helmet, index, transaksi, request ID/log JSON, paginasi).
+- **Iterasi 13 Des 2026 (lanjutan)**: halaman publik `/` sebelum login,
+  dashboard “control room” proyek, dan perbaikan stabilitas: registry cleanup
+  per rute (`lifecycle.ts`), poll analisis yang bisa dibatalkan, guard shell
+  agar tidak dirender ulang tiap navigasi, serta penghapusan `backdrop-filter`
+  pada topbar. Profil browser 1440/768/390 px: tanpa error console, tanpa
+  overflow horizontal, long task maksimum ~100 ms saat muat awal.
 - Test backend tetap lulus **6/6**. Frontend lulus `tsc --noEmit` dan build
   esbuild; diuji Playwright di 1440 px dan 390 px tanpa error console/overflow.
 - Integrasi model AI lokal **ditunda** sesuai arahan; alur deterministik tetap
   berfungsi dan menjadi jalur uji utama.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
-- `graphify-out/` (hasil audit graph) saat ini **untracked**. Lihat bagian
-  “Working Tree” sebelum commit.
+- `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan
+  `graphify update .` setelah perubahan struktur; lihat bagian “Working Tree”.
 
 ## Arah Pengembangan Aktif (13 Des 2026)
 
@@ -31,10 +37,20 @@ disebut di bagian “Baca Dulu”.
    terpercaya. **Sudah diimplementasikan** di `frontend/src/styles/`.
 3. **Navigasi per halaman** memakai History API. **Sudah diimplementasikan**;
    tidak boleh kembali ke navigasi anchor.
+   - `/` = landing publik (hero, masalah, 4 agen, alur, keunggulan, CTA,
+     footer). Pengguna yang sudah login diarahkan ke `/dashboard`.
+   - Rute privat (`/dashboard`, `/projects`, `/agents`, `/planning`, `/budget`,
+     `/timeline`, `/settings`) dijaga; tanpa token diarahkan ke
+     `/login?next=…`. `/login` menangani masuk dan daftar (`?tab=register`).
 4. **TypeScript = standar frontend.** **Sudah dimigrasikan** dengan `strict`;
    build esbuild menghasilkan `frontend/dist/`. File JS vanilla lama dihapus.
 5. **GSAP** hanya untuk animasi masuk halaman dan counter, dengan
-   `gsap.context` + cleanup saat pindah rute.
+   `gsap.context` + cleanup saat pindah rute. Timer/poll/loop async per halaman
+   wajib didaftarkan lewat `onRouteCleanup` di `frontend/src/lifecycle.ts`.
+6. **Dashboard = control room**, bukan template admin: status workspace,
+   rail metrik ringkas, proyek aktif, “Butuh perhatian”, kendali anggaran,
+   pipeline agen, dan aktivitas terbaru. Hindari kartu statistik berulang,
+   hero promosi, atau data karangan.
 6. **Audit & optimasi backend** sudah mencakup helmet, index, transaksi,
    request ID/log JSON, paginasi, dan validasi path upload.
 7. Jangan mengambil keputusan besar / mengubah fitur utama tanpa arahan.
@@ -77,7 +93,7 @@ Kondisi terukur sebelum perubahan apa pun:
 Frontend (sudah diperbaiki pada redesain):
 
 1. Polling analisis kini memakai timer yang dilacak dan dibatalkan saat pindah
-   rute/logout.
+   rute/logout lewat `frontend/src/lifecycle.ts` (`onRouteCleanup`).
 2. Dialog punya *focus trap*, `Escape`, dan mengembalikan fokus ke pemicu.
 3. Navigasi per halaman memakai History API; breadcrumb dan menu aktif akurat.
 4. `animations.ts` menyimpan `gsap.context` dan membersihkannya saat rute
@@ -135,15 +151,16 @@ backend/src/docs/openapi.js        spesifikasi Swagger
 frontend/index.html                shell SPA + sprite SVG + boot screen
 frontend/src/main.ts               bootstrap, guard sesi, dispatch rute, 404
 frontend/src/router.ts             History API routing + intersepsi tautan
+frontend/src/lifecycle.ts          registry cleanup per rute (timer/poll async)
 frontend/src/layout.ts             sidebar/topbar, breadcrumb, notifikasi, badge
 frontend/src/api.ts                klien fetch bertipe + JWT + timeout
 frontend/src/types.ts              tipe data API
 frontend/src/utils.ts              escape, format, toast, dialog/focus trap, state
 frontend/src/animations.ts         GSAP context + cleanup
 frontend/src/components/ui.ts      UI bersama: header, kartu, switcher, approval
-frontend/src/pages/*.ts            login, dashboard, projects, project-new,
-                                   project-detail, agents, planning, budget,
-                                   timeline, settings
+frontend/src/pages/*.ts            landing, login, dashboard, projects,
+                                   project-new, project-detail, agents,
+                                   planning, budget, timeline, settings
 frontend/src/styles/*.css          design system CAT (base/shell/components/
                                    pages/responsive)
 frontend/scripts/build.mjs         konfigurasi esbuild (JS + CSS → dist/)
@@ -274,9 +291,9 @@ tidak memanggil LLM asli.
 
 - Redesain besar belum di-commit; lihat `git status` sebelum bekerja.
 - `frontend/node_modules/` dan `frontend/dist/` di-`.gitignore`; jangan commit.
-- `graphify-out/` untracked (graph lama dari `3f76d1b`). Jalankan
-  `graphify update .` setelah perubahan struktur; putuskan bersama pemilik
-  apakah artefak di-commit, di-`.gitignore`, atau dibuang.
+- `graphify-out/` ter-track di Git dan sudah diperbarui dengan `graphify update .`
+  setelah penambahan `lifecycle.ts` dan `pages/landing.ts`. Artefak graph ikut
+  berubah; sertakan bersama commit struktural atau putuskan lain bersama pemilik.
 - `prompts/` ada di disk tetapi di-`.gitignore`; jangan dihapus tanpa konfirmasi.
 
 ## Batasan & Masalah yang Diketahui

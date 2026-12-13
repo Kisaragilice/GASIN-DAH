@@ -36,6 +36,9 @@
 .btn-danger:hover:not(:disabled) { background: #98211b; }
 
 .btn-sm { height: 34px; padding: 0 12px; font-size: .78rem; border-radius: 9px; }
+.btn-lg { height: 46px; padding: 0 20px; font-size: .9rem; border-radius: 11px; }
+.btn-outline { background: transparent; color: var(--text); border-color: var(--line-strong); }
+.btn-outline:hover:not(:disabled) { background: #fff; border-color: var(--cat-black); }
 .btn-block { width: 100%; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
 

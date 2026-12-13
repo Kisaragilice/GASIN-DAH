@@ -10,3 +10,6 @@ backend/tmp-test-uploads/
 # Frontend build artifacts
 frontend/node_modules/
 frontend/dist/
+
+screenshot_1.png
+screenshot_2.png
