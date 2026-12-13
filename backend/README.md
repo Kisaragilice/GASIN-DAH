@@ -6,7 +6,7 @@ dan aksi tulis). Mendukung API **OpenAI-compatible** sehingga bisa memakai
 LM Studio / Ollama / vLLM di server lokal.
 
 ## Mulai Cepat
-
+#
 ```bash
 cd backend
 cp .env.example .env      # isi AI_API_KEY dan sesuaikan AI_MODEL
