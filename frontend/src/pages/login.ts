@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import type { RouteInfo } from '../router.js';
 import { navigate } from '../router.js';
 import { escapeHtml, icon, qs, qsa, setBusy, toast } from '../utils.js';
+import { brandMarkup } from '../components/brand.js';
 
 type Tab = 'login' | 'register';
 
@@ -17,8 +18,7 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
     <div class="auth-screen">
       <section class="auth-brand" aria-label="Rumah Tumbuh AI">
         <div class="auth-brand-top">
-          <span class="brand-mark">RT</span>
-          <span class="brand-text">Rumah Tumbuh<span>AI Workspace</span></span>
+          ${brandMarkup({ tone: 'dark', size: 'lg', label: 'Rumah Tumbuh', subtitle: 'AI Workspace' })}
         </div>
         <div class="auth-brand-body">
           <p class="eyebrow">Perencanaan rumah berbasis agen</p>

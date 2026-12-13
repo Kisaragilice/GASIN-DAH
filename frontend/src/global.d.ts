@@ -1,13 +1,13 @@
-/** Deklarasi minimal untuk GSAP yang dimuat sebagai script global (vendored). */
+/** Deklarasi minimal untuk GSAP dan ScrollTrigger yang dimuat sebagai script global (vendored). */
 
 interface GsapContext {
   revert(): void;
 }
 
 interface GsapTimeline {
-  from(target: unknown, vars: Record<string, unknown>): GsapTimeline;
-  to(target: unknown, vars: Record<string, unknown>): GsapTimeline;
-  fromTo(target: unknown, fromVars: Record<string, unknown>, toVars: Record<string, unknown>): GsapTimeline;
+  from(target: unknown, vars: Record<string, unknown>, position?: number | string): GsapTimeline;
+  to(target: unknown, vars: Record<string, unknown>, position?: number | string): GsapTimeline;
+  fromTo(target: unknown, fromVars: Record<string, unknown>, toVars: Record<string, unknown>, position?: number | string): GsapTimeline;
   kill(): void;
 }
 
@@ -21,7 +21,17 @@ interface GsapStatic {
   registerPlugin(...plugins: unknown[]): void;
 }
 
+interface GsapScrollTriggerInstance {
+  kill(): void;
+}
+
+interface GsapScrollTriggerStatic {
+  create(vars: Record<string, unknown>): GsapScrollTriggerInstance;
+  refresh(soft?: boolean): void;
+  getAll(): GsapScrollTriggerInstance[];
+}
+
 interface Window {
   gsap?: GsapStatic;
-  ScrollTrigger?: unknown;
+  ScrollTrigger?: GsapScrollTriggerStatic;
 }

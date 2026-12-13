@@ -57,22 +57,17 @@ async function handleRoute(route: RouteInfo): Promise<void> {
   const container = view();
 
   if (route.name === 'landing') {
-    if (getToken()) {
-      const cached = getUser();
-      if (cached) {
-        navigate('/dashboard', { replace: true });
-        return;
-      }
-      clearSession();
-    }
+    // Landing selalu dapat diakses, termasuk oleh pengguna yang sudah login.
+    // Klik logo dari workspace harus kembali ke sini tanpa menghapus sesi.
     cleanupAnimations();
+    window.scrollTo({ top: 0, behavior: 'auto' });
     const root = qs('#app');
     if (root) root.innerHTML = '';
     const landingHost = document.createElement('div');
     landingHost.id = 'view';
     landingHost.className = 'view view-landing';
     root?.appendChild(landingHost);
-    await renderLanding(landingHost, route);
+    await renderLanding(landingHost, route, getToken() ? getUser() : null);
     return;
   }
 

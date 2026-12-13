@@ -18,8 +18,17 @@ disebut di bagian “Baca Dulu”.
   agar tidak dirender ulang tiap navigasi, serta penghapusan `backdrop-filter`
   pada topbar. Profil browser 1440/768/390 px: tanpa error console, tanpa
   overflow horizontal, long task maksimum ~100 ms saat muat awal.
+- **Iterasi 13 Des 2026 (final)**: landing publik diperluas menjadi cerita
+  produk lengkap (masalah, alur, empat agen + 15 tool, zonasi, RAB/optimasi,
+  QA, approval HITL, hasil, CTA), logo resmi dua varian dipakai di landing,
+  login, sidebar, footer, favicon, dan boot screen, serta animasi GSAP landing
+  (timeline hero, reveal ScrollTrigger, counter, parallax desktop) dengan
+  cleanup penuh. Landing tetap dapat dibuka oleh pengguna login; sesi tidak
+  pernah dihapus dan aksi header menyesuaikan status.
 - Test backend tetap lulus **6/6**. Frontend lulus `tsc --noEmit` dan build
-  esbuild; diuji Playwright di 1440 px dan 390 px tanpa error console/overflow.
+  esbuild; diuji browser/CDP di 1440, 768, dan 390 px tanpa error console,
+  tanpa overflow horizontal, dan tanpa long task tercatat. Rute privat,
+  login, logo → landing, approval, dan pembatalan poll diverifikasi ulang.
 - Integrasi model AI lokal **ditunda** sesuai arahan; alur deterministik tetap
   berfungsi dan menjadi jalur uji utama.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
@@ -37,16 +46,21 @@ disebut di bagian “Baca Dulu”.
    terpercaya. **Sudah diimplementasikan** di `frontend/src/styles/`.
 3. **Navigasi per halaman** memakai History API. **Sudah diimplementasikan**;
    tidak boleh kembali ke navigasi anchor.
-   - `/` = landing publik (hero, masalah, 4 agen, alur, keunggulan, CTA,
-     footer). Pengguna yang sudah login diarahkan ke `/dashboard`.
+   - `/` = landing publik yang **selalu dapat diakses**, termasuk oleh pengguna
+     login (aksi header berubah menjadi Workspace/Proyek baru; sesi tidak
+     dihapus). Klik logo di mana pun menuju `/`; di landing, klik logo hanya
+     menggulir ke atas tanpa render ulang.
    - Rute privat (`/dashboard`, `/projects`, `/agents`, `/planning`, `/budget`,
      `/timeline`, `/settings`) dijaga; tanpa token diarahkan ke
      `/login?next=…`. `/login` menangani masuk dan daftar (`?tab=register`).
 4. **TypeScript = standar frontend.** **Sudah dimigrasikan** dengan `strict`;
    build esbuild menghasilkan `frontend/dist/`. File JS vanilla lama dihapus.
-5. **GSAP** hanya untuk animasi masuk halaman dan counter, dengan
-   `gsap.context` + cleanup saat pindah rute. Timer/poll/loop async per halaman
-   wajib didaftarkan lewat `onRouteCleanup` di `frontend/src/lifecycle.ts`.
+5. **GSAP** untuk animasi masuk halaman, counter, dan landing (hero timeline,
+   reveal ScrollTrigger per kelompok, parallax ringan desktop), dengan
+   `gsap.context` + cleanup saat pindah rute. Hanya `transform`/`opacity`;
+   `prefers-reduced-motion` mematikan animasi dan langsung menampilkan konten.
+   Timer/poll/loop async per halaman wajib didaftarkan lewat `onRouteCleanup` di
+   `frontend/src/lifecycle.ts`.
 6. **Dashboard = control room**, bukan template admin: status workspace,
    rail metrik ringkas, proyek aktif, “Butuh perhatian”, kendali anggaran,
    pipeline agen, dan aktivitas terbaru. Hindari kartu statistik berulang,
@@ -148,21 +162,24 @@ backend/src/ai/tools.js            registry 15 tool deterministik
 backend/src/ai/llm.js              klien OpenAI-compatible + timeout
 backend/src/docs/openapi.js        spesifikasi Swagger
 
-frontend/index.html                shell SPA + sprite SVG + boot screen
+frontend/index.html                shell SPA + sprite SVG + boot screen + favicon
+frontend/assets/                   logo WebP teroptimasi (light/dark) + favicon
 frontend/src/main.ts               bootstrap, guard sesi, dispatch rute, 404
 frontend/src/router.ts             History API routing + intersepsi tautan
 frontend/src/lifecycle.ts          registry cleanup per rute (timer/poll async)
 frontend/src/layout.ts             sidebar/topbar, breadcrumb, notifikasi, badge
+frontend/src/state/session.ts      satu-satunya modul penyimpan sesi (token/user)
 frontend/src/api.ts                klien fetch bertipe + JWT + timeout
 frontend/src/types.ts              tipe data API
 frontend/src/utils.ts              escape, format, toast, dialog/focus trap, state
-frontend/src/animations.ts         GSAP context + cleanup
+frontend/src/animations.ts         GSAP context, animasi halaman, landing, counter
+frontend/src/components/brand.ts   logo resmi dua varian + tautan beranda
 frontend/src/components/ui.ts      UI bersama: header, kartu, switcher, approval
 frontend/src/pages/*.ts            landing, login, dashboard, projects,
                                    project-new, project-detail, agents,
                                    planning, budget, timeline, settings
 frontend/src/styles/*.css          design system CAT (base/shell/components/
-                                   pages/responsive)
+                                   pages/landing/responsive)
 frontend/scripts/build.mjs         konfigurasi esbuild (JS + CSS → dist/)
 frontend/package.json              skrip build/dev/typecheck/check
 frontend/tsconfig.json             TypeScript strict
@@ -201,32 +218,32 @@ ke `index.html` agar deep link seperti `/projects/2` tidak 404.
 
 ```bash
 cp backend/.env.example backend/.env   # isi secret + LLM
-cp .env.docker.example .env            # WEB_PORT (default 8080)
-docker compose up -d --build
+docker compose up -d --build            # port publik saat ini 8235
 docker compose ps
 ```
 
 Cek:
 
 ```bash
-curl http://localhost:8080/api/live
-curl http://localhost:8080/api/health
+curl http://localhost:8235/api/live
+curl http://localhost:8235/api/health
 ```
 
 Jika root `.env` berisi catatan bebas (bukan `KEY=VALUE`), Compose gagal dengan
 `key cannot contain a space`. Gunakan:
 
 ```bash
-WEB_PORT=8090 docker compose --env-file .env.docker.example up -d --build
+docker compose --env-file .env.docker.example up -d --build
 ```
 
-Catatan laptop dev saat handoff: stack berjalan di **port 8090** karena 8080
-dipakai project lain. Di server, cek dulu port yang bebas.
+Catatan: `docker-compose.yml` di HEAD memetakan `8235:80` secara hardcoded
+(`WEB_PORT` tidak lagi dipakai Compose). Jika 8235 terpakai, ubah baris
+`ports` di `docker-compose.yml` (dan dokumentasi terkait) sebelum build.
 
 ### Port
 
-- Web publik: `WEB_PORT` di root `.env` (default `8080`) → ganti lalu
-  `docker compose up -d`.
+- Web publik: `8235` (lihat `ports` di `docker-compose.yml`) → ubah di sana
+  bila perlu.
 - Backend internal: `4000`, tidak di-expose. Jangan ubah kecuali juga mengubah
   `docker-compose.yml` dan `frontend/nginx.conf`.
 - Dev: frontend `5500`, backend `4000`.
@@ -289,12 +306,19 @@ tidak memanggil LLM asli.
 
 ## Working Tree (per 13 Des 2026)
 
-- Redesain besar belum di-commit; lihat `git status` sebelum bekerja.
+- Redesain besar + iterasi landing/logo belum di-commit; lihat `git status`
+  sebelum bekerja.
 - `frontend/node_modules/` dan `frontend/dist/` di-`.gitignore`; jangan commit.
+- Logo sumber di root (`logo.webp`, `logo-tranparan.webp`, `logo.jpeg`) belum
+  ter-track; salinan teroptimasi ada di `frontend/assets/` dan **harus ikut
+  commit** karena dipakai build/Docker. Jangan menggambar ulang logo atau
+  mengganti dengan teks.
 - `graphify-out/` ter-track di Git dan sudah diperbarui dengan `graphify update .`
-  setelah penambahan `lifecycle.ts` dan `pages/landing.ts`. Artefak graph ikut
-  berubah; sertakan bersama commit struktural atau putuskan lain bersama pemilik.
+  setelah penambahan `lifecycle.ts`, `pages/landing.ts`, `components/brand.ts`,
+  `state/session.ts`, dan `styles/landing.css`. Artefak graph ikut berubah;
+  sertakan bersama commit struktural atau putuskan lain bersama pemilik.
 - `prompts/` ada di disk tetapi di-`.gitignore`; jangan dihapus tanpa konfirmasi.
+- `.gitignore` juga mengabaikan `screenshot_1.png` dan `screenshot_2.png`.
 
 ## Batasan & Masalah yang Diketahui
 
@@ -356,10 +380,11 @@ Sebelum commit:
 
 1. `git status` bersih; `git log --oneline -5` sesuai harapan.
 2. `cp backend/.env.example backend/.env` lalu isi secret & LLM.
-3. `cp .env.docker.example .env` lalu set `WEB_PORT`.
+3. Pastikan port publik di `docker-compose.yml` (saat ini `8235:80`) bebas;
+   ubah bila perlu sebelum build.
 4. `docker compose up -d --build`; tunggu status `healthy`.
-5. `curl http://localhost:$WEB_PORT/api/live` → `status: ok`.
-6. `curl http://localhost:$WEB_PORT/api/health` → database & LLM sesuai.
+5. `curl http://localhost:8235/api/live` → `status: ok`.
+6. `curl http://localhost:8235/api/health` → database & LLM sesuai.
 7. Login demo di browser; buat satu proyek dan jalankan analisis.
 8. Catat port final dan IP server di laporan handoff.
 9. Backup volume sebelum perubahan besar.

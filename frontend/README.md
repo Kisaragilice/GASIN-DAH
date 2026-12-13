@@ -11,25 +11,38 @@ halaman.
 - **Routing per halaman** memakai History API: `/` (landing publik), `/login`,
   `/dashboard`, `/projects`, `/projects/new`, `/projects/:id`, `/agents`,
   `/planning`, `/budget`, `/timeline`, `/settings`. Back/Forward dan refresh
-  langsung bekerja melalui fallback nginx. Pengguna yang sudah login dan membuka
-  `/` diarahkan ke `/dashboard`; `/login` menangani masuk dan daftar
-  (`?tab=register`).
+  langsung bekerja melalui fallback nginx. Landing selalu dapat dibuka, termasuk
+  oleh pengguna yang sudah login (aksi header berubah menjadi Workspace/Proyek
+  baru); klien tidak menghapus sesi saat pengguna membuka `/`. `/login`
+  menangani masuk dan daftar (`?tab=register`).
 - **Satu shell** (sidebar hitam, topbar putih, breadcrumb dinamis, popover
   notifikasi/akun) dirender sekali; setiap perubahan rute hanya mengganti isi
   `#view`.
-- **State sesi** disimpan di `localStorage` (`rt_token`, `rt_user`). Rute privat
+- **State sesi** terpusat di `src/state/session.ts` (`rt_token`, `rt_user`);
+  `api.ts` hanya mengekspor ulang helper lama demi kompatibilitas. Rute privat
   tanpa token diarahkan ke `/login?next=…`.
 - **Data nyata** dari API: dashboard, proyek CRUD, wizard, analisis, approval,
   RAB/optimasi, timeline, notifikasi, profil, dan unggah/unduh/hapus dokumen.
   Tidak ada fitur yang disimulasikan.
 - **GSAP lifecycle**: setiap halaman membuat `gsap.context` dan
   `cleanupAnimations()` me-revert tween/ScrollTrigger saat pindah rute.
+  Landing memakai timeline hero, reveal per kelompok dengan ScrollTrigger,
+  counter fakta, dan parallax ringan khusus desktop; semuanya hanya
+  `transform`/`opacity` dan dimatikan saat `prefers-reduced-motion`.
 - **Polling analisis** memakai `setTimeout` yang dilacak dan dibatalkan saat
   rute berubah; tidak ada loop tidur yang tak bisa dihentikan. Timer/poll/loop
   async per halaman didaftarkan lewat `onRouteCleanup()` di `src/lifecycle.ts`,
   yang dijalankan saat rute berganti dan saat logout.
-- **Landing publik** di `/` (hero, masalah, 4 agen, alur kerja, keunggulan,
-  CTA, footer) memakai label struktural tanpa data statistik karangan.
+- **Landing publik** di `/` memuat cerita produk yang padat: masalah
+  perencanaan, alur lima langkah, empat agen beserta 15 tool, pemeriksaan
+  zonasi (KDB/KLB/KDH/setback), RAB & optimasi, QA, approval
+  human-in-the-loop, hasil analisis, dan CTA. Semua klaim mengacu pada kode
+  backend; tidak ada statistik atau testimoni karangan.
+- **Logo resmi**: `assets/logo-on-light.webp` (kotak gelap) untuk permukaan
+  terang dan `assets/logo-on-dark.webp` (transparan) untuk sidebar, footer,
+  login, dan boot screen. Komponen `src/components/brand.ts` merender kedua
+  varian; seluruh tautan logo menuju `/`. Saat sudah berada di landing, klik
+  logo hanya menggulir ke atas tanpa render ulang dan tanpa menghapus sesi.
 
 ## Menjalankan
 
@@ -71,20 +84,23 @@ Override manual sebelum bundle dimuat:
 | --- | --- |
 | `index.html` | Shell statis: sprite SVG, `#app`, `#dialog-root`, toast, preload GSAP lalu `/dist/app.js`. |
 | `src/main.ts` | Bootstrap, guard sesi, dispatch rute, halaman 404. |
-| `src/router.ts` | Parser path, `navigate()`, intersepsi tautan internal, URL builder. |
+| `src/router.ts` | Parser path, `navigate()`, intersepsi tautan internal, gulir-ke-atas untuk logo di landing, URL builder. |
 | `src/lifecycle.ts` | Registry cleanup per rute: timer, poll, dan loop async per halaman. |
 | `src/layout.ts` | Shell sidebar/topbar, breadcrumb, popover notifikasi, badge approval, kuota. |
+| `src/state/session.ts` | Satu-satunya modul penyimpan sesi (`getToken`, `getUser`, `setSession`, `clearSession`). |
 | `src/api.ts` | Klien fetch bertipe, JWT, timeout/abort, envelope error. |
 | `src/types.ts` | Tipe data API (proyek, analisis, RAB, timeline, approval, file, meta). |
 | `src/utils.ts` | Escape HTML, format `id-ID`, tanggal relatif, toast, dialog + focus trap, skeleton, empty/error state. |
-| `src/animations.ts` | GSAP context, animasi halaman, counter angka, cleanup. |
+| `src/animations.ts` | GSAP context, animasi halaman, timeline landing + ScrollTrigger, counter angka, cleanup. |
+| `src/components/brand.ts` | Logo resmi dua varian + tautan beranda; dipakai landing, login, sidebar, dan boot screen. |
 | `src/components/ui.ts` | Header halaman, kartu statistik/proyek, pemilih proyek, alur analisis, dialog approval. |
 | `src/pages/*.ts` | Halaman: landing, login, dashboard, projects, project-new, project-detail, agents, planning, budget, timeline, settings. |
-| `src/styles/*.css` | Design system CAT: `base`, `shell`, `components`, `pages`, `responsive`. |
+| `src/styles/*.css` | Design system CAT: `base`, `shell`, `components`, `pages`, `landing`, `responsive`. |
+| `assets/` | Logo WebP teroptimasi (512 px) dan favicon PNG; disalin ke image nginx. |
 | `scripts/build.mjs` | Konfigurasi esbuild (bundle ESM + CSS, sourcemap). |
 | `vendor/` | GSAP + ScrollTrigger 3.12.5. |
 | `nginx.conf` | Sajikan statis, fallback SPA, header keamanan, proxy `/api/`. |
-| `Dockerfile` | Multi-stage: Node build → nginx. |
+| `Dockerfile` | Multi-stage: Node build → nginx, menyalin `index.html`, `vendor/`, dan `assets/`. |
 
 ## Design System CAT
 

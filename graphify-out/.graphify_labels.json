@@ -1,5 +1,4 @@
 {
-  "1": "UI/UX Prototype Screens",
   "2": "GSAP Core Runtime",
   "3": "Docker Compose Stack",
   "4": "Competition Program Brief",
@@ -11,7 +10,6 @@
   "10": "Database & Files",
   "11": "GSAP Vendor Internals A",
   "12": "GSAP Tween Engine",
-  "13": "Project Documentation",
   "14": "Agents & API Helpers",
   "15": "compilerOptions",
   "16": "GSAP Vendor Internals B",
@@ -30,7 +28,6 @@
   "29": "Analysis Persistence & Flow",
   "30": "GSAP Vendor Internals G",
   "32": "Qa",
-  "33": "GSAP Vendor Internals I",
   "34": "HITL & Competition Narrative",
   "36": "GSAP Vendor Internals J",
   "37": "GSAP Vendor Internals K",

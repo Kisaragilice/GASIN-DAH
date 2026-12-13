@@ -5,6 +5,7 @@ import { navigate } from './router.js';
 import {
   escapeHtml, icon, initials, qs, qsa, relativeTime, toast,
 } from './utils.js';
+import { brandMarkup } from './components/brand.js';
 
 interface NavItem {
   route: RouteName;
@@ -82,10 +83,7 @@ export function mountShell(user: User): void {
       <div class="drawer-scrim" data-drawer-close aria-hidden="true"></div>
       <aside class="sidebar" id="sidebar" aria-label="Navigasi aplikasi">
         <div class="sidebar-head">
-          <a class="brand" href="/dashboard" aria-label="Rumah Tumbuh AI — Dashboard">
-            <span class="brand-mark" aria-hidden="true">RT</span>
-            <span class="brand-text">Rumah Tumbuh<span>AI Workspace</span></span>
-          </a>
+          ${brandMarkup({ tone: 'dark', label: 'Rumah Tumbuh', subtitle: 'AI Workspace', className: 'sidebar-brand' })}
           <button type="button" class="icon-btn sidebar-close" data-drawer-close aria-label="Tutup menu">${icon('i-x')}</button>
         </div>
         <nav class="nav" aria-label="Navigasi utama">${navMarkup()}</nav>

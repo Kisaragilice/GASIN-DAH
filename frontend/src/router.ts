@@ -119,6 +119,17 @@ export function interceptLinks(root: ParentNode = document): void {
     const url = new URL(link.href, window.location.origin);
     if (url.origin !== window.location.origin) return;
     if (url.pathname.startsWith('/api/')) return;
+    // Logo aplikasi di landing: gulir ke atas, jangan render ulang halaman.
+    if (
+      link.dataset.brandHome === 'true'
+      && url.pathname === '/'
+      && window.location.pathname === '/'
+    ) {
+      event.preventDefault();
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      return;
+    }
     // Anchor ke bagian di halaman yang sama: biarkan browser menggulir.
     if (url.pathname === window.location.pathname && url.hash) return;
     event.preventDefault();

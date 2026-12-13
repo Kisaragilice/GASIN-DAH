@@ -1,4 +1,5 @@
 import { API_BASE, REQUEST_TIMEOUT_MS } from './config.js';
+import { clearSession, getToken, getUser, setSession, setUser } from './state/session.js';
 import type {
   AgentMeta,
   Analysis,
@@ -19,8 +20,10 @@ import type {
   User,
 } from './types.js';
 
-const TOKEN_KEY = 'rt_token';
-const USER_KEY = 'rt_user';
+// Kompatibilitas: modul lama mengimpor helper sesi dari `api.ts`.
+export {
+  clearSession, getToken, getUser, isAuthenticated, setSession, setUser,
+} from './state/session.js';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -49,35 +52,6 @@ interface Envelope<T> {
   data: T;
   message?: string;
   error?: { code?: string; message?: string; details?: unknown };
-}
-
-export function getToken(): string | null {
-  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
-}
-
-export function getUser(): User | null {
-  try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as User) : null;
-  } catch { return null; }
-}
-
-export function setSession(payload: { token: string; user?: User }): void {
-  try {
-    localStorage.setItem(TOKEN_KEY, payload.token);
-    if (payload.user) localStorage.setItem(USER_KEY, JSON.stringify(payload.user));
-  } catch { /* storage dapat diblokir mode privat */ }
-}
-
-export function setUser(user: User): void {
-  try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch { /* ignore */ }
-}
-
-export function clearSession(): void {
-  try {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-  } catch { /* ignore */ }
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {

@@ -65,44 +65,78 @@
 
 @media (max-width: 1180px) {
   .dash-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .land-nav a { padding: 7px 8px; font-size: .78rem; }
+  .land-nav a:nth-child(6) { display: none; }
   .land-agent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .land-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 26px; }
+  .land-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 24px; }
   .land-steps li:nth-child(4) { border-left: 0; padding-left: 0; }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1024px) {
   .dash-grid { grid-template-columns: 1fr; }
   .land-nav { display: none; }
   .land-hero { grid-template-columns: 1fr; }
-  .land-blueprint { max-width: 520px; }
+  .land-hero-copy { max-width: none; }
+  .land-blueprint-wrap { max-width: 560px; }
   .land-problem-grid,
-  .land-advantage-grid { grid-template-columns: 1fr; }
+  .land-capability-grid { grid-template-columns: 1fr; }
+  .land-problem-strip { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .land-split,
+  .land-hitl { grid-template-columns: 1fr; }
   .land-footer-main { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 860px) {
+  .land-qa-grid,
+  .land-output-grid,
+  .land-diff { grid-template-columns: 1fr 1fr; }
+  .land-audit-strip { grid-template-columns: 1fr 1fr; }
+  .land-session { display: none; }
 }
 
 @media (max-width: 760px) {
   .dash-command { flex-direction: column; align-items: stretch; gap: 14px; }
   .dash-quick { max-width: none; }
+  .land-header { min-height: 60px; gap: 12px; }
+  .land-facts { grid-template-columns: 1fr 1fr; }
   .land-hero-actions .btn { flex: 1; min-width: 180px; }
   .land-agent-grid { grid-template-columns: 1fr; }
   .land-steps { grid-template-columns: 1fr; row-gap: 0; }
-  .land-steps li { border-left: 0; padding: 14px 0; border-top: 1px solid #2f2f2f; }
+  .land-steps li { border-left: 0; padding: 13px 0; border-top: 1px solid #2f2f2f; }
   .land-steps li:first-child { border-top: 0; padding-top: 0; }
+  .land-qa-grid,
+  .land-output-grid,
+  .land-diff { grid-template-columns: 1fr; }
   .land-cta { flex-direction: column; align-items: flex-start; }
   .land-footer-main { grid-template-columns: 1fr 1fr; }
   .land-header-actions .btn-ghost { display: none; }
+  .land-blueprint-badge { margin-left: 14px; }
+  .land-blueprint-foot { padding-right: 4px; }
 }
 
 @media (max-width: 560px) {
   .dash-rail { grid-template-columns: 1fr; }
   .dash-metric-hint { display: none; }
   .dash-project-side { display: none; }
-  .land-header { gap: 12px; }
-  .land-header-actions .btn-primary { padding: 0 12px; font-size: .78rem; }
+  .land-header { padding-left: 14px; padding-right: 14px; }
+  .land-header-actions .btn-primary { padding: 0 11px; font-size: .76rem; }
+  .land-header .brand-text span { display: none; }
+  .land-header .brand-text { font-size: .84rem; }
+  .land-hero { padding-left: 16px; padding-right: 16px; }
   .land-hero-actions { flex-direction: column; align-items: stretch; }
   .land-hero-actions .btn { width: 100%; }
-  .land-footer-main { grid-template-columns: 1fr; }
-  .land-cta { margin-left: 16px; margin-right: 16px; }
+  .land-facts dt { font-size: 1.15rem; }
+  .land-section { padding-left: 16px; padding-right: 16px; }
+  .land-cta { margin-left: 16px; margin-right: 16px; padding: 22px 18px; }
   .land-cta-actions { flex-direction: column; width: 100%; }
   .land-cta-actions .btn { width: 100%; }
+  .land-footer-main { grid-template-columns: 1fr; }
+  .land-header .brand-logo { width: 34px; height: 34px; }
+  .land-audit-strip { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 400px) {
+  .land-header .brand-text { display: none; }
+  .land-blueprint { padding: 16px; }
+  .land-chain-state { display: none; }
 }
