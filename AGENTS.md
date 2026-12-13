@@ -9,35 +9,38 @@ disebut di bagian “Baca Dulu”.
 - Nama: **Rumah Tumbuh AI** — asisten perencanaan rumah dengan 4 agen AI.
 - Branch aktif: `main`.
 - Tahap 1–4 selesai: frontend, backend, AI orchestration, integrasi, Docker.
-- Commit terakhir saat handoff: `3f76d1b` (docs server/port + `AGENTS.md`).
-- Kondisi saat audit (12 Des 2026): test backend lulus **6/6**, UI pernah diuji
-  headless, stack Docker pernah diuji jalan.
+- **Redesain besar 13 Des 2026** (belum di-commit saat handoff ini):
+  frontend TypeScript + routing per halaman + design system CAT; hardening
+  backend (helmet, index, transaksi, request ID/log JSON, paginasi).
+- Test backend tetap lulus **6/6**. Frontend lulus `tsc --noEmit` dan build
+  esbuild; diuji Playwright di 1440 px dan 390 px tanpa error console/overflow.
+- Integrasi model AI lokal **ditunda** sesuai arahan; alur deterministik tetap
+  berfungsi dan menjadi jalur uji utama.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) saat ini **untracked**. Lihat bagian
   “Working Tree” sebelum commit.
 
-## Arah Pengembangan Aktif (12 Des 2026)
-
-Instruksi pemilik proyek mengubah prioritas. Patuhi ini sebelum rencana lama:
+## Arah Pengembangan Aktif (13 Des 2026)
 
 1. **Fokus non-AI dulu.** Jangan mengerjakan integrasi AI lebih lanjut
    (orkestrator, prompt, tool, LLM) sampai ada instruksi lanjutan. Kode AI
    yang ada dipertahankan dan tidak boleh rusak.
 2. **Redesain UI/UX bertema CAT** (Caterpillar): kuning = aksen utama, hitam =
    kontras/elemen visual, putih = dasar. Kesan: modern, profesional, kokoh,
-   terpercaya.
-3. **Rapikan navigasi/menu**: hierarki, konsistensi komponen, responsivitas,
-   tipografi, spacing, UX.
-4. **TypeScript = standar frontend.** Migrasi dari vanilla JS harus
-   direncanakan; lihat batasan di bawah.
-5. **GSAP** hanya untuk animasi/interaksi yang perlu, dengan lifecycle bersih
-   (tanpa memory leak).
-6. **Audit & optimasi backend** (performa + implementasi).
+   terpercaya. **Sudah diimplementasikan** di `frontend/src/styles/`.
+3. **Navigasi per halaman** memakai History API. **Sudah diimplementasikan**;
+   tidak boleh kembali ke navigasi anchor.
+4. **TypeScript = standar frontend.** **Sudah dimigrasikan** dengan `strict`;
+   build esbuild menghasilkan `frontend/dist/`. File JS vanilla lama dihapus.
+5. **GSAP** hanya untuk animasi masuk halaman dan counter, dengan
+   `gsap.context` + cleanup saat pindah rute.
+6. **Audit & optimasi backend** sudah mencakup helmet, index, transaksi,
+   request ID/log JSON, paginasi, dan validasi path upload.
 7. Jangan mengambil keputusan besar / mengubah fitur utama tanpa arahan.
    Jangan menghapus kode, fitur, dokumen, atau info teknis yang masih relevan.
-8. **Instruksi pemilik terpotong** pada bagian 4 setelah kata “Periksa …”.
-   Jangan menebak; minta kelengkapan instruksi sebelum mengerjakan item itu.
+8. Instruksi pemilik yang terpotong pada handoff sebelumnya **sudah tidak
+   relevan**; jika ada instruksi baru yang terpotong, minta kelengkapan.
 
 ## Audit Baseline (12 Des 2026)
 
@@ -69,37 +72,34 @@ Kondisi terukur sebelum perubahan apa pun:
   (`r()`, `s()`, `Bc()`), bukan arsitektur aplikasi. Graph dibangun dari commit
   `3f76d1b`; jalankan `graphify update .` setelah perubahan struktur.
 
-### Temuan audit yang belum diperbaiki
+### Status temuan audit (13 Des 2026)
 
-Frontend:
+Frontend (sudah diperbaiki pada redesain):
 
-1. `stopPolling()` tidak efektif: `state.pollTimer` tidak pernah di-set, dan
-   `pollAnalysis()` memakai loop `sleep`. Logout tidak membatalkan polling
-   yang sedang berjalan (bisa sampai 3 menit).
-2. Modal tidak punya *focus trap* dan tidak mengembalikan fokus ke pemicu
-   setelah ditutup.
-3. `index.html` memakai navigasi anchor; `#planning` dan `#settings` tanpa
-   target. Breadcrumb statis.
-4. `animations.js` tidak menyimpan referensi tween/ScrollTrigger untuk
-   `kill()`; aman untuk elemen statis, tetapi perlu lifecycle saat konten
-   dinamis mulai dianimasikan.
+1. Polling analisis kini memakai timer yang dilacak dan dibatalkan saat pindah
+   rute/logout.
+2. Dialog punya *focus trap*, `Escape`, dan mengembalikan fokus ke pemicu.
+3. Navigasi per halaman memakai History API; breadcrumb dan menu aktif akurat.
+4. `animations.ts` menyimpan `gsap.context` dan membersihkannya saat rute
+   berubah.
 
-Backend:
+Backend (sudah diperbaiki):
 
-1. `node:sqlite` (`DatabaseSync`) sinkron → memblokir event loop saat query
-   berat/analisis. Cukup untuk demo satu server, bukan untuk konkurensi tinggi.
-2. Index minim: hanya 5 index. Belum ada index untuk
-   `notifications(user_id, is_read)`, `project_files(project_id)`,
-   `projects(status)`, `approvals(status)`, `analysis_results(status)`.
-3. Belum ada `helmet`, belum ada transaksi DB untuk operasi multi-tulis,
-   belum ada request ID/log terstruktur.
-4. `JWT_SECRET` punya fallback `dev-secret-ganti-di-produksi`; wajib di-override
-   di produksi. CORS default `*` bila `APP_ORIGIN` kosong.
-5. Pemeriksaan path upload memakai `startsWith()` (lemah terhadap prefiks
-   serupa); `file_path` berasal dari DB sehingga risiko rendah, tapi sebaiknya
-   diganti pemeriksaan relatif yang ketat.
-6. Pesan error internal dikirim ke klien saat `NODE_ENV !== 'production'`
-   (disengaja untuk debugging, jangan sampai aktif di produksi).
+1. Index tambahan untuk `notifications(user_id, is_read)`,
+   `project_files(project_id)`, `projects(status)`, `approvals(status)`,
+   `analysis_results(status)`.
+2. `helmet`, transaksi untuk operasi multi-tulis, request ID + log JSON.
+3. `JWT_SECRET` wajib ≥32 karakter saat `NODE_ENV=production`; CORS tidak
+   terbuka `*` di produksi (butuh `APP_ORIGIN`).
+4. Validasi path upload memakai `path.relative()` yang ketat.
+5. Paginasi untuk `/api/analyses` dan `/api/notifications`.
+
+Masih tersisa:
+
+- **`node:sqlite` (`DatabaseSync`) sinkron** → memblokir event loop saat query
+  berat. Cukup untuk demo satu server, bukan konkurensi tinggi.
+- Pesan error internal dikirim ke klien saat `NODE_ENV !== 'production'`
+  (disengaja untuk debugging; jangan aktif di produksi).
 
 ## Baca Dulu
 
@@ -132,12 +132,23 @@ backend/src/ai/tools.js            registry 15 tool deterministik
 backend/src/ai/llm.js              klien OpenAI-compatible + timeout
 backend/src/docs/openapi.js        spesifikasi Swagger
 
-frontend/index.html                shell dashboard + modal
-frontend/app.js                    seluruh integrasi UI ↔ API
-frontend/api.js                    klien fetch + JWT
-frontend/config.js                 deteksi base API dev/produksi
-frontend/animations.js             GSAP untuk elemen statis saja
-frontend/styles.css                token, komponen, state dinamis
+frontend/index.html                shell SPA + sprite SVG + boot screen
+frontend/src/main.ts               bootstrap, guard sesi, dispatch rute, 404
+frontend/src/router.ts             History API routing + intersepsi tautan
+frontend/src/layout.ts             sidebar/topbar, breadcrumb, notifikasi, badge
+frontend/src/api.ts                klien fetch bertipe + JWT + timeout
+frontend/src/types.ts              tipe data API
+frontend/src/utils.ts              escape, format, toast, dialog/focus trap, state
+frontend/src/animations.ts         GSAP context + cleanup
+frontend/src/components/ui.ts      UI bersama: header, kartu, switcher, approval
+frontend/src/pages/*.ts            login, dashboard, projects, project-new,
+                                   project-detail, agents, planning, budget,
+                                   timeline, settings
+frontend/src/styles/*.css          design system CAT (base/shell/components/
+                                   pages/responsive)
+frontend/scripts/build.mjs         konfigurasi esbuild (JS + CSS → dist/)
+frontend/package.json              skrip build/dev/typecheck/check
+frontend/tsconfig.json             TypeScript strict
 
 docker-compose.yml                 web (nginx) + backend + volume
 frontend/nginx.conf                serve statis + proxy /api → backend:4000
@@ -158,12 +169,16 @@ npm start                   # http://localhost:4000
 
 # frontend (terminal lain)
 cd frontend
+npm install
+npm run build               # hasil ke frontend/dist/
 python3 -m http.server 5500 --bind 0.0.0.0
 # http://localhost:5500
 ```
 
-`frontend/config.js` otomatis memakai `http://<host>:4000/api` pada port 5500.
-Restart backend setelah mengubah `.env`.
+`npm run dev` menjalankan esbuild watch. `frontend/src/config.ts` otomatis
+memakai `http://<host>:4000/api` pada port dev (5500, 3000, 5173, 5174, 4173).
+Restart backend setelah mengubah `.env`. Server statis wajib punya fallback SPA
+ke `index.html` agar deep link seperti `/projects/2` tidak 404.
 
 ### Docker (server / laptop ini)
 
@@ -205,9 +220,11 @@ dipakai project lain. Di server, cek dulu port yang bebas.
 # test backend (wajib sebelum commit)
 cd backend && npm test
 
-# cek sintaks frontend
+# frontend: typecheck + build
 cd frontend
-for f in config.js utils.js api.js app.js animations.js; do node --check "$f"; done
+npm run typecheck           # tsc --noEmit
+npm run build               # esbuild → frontend/dist/app.js + styles.css
+npm run check               # typecheck + build
 
 # log & status docker
 docker compose --env-file .env.docker.example ps
@@ -223,11 +240,15 @@ tidak memanggil LLM asli.
 
 ## Konvensi Kode
 
-- Frontend saat ini **tanpa framework/build step**: HTML + CSS + JS vanilla +
-  GSAP vendored. Target baru adalah **TypeScript**; jangan menambah bundler
-  besar tanpa rencana migrasi yang disetujui. Selama transisi, setiap file
-  Typescript harus punya `tsconfig` dan pipeline build yang jelas agar output
-  statis tetap bisa dilayani nginx.
+- Frontend memakai **TypeScript strict + esbuild** (tanpa framework UI).
+  `frontend/src/` adalah sumber kebenaran; `frontend/dist/` dihasilkan dan
+  di-`.gitignore`. Jangan menambah dependensi besar tanpa alasan kuat.
+- Routing per halaman memakai History API (`src/router.ts`), bukan anchor.
+  Setiap halaman adalah modul di `src/pages/` yang merender ke `#view`.
+- GSAP hanya untuk animasi masuk halaman/counter; setiap rute membuat
+  `gsap.context` dan memanggil cleanup. Konten dinamis memakai transisi CSS.
+- Pertahankan `prefers-reduced-motion`, fallback tanpa GSAP, label ARIA, focus
+  trap dialog, dan modal yang bisa ditutup.
 - Semua respons API memakai envelope:
   `{ success, data, message, timestamp }`; error:
   `{ success: false, error: { code, message, details? } }`.
@@ -235,10 +256,6 @@ tidak memanggil LLM asli.
 - Tool baru: daftarkan di `backend/src/ai/tools.js`, tambahkan ke agen di
   `agents.js`, dokumentasikan di `docs/TOOL_SPECS.md`, dan tambahkan test.
 - Perubahan endpoint wajib memperbarui `backend/src/docs/openapi.js`.
-- Jangan menaruh data dinamis ke `animations.js`; animasi hanya untuk elemen
-  statis. Konten dinamis memakai transisi CSS agar aman saat re-render.
-- Pertahankan `prefers-reduced-motion`, fallback tanpa GSAP, label ARIA, dan
-  modal yang bisa ditutup.
 - Bahasa UI dan dokumentasi: Indonesia. Kode/identifier: Inggris.
 
 ## Aturan Secret & Keamanan
@@ -253,12 +270,13 @@ tidak memanggil LLM asli.
   atau ganti password jika publik.
 - Jangan force-push `main` dan jangan menulis ulang history tanpa instruksi.
 
-## Working Tree (per 12 Des 2026)
+## Working Tree (per 13 Des 2026)
 
-- `git status` bersih kecuali `graphify-out/` yang untracked.
-- `graphify-out/` berisi `graph.html`, `GRAPH_REPORT.md`, `graph.json`,
-  `cost.json`. Putuskan bersama pemilik apakah di-commit, di-`.gitignore`, atau
-  dibuang. Jangan commit artefak ini diam-diam.
+- Redesain besar belum di-commit; lihat `git status` sebelum bekerja.
+- `frontend/node_modules/` dan `frontend/dist/` di-`.gitignore`; jangan commit.
+- `graphify-out/` untracked (graph lama dari `3f76d1b`). Jalankan
+  `graphify update .` setelah perubahan struktur; putuskan bersama pemilik
+  apakah artefak di-commit, di-`.gitignore`, atau dibuang.
 - `prompts/` ada di disk tetapi di-`.gitignore`; jangan dihapus tanpa konfirmasi.
 
 ## Batasan & Masalah yang Diketahui
@@ -271,16 +289,21 @@ tidak memanggil LLM asli.
    jika field wajib terisi; pertimbangkan validasi lebih ketat.
 3. **Timeline** awalnya 0% sampai ada update progres lewat
    `POST /api/projects/:id/timeline/update`.
-4. **UI belum punya upload file**, meski endpoint backend tersedia.
-5. **Belum ada ekspor PDF**, peta interaktif, atau halaman detail terpisah.
+4. **Belum ada ekspor PDF** atau peta interaktif. Detail proyek sudah menjadi
+   halaman terpisah `/projects/:id` dengan tab.
+5. **Email akun read-only** di UI karena backend belum mendukung perubahan
+   email.
 6. **SQLite** cukup untuk satu server/demo; belum multi-tenant.
 7. **Harga material** masih katalog seed, bukan API supplier real-time.
 8. **Root `.env` di laptop dev** berisi catatan bebas dan membuat Compose biasa
    gagal. Jangan hapus tanpa konfirmasi; gunakan `--env-file`.
 9. **Docker tidak hot reload**. Setelah mengubah kode, rebuild:
    `docker compose up -d --build`.
-10. **Test browser belum otomatis** di repo. Jika menambah fitur UI, uji manual
-    atau tambahkan Playwright.
+10. **Test browser belum otomatis** di repo. Verifikasi terakhir memakai
+    Playwright manual (1440 & 390 px, tanpa error console/overflow). Jika
+    menambah fitur UI, ulangi uji tersebut atau tambahkan Playwright ke repo.
+11. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
+    lebar inline; jangan menambah inline script tanpa memperbarui CSP.
 
 ## Prioritas Pengembangan Berikutnya
 
@@ -288,15 +311,14 @@ Urutan yang disarankan:
 
 1. **Stabilitas LLM**: timeout per agen, retry terkontrol, dan opsi streaming
    (SSE) agar UI tidak perlu polling.
-2. **Upload dokumen di UI**: gunakan endpoint `POST /api/projects/:id/files`
-   yang sudah ada, tampilkan daftar file dan validasi tipe/ukuran.
-3. **Ekspor PDF** RAB/denah/laporan QA untuk kebutuhan demo dan pengguna.
-4. **Harga material nyata** per kota + riwayat harga; ganti katalog seed.
-5. **Test end-to-end** (Playwright) untuk login → wizard → analisis →
-   approval.
-6. **PostgreSQL** dan migrasi bila akan dipakai lebih dari satu server.
-7. **Observability**: log terstruktur, request ID, metrik durasi agen.
-8. **Keamanan produksi**: nonaktifkan akun demo, HTTPS, rotasi secret,
+2. **Ekspor PDF** RAB/denah/laporan QA untuk kebutuhan demo dan pengguna.
+3. **Harga material nyata** per kota + riwayat harga; ganti katalog seed.
+4. **Test end-to-end** (Playwright) di repo untuk login → wizard → analisis →
+   approval → dokumen.
+5. **PostgreSQL** dan migrasi bila akan dipakai lebih dari satu server.
+6. **Metrik durasi agen** dan dashboard observability; request ID/log JSON
+   sudah ada.
+7. **Keamanan produksi**: nonaktifkan akun demo, HTTPS, rotasi secret,
    pembatasan rate per pengguna.
 
 ## Definition of Done
@@ -304,8 +326,9 @@ Urutan yang disarankan:
 Sebelum commit:
 
 - [ ] `cd backend && npm test` lulus.
-- [ ] `node --check` untuk file frontend yang diubah.
-- [ ] UI diuji di browser (login, proyek, analisis/approval bila relevan).
+- [ ] `cd frontend && npm run check` (typecheck + build) lulus.
+- [ ] UI diuji di browser (login, semua rute, proyek, analisis/approval,
+      dokumen bila relevan) di desktop dan mobile.
 - [ ] `docker compose build` (atau `up -d --build`) berhasil jika menyentuh
       Docker/nginx/env.
 - [ ] Dokumentasi terkait diperbarui (`README`, `docs/`, `AGENTS.md`).

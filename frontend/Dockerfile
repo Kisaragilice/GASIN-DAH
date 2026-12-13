@@ -1,7 +1,19 @@
+# Build frontend TypeScript menjadi aset statis, lalu layani dengan nginx.
+FROM node:24-alpine AS build
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json ./
+COPY scripts ./scripts
+COPY src ./src
+RUN npm run build
+
 FROM nginx:1.27-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY index.html styles.css utils.js animations.js config.js api.js app.js favicon.svg /usr/share/nginx/html/
+COPY --from=build /app/dist /usr/share/nginx/html/dist
+COPY index.html /usr/share/nginx/html/index.html
 COPY vendor /usr/share/nginx/html/vendor
 
 EXPOSE 80

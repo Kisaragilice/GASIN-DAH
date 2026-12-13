@@ -3,492 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="description" content="Rumah Tumbuh AI — ruang kerja perencanaan rumah berbasis agen AI.">
-  <title>Rumah Tumbuh AI — Workspace</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css">
-  <script>document.documentElement.classList.add('js');</script>
+  <meta name="theme-color" content="#111111">
+  <meta name="description" content="Rumah Tumbuh AI — workspace perencanaan rumah dengan 4 agen AI: zonasi, RAB, optimasi anggaran, dan quality assurance.">
+  <title>Rumah Tumbuh AI</title>
+  <link rel="preload" href="/dist/styles.css" as="style">
+  <link rel="stylesheet" href="/dist/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111111'/%3E%3Cpath d='M14 34 32 18l18 16v16H38V38H26v12H14z' fill='%23FFC400'/%3E%3C/svg%3E">
 </head>
 <body>
+  <a class="skip-link" href="#view">Lewati ke konten utama</a>
 
-  <!-- Sprite ikon lokal (tanpa dependency eksternal) -->
-  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
-    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
-    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></symbol>
-    <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol>
-    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M16 12h4v4h-4a2 2 0 0 1 0-4Z"/><path d="M3 8h16"/></symbol>
-    <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4"/></symbol>
-    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
-    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M8 13h.01M16 13h.01M9 16h6"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><path d="M4 20V6a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M14 4v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1H4z"/><rect x="4" y="8" width="16" height="11" rx="2"/><path d="M16 13.5h.01"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H10a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V10a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
-    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></symbol>
-    <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-3 7-3 7h18s-3-1-3-7"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 9v5M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 8h.01"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></symbol>
     <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
     <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
-    <symbol id="i-money" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></symbol>
-    <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 3h6"/><path d="M9 13h.01M15 13h.01M9 17h6"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
-    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
-    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20Z"/><path d="M12 9v5M12 18h.01"/></symbol>
-    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
-    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></symbol>
-    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
-    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></symbol>
-    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></symbol>
-    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2h16v20l-4-2-4 2-4-2-4 2Z"/><path d="M8 7h8M8 11h8M8 15h5"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
-    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
-    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-money" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9h.01M18 15h.01"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V6l6-3v18M10 21h10V11l-6-2M14 21v-5h2v5"/><path d="M6 8h2M6 12h2M6 16h2"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
   </svg>
 
-  <!-- Preloader -->
-  <div class="preloader" id="preloader" aria-hidden="true">
-    <div class="preloader-mark">RT</div>
-    <div class="preloader-bar"><span></span></div>
-    <p>Menyiapkan workspace…</p>
-  </div>
-
-  <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Buka menu navigasi">
-
-  <div class="app">
-    <label for="nav-toggle" class="nav-backdrop" aria-hidden="true"></label>
-
-    <aside class="sidebar" id="sidebar">
-      <label class="nav-close" for="nav-toggle" aria-label="Tutup menu navigasi">
-        <svg class="icon"><use href="#i-x"/></svg>
-      </label>
-
-      <a class="brand" href="#dashboard">
-        <span class="brand-mark">RT</span>
-        <span class="brand-text">Rumah Tumbuh<span>AI Workspace</span></span>
-      </a>
-
-      <nav class="nav" aria-label="Navigasi utama">
-        <p class="nav-label">Workspace</p>
-        <a class="nav-item active" href="#dashboard"><svg class="icon"><use href="#i-grid"/></svg> Dashboard</a>
-        <a class="nav-item" href="#projects"><svg class="icon"><use href="#i-folder"/></svg> Proyek</a>
-        <a class="nav-item" href="#agents"><svg class="icon"><use href="#i-bot"/></svg> AI Agents <span class="nav-badge">4</span></a>
-        <a class="nav-item" href="#planning"><svg class="icon"><use href="#i-plan"/></svg> Perencanaan</a>
-        <a class="nav-item" href="#budget"><svg class="icon"><use href="#i-wallet"/></svg> Budget &amp; RAB</a>
-        <p class="nav-label">Lainnya</p>
-        <a class="nav-item" href="#timeline"><svg class="icon"><use href="#i-calendar"/></svg> Timeline</a>
-        <a class="nav-item" href="#settings"><svg class="icon"><use href="#i-settings"/></svg> Pengaturan</a>
-      </nav>
-
-      <div class="sidebar-card">
-        <span class="sidebar-card-icon"><svg class="icon"><use href="#i-sparkles"/></svg></span>
-        <strong>Kuota analisis AI</strong>
-        <p id="quota-text">Masuk untuk melihat kuota.</p>
-        <div class="meter"><span id="quota-fill" style="width:0%"></span></div>
-      </div>
-
-      <a class="user-mini" href="#settings" id="user-mini">
-        <span class="avatar" id="user-avatar">?</span>
-        <span class="user-mini-text"><strong id="user-name">Belum masuk</strong><small id="user-role">Klik untuk login</small></span>
-        <svg class="icon"><use href="#i-chev-down"/></svg>
-      </a>
-    </aside>
-
-    <div class="main">
-      <header class="topbar">
-        <label for="nav-toggle" class="icon-btn menu-btn" aria-label="Buka menu">
-          <svg class="icon"><use href="#i-menu"/></svg>
-        </label>
-        <div class="crumb">
-          <span>Workspace</span>
-          <svg class="icon"><use href="#i-chev-right"/></svg>
-          <strong>Dashboard</strong>
-        </div>
-        <div class="topbar-search">
-          <svg class="icon"><use href="#i-search"/></svg>
-          <input type="search" id="search-input" placeholder="Cari proyek, dokumen, atau analisis…" aria-label="Cari">
-          <kbd>⌘K</kbd>
-        </div>
-        <div class="topbar-actions">
-          <button class="icon-btn" type="button" id="btn-logout" aria-label="Keluar" title="Keluar">
-            <svg class="icon"><use href="#i-logout"/></svg>
-          </button>
-          <button class="icon-btn has-dot" type="button" id="btn-notif" aria-label="Notifikasi">
-            <svg class="icon"><use href="#i-bell"/></svg>
-          </button>
-          <button class="btn btn-ghost" type="button" id="btn-approval">
-            <svg class="icon"><use href="#i-check-circle"/></svg> Approval
-          </button>
-          <button class="btn btn-primary" type="button" data-scroll-to="wizard">
-            <svg class="icon"><use href="#i-plus"/></svg> Proyek baru
-          </button>
-        </div>
-      </header>
-
-      <main class="content">
-
-        <!-- HERO -->
-        <section class="hero" id="dashboard" aria-labelledby="hero-title">
-          <div class="hero-glow hero-glow-1" aria-hidden="true"></div>
-          <div class="hero-glow hero-glow-2" aria-hidden="true"></div>
-
-          <span class="hero-badge" data-hero><span class="dot"></span> Agentic AI · Human-in-the-Loop</span>
-          <h1 id="hero-title" data-hero>Rancang rumah yang <em>tumbuh</em> bersama keluargamu.</h1>
-          <p class="hero-sub" data-hero>
-            Empat agen AI berkolaborasi menganalisis lahan, menyusun RAB, mengoptimalkan
-            anggaran, dan memeriksa kualitas. Semua keputusan kritis tetap di tanganmu.
-          </p>
-
-          <form class="hero-form" id="hero-form" data-hero>
-            <label class="hero-input">
-              <svg class="icon"><use href="#i-sparkles"/></svg>
-              <input type="text" id="hero-prompt" placeholder="Ceritakan lahannya, mis. “Lahan 120 m² di Bogor, budget 450 juta”" required>
-            </label>
-            <button class="btn btn-primary" type="submit">
-              Mulai analisis <svg class="icon"><use href="#i-arrow-right"/></svg>
-            </button>
-          </form>
-
-          <div class="hero-chips" data-hero>
-            <span>Contoh:</span>
-            <button type="button" class="chip" data-prompt="Lahan 120 m² di Bogor, budget 450 juta, 3 kamar tidur">Lahan 120 m² · Bogor</button>
-            <button type="button" class="chip" data-prompt="Rumah 2 lantai di Bandung, budget 800 juta, gaya minimalis">2 lantai · Bandung</button>
-            <button type="button" class="chip" data-prompt="Renovasi rumah 90 m² di Surabaya, budget 250 juta">Renovasi · Surabaya</button>
-          </div>
-        </section>
-
-        <!-- STATS -->
-        <section class="stats" aria-label="Ringkasan">
-          <article class="card stat" data-reveal>
-            <div class="stat-top">
-              <span class="stat-icon green"><svg class="icon"><use href="#i-folder"/></svg></span>
-              <span class="stat-trend" id="stat-projects-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> memuat…</span>
-            </div>
-            <p class="stat-value" id="stat-projects">0</p>
-            <p class="stat-label">Proyek terdaftar</p>
-          </article>
-          <article class="card stat" data-reveal>
-            <div class="stat-top">
-              <span class="stat-icon blue"><svg class="icon"><use href="#i-money"/></svg></span>
-              <span class="stat-trend flat" id="stat-budget-trend">—</span>
-            </div>
-            <p class="stat-value" id="stat-budget">Rp0</p>
-            <p class="stat-label">Total anggaran</p>
-          </article>
-          <article class="card stat" data-reveal>
-            <div class="stat-top">
-              <span class="stat-icon amber"><svg class="icon"><use href="#i-building"/></svg></span>
-              <span class="stat-trend" id="stat-progress-trend"><svg class="icon"><use href="#i-arrow-up"/></svg> —</span>
-            </div>
-            <p class="stat-value" id="stat-progress">0%</p>
-            <p class="stat-label">Rata-rata progres</p>
-          </article>
-          <article class="card stat" data-reveal>
-            <div class="stat-top">
-              <span class="stat-icon navy"><svg class="icon"><use href="#i-sparkles"/></svg></span>
-              <span class="stat-trend flat" id="stat-analyses-trend">—</span>
-            </div>
-            <p class="stat-value" id="stat-analyses">0</p>
-            <p class="stat-label">Analisis AI tersimpan</p>
-          </article>
-        </section>
-
-        <!-- AGENTS + TIMELINE -->
-        <section class="split" aria-label="Agen AI dan timeline">
-          <article class="card agents" id="agents" data-reveal>
-            <header class="card-head">
-              <div>
-                <h2 class="card-title">AI Agents</h2>
-                <p class="card-sub" id="agents-sub">Orkestrasi 4 agen spesialis</p>
-              </div>
-              <span class="pill pill-live" id="agents-pill"><span class="dot"></span> Live</span>
-            </header>
-
-            <ul class="agent-list" id="agent-list">
-              <li class="agent"><div class="agent-body"><p>Memuat status agen…</p></div></li>
-            </ul>
-
-            <div class="agent-log" aria-live="polite">
-              <span class="log-dot"></span>
-              <p id="agent-log-text">Menghubungkan ke backend…</p>
-            </div>
-          </article>
-
-          <article class="card" id="timeline" data-reveal>
-            <header class="card-head">
-              <div>
-                <h2 class="card-title">Timeline konstruksi</h2>
-                <p class="card-sub" id="timeline-sub">Belum ada proyek dipilih</p>
-              </div>
-              <span class="pill" id="timeline-pill">—</span>
-            </header>
-
-            <ol class="timeline" id="timeline-list">
-              <li class="empty-note">Memuat timeline…</li>
-            </ol>
-          </article>
-        </section>
-
-        <!-- BUDGET + ACTIVITY -->
-        <section class="split" id="budget" aria-label="Anggaran dan aktivitas">
-          <article class="card" data-reveal>
-            <header class="card-head">
-              <div>
-                <h2 class="card-title">Ringkasan anggaran</h2>
-                <p class="card-sub" id="budget-sub">Belum ada RAB</p>
-              </div>
-              <button class="btn btn-ghost btn-mini" type="button" id="budget-detail-btn">
-                Rincian <svg class="icon"><use href="#i-arrow-right"/></svg>
-              </button>
-            </header>
-
-            <div class="budget-total">
-              <div>
-                <span class="budget-label">Total RAB</span>
-                <strong id="budget-spent">Rp0</strong>
-              </div>
-              <span class="pill" id="budget-pill">—</span>
-            </div>
-
-            <div class="stack" id="budget-stack" role="img" aria-label="Komposisi anggaran"></div>
-
-            <ul class="legend" id="budget-legend"></ul>
-
-            <div class="insight">
-              <span class="insight-icon"><svg class="icon"><use href="#i-sparkles"/></svg></span>
-              <div>
-                <strong id="insight-title">Belum ada insight</strong>
-                <p id="insight-text">Jalankan analisis untuk melihat potensi penghematan.</p>
-              </div>
-            </div>
-          </article>
-
-          <article class="card" data-reveal>
-            <header class="card-head">
-              <div>
-                <h2 class="card-title">Aktivitas terbaru</h2>
-                <p class="card-sub">Jejak eksekusi agen</p>
-              </div>
-            </header>
-            <ul class="feed" id="feed-list">
-              <li data-feed>
-                <span class="feed-icon green"><svg class="icon"><use href="#i-check"/></svg></span>
-                <div><strong>Cost Estimation selesai</strong><p>RAB 7 kategori · 128 item material.</p><small>2 menit lalu</small></div>
-              </li>
-              <li data-feed>
-                <span class="feed-icon blue"><svg class="icon"><use href="#i-layers"/></svg></span>
-                <div><strong>House Planning memanggil tools</strong><p>calculateArea → checkZoningRules → generateLayout.</p><small>14 menit lalu</small></div>
-              </li>
-              <li data-feed>
-                <span class="feed-icon amber"><svg class="icon"><use href="#i-alert"/></svg></span>
-                <div><strong>Approval menunggu</strong><p>Quality Assurance menandai 2 temuan ventilasi.</p><small>26 menit lalu</small></div>
-              </li>
-              <li data-feed>
-                <span class="feed-icon navy"><svg class="icon"><use href="#i-download"/></svg></span>
-                <div><strong>Laporan diperbarui</strong><p>Inspection report v2 tersimpan.</p><small>1 jam lalu</small></div>
-              </li>
-            </ul>
-          </article>
-        </section>
-
-        <!-- PROJECTS -->
-        <section class="section" id="projects" aria-labelledby="projects-title">
-          <header class="section-head">
-            <div>
-              <h2 id="projects-title">Proyek terbaru</h2>
-              <p id="projects-sub">Pantau proyek yang sedang berjalan.</p>
-            </div>
-            <div class="section-actions">
-              <button class="btn btn-ghost" type="button" id="filter-status" data-filter="all">
-                <svg class="icon"><use href="#i-layers"/></svg> Semua status
-              </button>
-              <button class="btn btn-primary" type="button" data-scroll-to="wizard">
-                <svg class="icon"><use href="#i-plus"/></svg> Buat proyek
-              </button>
-            </div>
-          </header>
-
-          <div class="project-grid" id="project-grid">
-            <p class="empty-note">Memuat proyek…</p>
-          </div>
-        </section>
-
-        <!-- WIZARD -->
-        <section class="section wizard-section" id="wizard" aria-labelledby="wizard-title">
-          <header class="section-head">
-            <div>
-              <h2 id="wizard-title">Mulai dari lahanmu</h2>
-              <p>Tiga langkah singkat sebelum agen mulai bekerja.</p>
-            </div>
-            <span class="pill pill-live" id="wizard-live"><span class="dot"></span> Terhubung ke API</span>
-          </header>
-
-          <article class="card wizard" data-reveal>
-            <div class="wizard-steps" aria-hidden="true">
-              <span class="wstep active" data-wdot="1"><i>1</i> Data lahan</span>
-              <span class="wline"></span>
-              <span class="wstep" data-wdot="2"><i>2</i> Kebutuhan</span>
-              <span class="wline"></span>
-              <span class="wstep" data-wdot="3"><i>3</i> Anggaran</span>
-            </div>
-
-            <form id="wizard-form">
-              <div class="wizard-track" id="wizard-track">
-                <fieldset class="wpanel active" data-wpanel="1">
-                  <legend class="sr-only">Data lahan</legend>
-                  <div class="field-row">
-                    <label class="field"><span>Nama proyek</span><input type="text" id="w-name" value="Rumah Minimalis 2 Lantai" required></label>
-                    <label class="field"><span>Lokasi</span><input type="text" id="w-location" value="Bogor, Jawa Barat" required></label>
-                  </div>
-                  <div class="field-row">
-                    <label class="field"><span>Panjang lahan (m)</span><input type="number" id="w-length" min="1" value="12" required></label>
-                    <label class="field"><span>Lebar lahan (m)</span><input type="number" id="w-width" min="1" value="10" required></label>
-                  </div>
-                  <div class="field-row">
-                    <label class="field"><span>Jumlah lantai</span>
-                      <select id="w-floors"><option value="1">1 lantai</option><option value="2" selected>2 lantai</option><option value="3">3 lantai</option></select>
-                    </label>
-                    <label class="field"><span>Kualitas material</span>
-                      <select id="w-quality"><option value="hemat">Hemat</option><option value="standar" selected>Standar</option><option value="premium">Premium</option></select>
-                    </label>
-                  </div>
-                  <p class="field-note"><svg class="icon"><use href="#i-target"/></svg> Area lahan <strong id="w-area-preview">120 m²</strong> dihitung otomatis.</p>
-                </fieldset>
-
-                <fieldset class="wpanel" data-wpanel="2">
-                  <legend class="sr-only">Kebutuhan ruang</legend>
-                  <div class="field-row">
-                    <label class="field"><span>Kamar tidur</span><input type="number" id="w-bedrooms" min="1" value="3"></label>
-                    <label class="field"><span>Kamar mandi</span><input type="number" id="w-bathrooms" min="1" value="2"></label>
-                  </div>
-                  <div class="field-row">
-                    <label class="field"><span>Gaya</span>
-                      <select id="w-style"><option selected>Minimalis</option><option>Tropis modern</option><option>Skandinavia</option></select>
-                    </label>
-                    <label class="field"><span>Ruang tambahan</span>
-                      <select id="w-extra"><option selected>Musholla</option><option>Workspace</option><option>Rooftop</option></select>
-                    </label>
-                  </div>
-                  <p class="field-note"><svg class="icon"><use href="#i-sparkles"/></svg> Agen akan menyusun 3+ alternatif zonasi.</p>
-                </fieldset>
-
-                <fieldset class="wpanel" data-wpanel="3">
-                  <legend class="sr-only">Anggaran</legend>
-                  <div class="field-row">
-                    <label class="field"><span>Budget total (juta Rp)</span><input type="number" id="w-budget" min="50" value="450" required></label>
-                    <label class="field"><span>Prioritas</span>
-                      <select id="w-priority"><option selected>Kualitas struktur</option><option>Kecepatan</option><option>Biaya</option></select>
-                    </label>
-                  </div>
-                  <label class="field"><span>Catatan untuk agen</span><textarea id="w-notes" rows="3" placeholder="Opsional…"></textarea></label>
-                  <p class="field-note"><svg class="icon"><use href="#i-check-circle"/></svg> Keputusan kritis akan meminta approval-mu.</p>
-                </fieldset>
-              </div>
-
-              <div class="wizard-foot">
-                <button class="btn btn-ghost" type="button" id="wizard-back" disabled>
-                  <svg class="icon"><use href="#i-chev-left"/></svg> Kembali
-                </button>
-                <span class="wizard-hint" id="wizard-hint">Langkah 1 dari 3</span>
-                <button class="btn btn-primary" type="button" id="wizard-next">
-                  Lanjut <svg class="icon"><use href="#i-chev-right"/></svg>
-                </button>
-              </div>
-            </form>
-          </article>
-        </section>
-
-      </main>
-
-      <footer class="footer">
-        <span>© 2026 Rumah Tumbuh AI · Tech League</span>
-        <span>Dibangun dengan GSAP · tanpa framework</span>
-      </footer>
+  <div id="app" role="application" aria-label="Rumah Tumbuh AI">
+    <div class="boot-screen" role="status" aria-live="polite">
+      <span class="boot-mark">RT</span>
+      <div class="boot-meter"><span></span></div>
+      <p>Menyiapkan workspace…</p>
     </div>
   </div>
 
-  <!-- Toast -->
-  <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
+  <div id="dialog-root"></div>
+  <div id="toast-stack" class="toast-stack" role="region" aria-label="Notifikasi aplikasi"></div>
 
-  <!-- Approval modal (Human-in-the-Loop) -->
-  <div class="modal" id="approval-modal" role="dialog" aria-modal="true" aria-labelledby="approval-title" hidden>
-    <div class="modal-backdrop" data-close-approval></div>
-    <div class="modal-card">
-      <header class="modal-head">
-        <span class="modal-icon"><svg class="icon"><use href="#i-alert"/></svg></span>
-        <div>
-          <h2 id="approval-title">Approval diperlukan</h2>
-          <p id="approval-sub">Keputusan manusia diperlukan sebelum agen melanjutkan.</p>
-        </div>
-        <button class="icon-btn" type="button" data-close-approval aria-label="Tutup">
-          <svg class="icon"><use href="#i-x"/></svg>
-        </button>
-      </header>
-
-      <p class="modal-progress" id="approval-progress"></p>
-
-      <ul class="finding-list" id="approval-findings"></ul>
-
-      <fieldset class="approval-options" id="approval-options">
-        <legend>Pilih tindakan</legend>
-      </fieldset>
-
-      <footer class="modal-foot">
-        <button class="btn btn-ghost" type="button" data-close-approval>Batal</button>
-        <button class="btn btn-primary" type="button" id="approval-submit">
-          <svg class="icon"><use href="#i-check"/></svg> Kirim keputusan
-        </button>
-      </footer>
-    </div>
-  </div>
-
-  <!-- Auth modal -->
-  <div class="modal" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" hidden>
-    <div class="modal-backdrop" data-close-auth></div>
-    <div class="modal-card auth-card">
-      <header class="auth-head">
-        <span class="brand-mark">RT</span>
-        <div>
-          <h2 id="auth-title">Masuk ke Rumah Tumbuh AI</h2>
-          <p>Kelola proyek dan jalankan 4 agen AI.</p>
-        </div>
-      </header>
-
-      <div class="auth-tabs" role="tablist">
-        <button type="button" class="auth-tab active" data-auth-tab="login" role="tab">Masuk</button>
-        <button type="button" class="auth-tab" data-auth-tab="register" role="tab">Daftar</button>
-      </div>
-
-      <form id="auth-form" class="auth-form">
-        <label class="field" data-register-only hidden><span>Nama</span><input type="text" id="auth-name" autocomplete="name" placeholder="Nama lengkap"></label>
-        <label class="field"><span>Email</span><input type="email" id="auth-email" autocomplete="username" value="demo@rumahtumbuh.ai" required></label>
-        <label class="field"><span>Kata sandi</span><input type="password" id="auth-password" autocomplete="current-password" value="demo123" required></label>
-        <div class="field-row" data-register-only hidden>
-          <label class="field"><span>Institusi</span><input type="text" id="auth-institution" placeholder="Kampus / sekolah"></label>
-          <label class="field"><span>Jenjang</span>
-            <select id="auth-level"><option value="Mahasiswa">Mahasiswa</option><option value="SMA">SMA</option><option value="SMK">SMK</option><option value="Umum">Umum</option></select>
-          </label>
-        </div>
-        <p class="auth-error" id="auth-error" role="alert"></p>
-        <button class="btn btn-primary auth-submit" type="submit" id="auth-submit">Masuk</button>
-        <button class="btn btn-ghost auth-submit" type="button" id="auth-demo">Gunakan akun demo</button>
-      </form>
-
-      <p class="auth-foot">API: <code id="auth-api-base">—</code></p>
-    </div>
-  </div>
-
-  <script src="vendor/gsap.min.js"></script>
-  <script src="vendor/ScrollTrigger.min.js"></script>
-  <script src="config.js"></script>
-  <script src="utils.js"></script>
-  <script src="api.js"></script>
-  <script src="app.js"></script>
-  <script src="animations.js"></script>
+  <script src="/vendor/gsap.min.js" defer></script>
+  <script src="/vendor/ScrollTrigger.min.js" defer></script>
+  <script type="module" src="/dist/app.js"></script>
 </body>
 </html>

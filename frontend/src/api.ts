@@ -1,0 +1,215 @@
+import { API_BASE, REQUEST_TIMEOUT_MS } from './config.js';
+import type {
+  AgentMeta,
+  Analysis,
+  AnalysisSummary,
+  AnalyzeResponse,
+  Approval,
+  DashboardData,
+  HealthResponse,
+  LlmMeta,
+  LoginResult,
+  NotificationList,
+  Paginated,
+  Project,
+  ProjectDetail,
+  ProjectFile,
+  Timeline,
+  ToolMeta,
+  User,
+} from './types.js';
+
+const TOKEN_KEY = 'rt_token';
+const USER_KEY = 'rt_user';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  auth?: boolean;
+  timeout?: number;
+  formData?: FormData;
+}
+
+interface Envelope<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+  error?: { code?: string; message?: string; details?: unknown };
+}
+
+export function getToken(): string | null {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+
+export function getUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch { return null; }
+}
+
+export function setSession(payload: { token: string; user?: User }): void {
+  try {
+    localStorage.setItem(TOKEN_KEY, payload.token);
+    if (payload.user) localStorage.setItem(USER_KEY, JSON.stringify(payload.user));
+  } catch { /* storage dapat diblokir mode privat */ }
+}
+
+export function setUser(user: User): void {
+  try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch { /* ignore */ }
+}
+
+export function clearSession(): void {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  } catch { /* ignore */ }
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const {
+    method = 'GET', body, auth = true, timeout = REQUEST_TIMEOUT_MS, formData = null,
+  } = options;
+
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const token = getToken();
+  if (auth && token) headers.Authorization = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeout);
+
+  let response: Response;
+  try {
+    response = await fetch(API_BASE + path, {
+      method,
+      headers,
+      body: formData ?? (body === undefined ? undefined : JSON.stringify(body)),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === 'AbortError';
+    throw new ApiError(
+      0,
+      timedOut ? 'TIMEOUT' : 'NETWORK_ERROR',
+      timedOut
+        ? 'Server API terlalu lama merespons.'
+        : `Tidak dapat menghubungi API di ${API_BASE}. Pastikan backend berjalan.`,
+    );
+  } finally {
+    window.clearTimeout(timer);
+  }
+
+  let json: Envelope<T> | null = null;
+  try { json = await response.json() as Envelope<T>; } catch { json = null; }
+
+  if (!response.ok || (json && json.success === false)) {
+    if (response.status === 401 && auth && token) clearSession();
+    const err = json?.error ?? {};
+    throw new ApiError(
+      response.status,
+      err.code ?? `HTTP_${response.status}`,
+      err.message ?? `Permintaan gagal (HTTP ${response.status}).`,
+      err.details,
+    );
+  }
+
+  return (json ? json.data : null) as T;
+}
+
+function queryString(params: Record<string, string | number | boolean | undefined | null>): string {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+  });
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
+
+export const api = {
+  base: API_BASE,
+  request,
+  getToken,
+  getUser,
+  setSession,
+  setUser,
+  clearSession,
+
+  login: (email: string, password: string) =>
+    request<LoginResult>('/auth/login', { method: 'POST', body: { email, password }, auth: false }),
+  register: (payload: Record<string, unknown>) =>
+    request<LoginResult>('/auth/register', { method: 'POST', body: payload, auth: false }),
+  me: () => request<User>('/auth/me'),
+  updateProfile: (payload: Partial<User>) => request<User>('/auth/profile', { method: 'PUT', body: payload }),
+
+  dashboard: () => request<DashboardData>('/dashboard'),
+
+  listProjects: (params: { limit?: number; offset?: number; status?: string; q?: string } = {}) =>
+    request<Paginated<Project>>(`/projects${queryString(params)}`),
+  getProject: (id: number) => request<ProjectDetail>(`/projects/${id}`),
+  createProject: (payload: Record<string, unknown>) =>
+    request<Project>('/projects', { method: 'POST', body: payload }),
+  updateProject: (id: number, payload: Record<string, unknown>) =>
+    request<Project>(`/projects/${id}`, { method: 'PUT', body: payload }),
+  updateStatus: (id: number, payload: { status: string; progress?: number }) =>
+    request<Project>(`/projects/${id}/status`, { method: 'PATCH', body: payload }),
+  deleteProject: (id: number) => request<{ id: number }>(`/projects/${id}`, { method: 'DELETE' }),
+
+  analyze: (projectId: number, body: { mode?: 'auto' | 'deterministic'; wait?: boolean } = {}) =>
+    request<AnalyzeResponse>(`/projects/${projectId}/analyze`, { method: 'POST', body }),
+  getAnalysis: (projectId: number) => request<Analysis>(`/projects/${projectId}/analysis`),
+  listAnalyses: (params: { limit?: number; offset?: number } = {}) =>
+    request<Paginated<AnalysisSummary>>(`/analyses${queryString(params)}`),
+  analysisDetail: (analysisId: number) => request<Analysis>(`/analyses/${analysisId}`),
+  getBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab: Analysis['rab_estimate']; optimization: Analysis['optimization'] }>(`/projects/${projectId}/budget`),
+  estimateBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab: Analysis['rab_estimate'] }>(`/projects/${projectId}/budget/estimate`, { method: 'POST' }),
+  optimizeBudget: (projectId: number) => request<Analysis['optimization']>(`/projects/${projectId}/budget/optimization`, { method: 'POST' }),
+  getTimeline: (projectId: number) => request<{ analysis_id: number | null; timeline: Timeline }>(`/projects/${projectId}/timeline`),
+  updateTimeline: (projectId: number, progress: number) =>
+    request<{ project_id: number; progress: number; timeline: Timeline }>(`/projects/${projectId}/timeline/update`, { method: 'POST', body: { progress } }),
+
+  getApprovals: (analysisId: number) => request<Approval[]>(`/analyses/${analysisId}/approvals`),
+  decide: (analysisId: number, approvalId: number, payload: { selected_option: string; rejection_reason?: string }) =>
+    request<{ approval: Approval; pending_approvals: number; analysis_status: string }>(`/analyses/${analysisId}/approvals/${approvalId}/decision`, { method: 'POST', body: payload }),
+
+  notifications: (params: { unread?: boolean; limit?: number; offset?: number } = {}) =>
+    request<NotificationList>(`/notifications${queryString({ unread: params.unread ? 1 : undefined, limit: params.limit, offset: params.offset })}`),
+  markAllRead: () => request<{ updated: number }>('/notifications/read-all', { method: 'POST' }),
+  markRead: (id: number) => request<{ updated: number }>(`/notifications/${id}/read`, { method: 'PATCH' }),
+
+  metaAgents: () => request<AgentMeta[]>('/meta/agents', { auth: false }),
+  metaTools: () => request<ToolMeta[]>('/meta/tools', { auth: false }),
+  metaLlm: () => request<LlmMeta>('/meta/llm', { auth: false }),
+  health: () => request<HealthResponse>('/health', { auth: false, timeout: 8000 }),
+
+  listFiles: (projectId: number) => request<ProjectFile[]>(`/projects/${projectId}/files`),
+  uploadFile: (projectId: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<ProjectFile>(`/projects/${projectId}/files`, { method: 'POST', formData: form });
+  },
+  deleteFile: (projectId: number, fileId: number) =>
+    request<{ id: number }>(`/projects/${projectId}/files/${fileId}`, { method: 'DELETE' }),
+  downloadFile: async (projectId: number, fileId: number): Promise<Blob> => {
+    const token = getToken();
+    const response = await fetch(`${API_BASE}/projects/${projectId}/files/${fileId}/download`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) throw new ApiError(response.status, 'DOWNLOAD_FAILED', 'File tidak dapat diunduh.');
+    return response.blob();
+  },
+};

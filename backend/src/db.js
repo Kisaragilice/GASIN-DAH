@@ -151,10 +151,16 @@ CREATE TABLE IF NOT EXISTS suppliers (
 );
 
 CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
+CREATE INDEX IF NOT EXISTS idx_projects_status ON projects(status);
 CREATE INDEX IF NOT EXISTS idx_analysis_project ON analysis_results(project_id);
+CREATE INDEX IF NOT EXISTS idx_analysis_status ON analysis_results(status);
 CREATE INDEX IF NOT EXISTS idx_agent_analysis ON agent_executions(analysis_id);
 CREATE INDEX IF NOT EXISTS idx_tool_analysis ON tool_calls(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_tool_execution ON tool_calls(execution_id);
 CREATE INDEX IF NOT EXISTS idx_approval_analysis ON approvals(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_approval_status ON approvals(status);
+CREATE INDEX IF NOT EXISTS idx_files_project ON project_files(project_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, is_read);
 `;
 
 const MATERIALS = [
@@ -204,6 +210,9 @@ export function initDb() {
   db = new DatabaseSync(config.databasePath);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
+  // Menyeimbangkan durability dan throughput untuk beban demo satu server.
+  db.exec('PRAGMA synchronous = NORMAL;');
+  db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
   seed(db);
   return db;
@@ -257,6 +266,24 @@ export function closeDb() {
   if (db) {
     db.close();
     db = undefined;
+  }
+}
+
+/**
+ * Menjalankan sekumpulan penulisan dalam satu transaksi. Jika callback
+ * melempar error, seluruh perubahan di-rollback sehingga status turunan
+ * (approval, proyek, notifikasi) tidak pernah setengah jadi.
+ */
+export function transaction(fn) {
+  const database = getDb();
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn(database);
+    database.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try { database.exec('ROLLBACK'); } catch { /* transaksi mungkin sudah berakhir */ }
+    throw error;
   }
 }
 

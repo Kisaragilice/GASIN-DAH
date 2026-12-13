@@ -127,14 +127,19 @@ router.get('/dashboard', authRequired, wrap(async (req, res) => {
 
 router.get('/notifications', authRequired, wrap(async (req, res) => {
   const unreadOnly = String(req.query.unread || '') === '1';
+  const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 100);
+  const offset = Math.max(Number(req.query.offset) || 0, 0);
   const clauses = ['user_id = ?'];
   if (unreadOnly) clauses.push('is_read = 0');
-  const rows = getDb().prepare(
-    `SELECT * FROM notifications WHERE ${clauses.join(' AND ')} ORDER BY id DESC LIMIT 100`
-  ).all(req.user.id);
-  const unread = getDb().prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0')
+  const db = getDb();
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM notifications WHERE ${clauses.join(' AND ')}`)
     .get(req.user.id).n;
-  return ok(res, { items: rows, unread }, 'Daftar notifikasi');
+  const rows = db.prepare(
+    `SELECT * FROM notifications WHERE ${clauses.join(' AND ')} ORDER BY id DESC LIMIT ? OFFSET ?`
+  ).all(req.user.id, limit, offset);
+  const unread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0')
+    .get(req.user.id).n;
+  return ok(res, { items: rows, unread, total, limit, offset }, 'Daftar notifikasi');
 }));
 
 router.patch('/notifications/:id/read', authRequired, wrap(async (req, res) => {

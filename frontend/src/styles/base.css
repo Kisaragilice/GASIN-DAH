@@ -1,0 +1,136 @@
+:root {
+  /* Brand */
+  --cat-yellow: #ffc400;
+  --cat-yellow-strong: #e6ae00;
+  --cat-yellow-soft: #fff6d6;
+  --cat-black: #111111;
+  --cat-black-2: #1c1c1c;
+  --cat-black-3: #2a2a2a;
+
+  /* Surface */
+  --canvas: #f6f6f3;
+  --card: #ffffff;
+  --card-muted: #fafaf7;
+  --line: #e6e6e0;
+  --line-strong: #d5d5cc;
+  --text: #161616;
+  --muted: #6b6b63;
+  --muted-2: #8b8b82;
+
+  /* Semantic */
+  --success: #1b7a4b;
+  --success-soft: #e6f5ec;
+  --warning: #9a6700;
+  --warning-soft: #fff4d4;
+  --danger: #b3261e;
+  --danger-soft: #fdecea;
+  --info: #22508f;
+  --info-soft: #e9f0fa;
+
+  /* Geometry */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 1px 2px rgba(17, 17, 17, .05);
+  --shadow: 0 1px 2px rgba(17, 17, 17, .05), 0 12px 30px -26px rgba(17, 17, 17, .45);
+  --shadow-lg: 0 30px 70px -40px rgba(17, 17, 17, .55);
+  --sidebar-w: 248px;
+  --topbar-h: 64px;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, p, dl, dd, ul, ol, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+h1 { font-size: clamp(1.6rem, 2.4vw, 2.1rem); line-height: 1.15; letter-spacing: -.02em; }
+h2 { font-size: 1.05rem; line-height: 1.3; letter-spacing: -.01em; }
+h3 { font-size: .95rem; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+img, svg { display: block; max-width: 100%; }
+
+:focus-visible {
+  outline: 2px solid var(--cat-yellow-strong);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-sm { width: 15px; height: 15px; }
+.icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.muted { color: var(--muted); }
+.small { font-size: .8rem; }
+.error-text { color: var(--danger); font-size: .8rem; }
+code { font-family: var(--mono); font-size: .82em; background: #f1f1ec; padding: .12em .4em; border-radius: 5px; }
+
+.skip-link {
+  position: fixed;
+  top: -60px;
+  left: 16px;
+  z-index: 200;
+  background: var(--cat-black);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 0 0 var(--radius) var(--radius);
+  transition: top .2s var(--ease);
+}
+.skip-link:focus { top: 0; }
+
+.boot-screen {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: var(--cat-black);
+  color: #fff;
+}
+.boot-mark {
+  width: 60px; height: 60px;
+  display: grid; place-items: center;
+  background: var(--cat-yellow);
+  color: var(--cat-black);
+  font-weight: 800;
+  font-size: 1.3rem;
+  border-radius: 16px;
+}
+.boot-meter { width: 160px; height: 4px; border-radius: 99px; background: #2c2c2c; overflow: hidden; }
+.boot-meter span { display: block; width: 40%; height: 100%; background: var(--cat-yellow); animation: boot-slide 1.1s var(--ease) infinite; }
+.boot-screen p { color: #a3a39a; font-size: .82rem; }
+@keyframes boot-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+
+/* Scrollbar */
+* { scrollbar-width: thin; scrollbar-color: #cfcfc6 transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: #cfcfc6; border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}

@@ -1,0 +1,10 @@
+/* =========================================================
+   Rumah Tumbuh AI — Design System "CAT"
+   Kuning = aksen, hitam = kontras, putih = dasar.
+   ========================================================= */
+
+@import "./base.css";
+@import "./shell.css";
+@import "./components.css";
+@import "./pages.css";
+@import "./responsive.css";

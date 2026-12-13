@@ -70,12 +70,18 @@ Gagal:
 | GET | `/api/projects/:id/analysis` | Analisis terbaru |
 | POST | `/api/projects/:id/analysis/re-run` | Jalankan ulang |
 | GET | `/api/projects/:id/agents` | Status 4 agen |
+| GET | `/api/analyses?limit=&offset=` | Daftar analisis user (berhalaman: `items,total,limit,offset`) |
 | GET | `/api/analyses/:id` | Detail lengkap (agen, tool call, approval, cost) |
 | GET | `/api/analyses/:id/tools` | Jejak tool calling |
 | GET | `/api/analyses/:id/cost` | Token & biaya |
 
 Analisis async mengembalikan `202` dengan `analysis_id` dan `poll_url`. Gunakan
 `?wait=1` atau `body.wait=true` untuk menunggu sampai selesai.
+
+Endpoint daftar (`/api/projects`, `/api/analyses`, `/api/notifications`)
+mengembalikan objek `{ items, total, limit, offset }`; parameter `limit`/`offset`
+divalidasi dan dibatasi server. Setiap respons membawa header `X-Request-Id`
+yang juga dicatat di log JSON backend.
 
 ## Budget & RAB
 
@@ -113,7 +119,7 @@ Analisis async mengembalikan `202` dengan `analysis_id` dan `poll_url`. Gunakan
 
 | Method | Path | Keterangan |
 | --- | --- | --- |
-| GET | `/api/notifications?unread=1` | Notifikasi |
+| GET | `/api/notifications?unread=1&limit=&offset=` | Notifikasi (berhalaman) |
 | PATCH | `/api/notifications/:id/read` | Tandai dibaca |
 | POST | `/api/notifications/read-all` | Tandai semua |
 | GET | `/api/health` | Status DB + LLM |

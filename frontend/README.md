@@ -1,9 +1,29 @@
 # Rumah Tumbuh AI — Frontend
 
-Frontend dashboard yang terhubung ke backend: autentikasi, proyek, wizard,
-analisis 4 agen, RAB, timeline, approval human-in-the-loop, dan notifikasi.
-Dibangun dengan **HTML + CSS + JavaScript murni + GSAP 3.12.5** (tanpa framework
-atau build step). GSAP dan ScrollTrigger di-vendor di `vendor/`.
+Frontend TypeScript untuk workspace perencanaan rumah: autentikasi, dashboard,
+proyek, wizard, analisis 4 agen, RAB, timeline, approval human-in-the-loop,
+dokumen, dan pengaturan. Dibangun tanpa framework UI, dibundel dengan **esbuild**
+ke aset statis `dist/`, memakai **GSAP 3.12.5** (vendored) untuk animasi masuk
+halaman.
+
+## Arsitektur
+
+- **Routing per halaman** memakai History API: `/dashboard`, `/projects`,
+  `/projects/new`, `/projects/:id`, `/agents`, `/planning`, `/budget`,
+  `/timeline`, `/settings`, `/login`. Back/Forward dan refresh langsung bekerja
+  melalui fallback nginx.
+- **Satu shell** (sidebar hitam, topbar putih, breadcrumb dinamis, popover
+  notifikasi/akun) dirender sekali; setiap perubahan rute hanya mengganti isi
+  `#view`.
+- **State sesi** disimpan di `localStorage` (`rt_token`, `rt_user`). Rute privat
+  tanpa token diarahkan ke `/login?next=…`.
+- **Data nyata** dari API: dashboard, proyek CRUD, wizard, analisis, approval,
+  RAB/optimasi, timeline, notifikasi, profil, dan unggah/unduh/hapus dokumen.
+  Tidak ada fitur yang disimulasikan.
+- **GSAP lifecycle**: setiap halaman membuat `gsap.context` dan
+  `cleanupAnimations()` me-revert tween/ScrollTrigger saat pindah rute.
+- **Polling analisis** memakai `setTimeout` yang dilacak dan dibatalkan saat
+  rute berubah; tidak ada loop tidur yang tak bisa dihentikan.
 
 ## Menjalankan
 
@@ -11,11 +31,21 @@ Backend harus berjalan lebih dulu (lihat `../backend/README.md`).
 
 ```bash
 cd frontend
+npm install
+npm run build      # hasil: dist/app.js + dist/styles.css
 python3 -m http.server 5500 --bind 0.0.0.0
 # buka http://localhost:5500
 ```
 
-`config.js` memilih base API secara otomatis:
+Pengembangan:
+
+```bash
+npm run dev        # esbuild watch
+npm run typecheck  # tsc --noEmit
+npm run check      # typecheck + build
+```
+
+`src/config.ts` memilih base API otomatis:
 
 | Disajikan dari | Base API |
 | --- | --- |
@@ -23,67 +53,52 @@ python3 -m http.server 5500 --bind 0.0.0.0
 | `file://` | `http://localhost:4000/api` |
 | Origin lain (nginx produksi) | `/api` (same-origin) |
 
-Override manual bila perlu:
+Override manual sebelum bundle dimuat:
 
 ```html
 <script>window.RT_CONFIG = { API_BASE: 'https://api.example.com' };</script>
-<script src="config.js"></script>
 ```
 
-## File
+## Struktur
 
-| File | Isi |
+| Path | Isi |
 | --- | --- |
-| `index.html` | Shell dashboard, hero, statistik, agen, timeline, budget, aktivitas, grid proyek, wizard, modal approval & auth. |
-| `styles.css` | Token desain, komponen, modal, toast, state dinamis, auth, responsive, dan `prefers-reduced-motion`. |
-| `config.js` | Deteksi base URL API untuk dev/produksi. |
-| `api.js` | Klien fetch + penyimpanan JWT, error terstruktur, dan timeout. |
-| `app.js` | Seluruh integrasi: sesi, dashboard, render proyek/agen/timeline/RAB, wizard, polling analisis, approval, notifikasi, pencarian, filter. |
-| `utils.js` | Helper query, format `id-ID`, toast, animasi angka, debounce. |
-| `animations.js` | GSAP untuk elemen statis: preloader, hero entrance, reveal saat scroll. |
+| `index.html` | Shell statis: sprite SVG, `#app`, `#dialog-root`, toast, preload GSAP lalu `/dist/app.js`. |
+| `src/main.ts` | Bootstrap, guard sesi, dispatch rute, halaman 404. |
+| `src/router.ts` | Parser path, `navigate()`, intersepsi tautan internal, URL builder. |
+| `src/layout.ts` | Shell sidebar/topbar, breadcrumb, popover notifikasi, badge approval, kuota. |
+| `src/api.ts` | Klien fetch bertipe, JWT, timeout/abort, envelope error. |
+| `src/types.ts` | Tipe data API (proyek, analisis, RAB, timeline, approval, file, meta). |
+| `src/utils.ts` | Escape HTML, format `id-ID`, tanggal relatif, toast, dialog + focus trap, skeleton, empty/error state. |
+| `src/animations.ts` | GSAP context, animasi halaman, counter angka, cleanup. |
+| `src/components/ui.ts` | Header halaman, kartu statistik/proyek, pemilih proyek, alur analisis, dialog approval. |
+| `src/pages/*.ts` | Halaman: login, dashboard, projects, project-new, project-detail, agents, planning, budget, timeline, settings. |
+| `src/styles/*.css` | Design system CAT: `base`, `shell`, `components`, `pages`, `responsive`. |
+| `scripts/build.mjs` | Konfigurasi esbuild (bundle ESM + CSS, sourcemap). |
 | `vendor/` | GSAP + ScrollTrigger 3.12.5. |
-| `favicon.svg` | Ikon aplikasi. |
-| `nginx.conf` | Sajikan aset statis dan proxy `/api/` ke backend. |
-| `Dockerfile` | Image nginx untuk deployment. |
+| `nginx.conf` | Sajikan statis, fallback SPA, header keamanan, proxy `/api/`. |
+| `Dockerfile` | Multi-stage: Node build → nginx. |
 
-## Alur Integrasi
+## Design System CAT
 
-1. **Sesi** — token JWT di `localStorage`; `GET /api/auth/me` memvalidasi sesi
-   saat halaman dibuka. Tanpa sesi, modal login tampil dan dashboard memakai
-   empty state.
-2. **Dashboard** — `GET /api/dashboard` + `GET /api/projects` +
-   `GET /api/notifications` dimuat paralel.
-3. **Pilih proyek** — `GET /api/projects/:id` dan
-   `GET /api/projects/:id/analysis` mengisi kartu agen, timeline, dan RAB.
-4. **Wizard** — `POST /api/projects` lalu `POST /api/projects/:id/analyze`.
-   UI melakukan polling `GET .../analysis` sampai status tidak lagi
-   `queued`/`running`.
-5. **Approval** — `GET /api/analyses/:id/approvals` dan
-   `POST /api/analyses/:id/approvals/:approvalId/decision`, dengan dukungan
-   beberapa keputusan berurutan.
-6. **Notifikasi** — lonceng mengambil daftar, menampilkan toast, lalu
-   `POST /api/notifications/read-all`.
+- Kuning `#FFC400` sebagai aksen utama (tombol primer, indikator aktif, garis
+  fokus), hitam `#111111` untuk sidebar/kontras, putih sebagai dasar.
+- Skala tipografi dan spacing konsisten; kartu, tabel, form, badge, dialog,
+  toast, skeleton, empty/error state, dan responsive 1440 → 390 px.
+- `prefers-reduced-motion` dihormati; tanpa GSAP konten langsung terlihat.
+- Modal punya focus trap, `Escape`, dan mengembalikan fokus ke pemicu.
 
-Analisis bisa memakan puluhan detik pada model lokal. Indikator agen, pill
-status, dan tombol approval memberi umpan balik selama proses berjalan.
+## Verifikasi
 
-## Animasi & Aksesibilitas
+```bash
+npm run typecheck
+npm run build
+```
 
-- Preloader, hero entrance, dan reveal kartu via GSAP/ScrollTrigger.
-- Konten dinamis memakai transisi CSS agar tidak konflik saat re-render.
-- Menghormati `prefers-reduced-motion`; fallback tanpa GSAP membuat semua
-  konten langsung terlihat.
-- Modal memakai `role="dialog"`, `aria-modal`, label, dan tombol tutup.
-- Diuji headless pada lebar 1440, 1024, dan 390 px tanpa overflow horizontal.
-
-## Pengujian Manual
-
-1. Buka halaman tanpa login → modal auth muncul.
-2. Klik **Gunakan akun demo** → dashboard terisi proyek dan RAB.
-3. Cari proyek, ganti filter, klik kartu → kartu agen/timeline/RAB berubah.
-4. Isi wizard dengan budget kecil (mis. Rp220 jt) → analisis meminta approval
-   anggaran; pilih **Setujui** dan pastikan status berubah.
-5. Muat ulang halaman → sesi tetap aktif sampai logout.
+Uji browser (Playwright, viewport 1440 & 390): login, seluruh rute, back/forward,
+breadcrumb, active menu, wizard → analisis, RAB, timeline update, unggah/unduh
+dokumen, pengaturan, logout, dan redirect rute privat. Tidak ada error console
+maupun overflow horizontal.
 
 ## Build & Deploy
 
@@ -93,11 +108,12 @@ docker build -t rumah-tumbuh-web .
 docker compose up -d --build
 ```
 
-Nginx menyajikan `/` dari image dan mem-proxy `/api/` ke service `backend`,
-sehingga tidak ada masalah CORS di produksi.
+Nginx menyajikan `/` dari image hasil build dan mem-proxy `/api/` ke service
+`backend`, sehingga tidak ada masalah CORS di produksi.
 
 ## Batasan
 
-- Satu halaman dashboard; halaman detail terpisah belum ada.
-- Belum ada unggah dokumen dari UI (endpoint backend tersedia).
-- Belum ada ekspor PDF atau peta interaktif.
+- Ekspor PDF dan peta interaktif belum tersedia.
+- Perubahan email akun belum didukung backend (input email read-only).
+- Model AI lokal tidak diaktifkan pada tahap ini; analisis tetap berjalan
+  deterministik dan seluruh UI tetap dapat diuji.

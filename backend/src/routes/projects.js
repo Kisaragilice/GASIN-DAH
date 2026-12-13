@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { getDb } from '../db.js';
+import { getDb, transaction } from '../db.js';
 import {
   ApiError, ok, parseJson, parsePagination, safeJson, validate, wrap,
 } from '../http.js';
@@ -364,22 +364,26 @@ router.post('/:id/timeline/update', wrap(async (req, res) => {
   const project = getOwnedProject(req);
   const input = validate(timelineUpdateSchema, req.body);
 
-  getDb().prepare(`UPDATE projects SET progress = ?, updated_at = datetime('now') WHERE id = ?`)
-    .run(input.progress, project.id);
-
   const analysis = getLatestAnalysis(project.id);
   const updatedProject = { ...project, progress: input.progress };
-  let timeline = analysis?.timeline;
+  let timeline;
   if (analysis?.rab_estimate) {
     timeline = buildTimeline({
       project: updatedProject,
       cost: analysis.rab_estimate,
       house: { phases: analysis.timeline?.phases_from_planning },
     });
-    getDb().prepare(`UPDATE analysis_results SET timeline = ? WHERE id = ?`).run(safeJson(timeline), analysis.id);
   } else {
     timeline = buildTimeline({ project: updatedProject, cost: {}, house: {} });
   }
+
+  transaction((db) => {
+    db.prepare(`UPDATE projects SET progress = ?, updated_at = datetime('now') WHERE id = ?`)
+      .run(input.progress, project.id);
+    if (analysis?.rab_estimate) {
+      db.prepare(`UPDATE analysis_results SET timeline = ? WHERE id = ?`).run(safeJson(timeline), analysis.id);
+    }
+  });
 
   return ok(res, { project_id: project.id, progress: input.progress, timeline }, 'Progres konstruksi diperbarui');
 }));

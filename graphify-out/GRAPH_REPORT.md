@@ -1,20 +1,20 @@
-# Graph Report - RUMAH-TUMBUH1-main  (2026-12-12)
+# Graph Report - GASIN-DAH  (2026-12-13)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 645 nodes · 1271 edges · 40 communities (34 shown, 6 thin omitted)
-- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 101 edges (avg confidence: 0.84)
+- 875 nodes · 2210 edges · 39 communities (35 shown, 4 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 99 edges (avg confidence: 0.84)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3f76d1bb`
+- Built from commit: `cd82cae6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Frontend App Logic
+- qs
 - UI/UX Prototype Screens
 - GSAP Core Runtime
 - Docker Compose Stack
@@ -29,15 +29,15 @@
 - GSAP Tween Engine
 - Project Documentation
 - Agents & API Helpers
-- Project API Routes
+- compilerOptions
 - GSAP Vendor Internals B
 - Specialist Agent Design
 - GSAP Vendor Internals C
 - Tool Execution & Limits
 - Local LLM & Cost
 - LLM Client
-- Express Server & OpenAPI
-- Frontend API Client
+- executeTool Dispatcher
+- Backend + AI Agent Overview
 - GSAP Animation Core
 - GSAP Vendor Internals D
 - GSAP Vendor Internals E
@@ -45,37 +45,38 @@
 - Backend API Tests
 - Analysis Persistence & Flow
 - GSAP Vendor Internals G
-- GSAP Vendor Internals H
+- cb
+- Qa
 - GSAP Vendor Internals I
 - HITL & Competition Narrative
-- GSAP Static Animations
+- initDb
 - GSAP Vendor Internals J
 - GSAP Vendor Internals K
 - GSAP Vendor Internals L
 
 ## God Nodes (most connected - your core abstractions)
-1. `getDb()` - 23 edges
-2. `loadDashboard()` - 18 edges
-3. `Bc()` - 18 edges
-4. `ApiError` - 16 edges
-5. `bindHooks()` - 16 edges
-6. `runAnalysis()` - 14 edges
-7. `num()` - 14 edges
-8. `r()` - 13 edges
-9. `s()` - 13 edges
-10. `Tween()` - 13 edges
+1. `qs()` - 63 edges
+2. `icon()` - 62 edges
+3. `escapeHtml()` - 60 edges
+4. `navigate()` - 30 edges
+5. `toast()` - 29 edges
+6. `emptyState()` - 28 edges
+7. `formatNumber()` - 28 edges
+8. `getDb()` - 24 edges
+9. `pageHeader()` - 20 edges
+10. `animatePage()` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Rumah Tumbuh AI Favicon (House Mark)` --semantically_similar_to--> `Agentic Era: Human-AI Collaboration in the Digital Economy`  [INFERRED] [semantically similar]
   frontend/favicon.svg → software-development.pdf
 - `Construction Timeline Card` --semantically_similar_to--> `Construction Progress View with Gantt`  [INFERRED] [semantically similar]
   frontend/index.html → references/uiux-prototype.html
+- `Secret & Security Rules` --semantically_similar_to--> `Production Security Notes`  [INFERRED] [semantically similar]
+  AGENTS.md → docs/DEPLOYMENT.md
 - `AI Agents Status List` --semantically_similar_to--> `Four-Agent Pipeline Status`  [INFERRED] [semantically similar]
   frontend/index.html → references/uiux-prototype.html
 - `Auth Modal (Login/Register)` --semantically_similar_to--> `Login Form with Demo Account`  [INFERRED] [semantically similar]
   frontend/index.html → references/login.html
-- `Frontend Dashboard Shell (index.html)` --semantically_similar_to--> `Dashboard Prototype View`  [INFERRED] [semantically similar]
-  frontend/index.html → references/uiux-prototype.html
 
 ## Import Cycles
 - None detected.
@@ -91,163 +92,167 @@
 - **LLM Resilience Strategy (Circuit Breaker + Deterministic Fallback)** — docs_agent_architecture_circuit_breaker, docs_agent_architecture_deterministic_mode, readme_llm_fallback_circuit_breaker, docs_local_llm_small_model_limitations, docs_local_llm_qwen_35_4b [INFERRED 0.85]
 - **JavaScript-Free Prototype State Mechanisms** — references_readme_no_js_interaction, references_readme_hash_navigation, references_login_alt_views, references_uiux_prototype_new_project_wizard, references_uiux_prototype_house_plan_view [INFERRED 0.85]
 
-## Communities (40 total, 6 thin omitted)
+## Communities (39 total, 4 thin omitted)
 
-### Community 0 - "Frontend App Logic"
-Cohesion: 0.12
-Nodes (53): agentShell(), areaOf(), bindAuth(), bindHooks(), bindScrollButtons(), bindWizard(), boot(), bootstrap() (+45 more)
+### Community 0 - "qs"
+Cohesion: 0.05
+Nodes (168): animateCounters(), animatePage(), cleanupAnimations(), counterTweens, flashElement(), gsap(), api, clearSession() (+160 more)
 
 ### Community 1 - "UI/UX Prototype Screens"
+Cohesion: 0.05
+Nodes (46): ApiError, Envelope, getUser(), request(), RequestOptions, setUser(), API_BASE, devPorts (+38 more)
+
+### Community 2 - "GSAP Core Runtime"
 Cohesion: 0.08
 Nodes (43): Recent Activity Feed, AI Agents Status List, Human-in-the-Loop Approval Modal, Auth Modal (Login/Register), Budget Summary Card (RAB), Frontend Dashboard Shell (index.html), Hero Prompt Analysis Form, Preloader Element (+35 more)
 
-### Community 2 - "GSAP Core Runtime"
+### Community 3 - "Docker Compose Stack"
+Cohesion: 0.11
+Nodes (35): createAnalysis(), executeTool(), getDb(), transaction(), ApiError, ok(), parseJson(), parsePagination() (+27 more)
+
+### Community 4 - "Competition Program Brief"
 Cohesion: 0.06
 Nodes (19): ee(), Jd(), Kd(), la(), Ld(), ma(), Md(), na() (+11 more)
 
-### Community 3 - "Docker Compose Stack"
+### Community 5 - "ScrollTrigger Runtime"
 Cohesion: 0.06
 Nodes (37): build, condition, container_name, name, env_file, environment, expose, healthcheck (+29 more)
 
-### Community 4 - "Competition Program Brief"
+### Community 6 - "Backend Dependencies"
+Cohesion: 0.09
+Nodes (22): backendRoot, config, here, paths, repoRoot, closeDb(), MATERIALS, resetDbForTests() (+14 more)
+
+### Community 7 - "AI Orchestration Pipeline"
 Cohesion: 0.08
 Nodes (36): Rumah Tumbuh AI Favicon (House Mark), Agentic Era: Human-AI Collaboration in the Digital Economy, Mandatory AI Tool Usage Declaration, Awarding Ceremony, Beyond Text Generation (Not a Prompt-Response Wrapper), Software Development Branch, Code and Architecture Freeze After Preliminary, Public Code Repository with README (+28 more)
 
-### Community 5 - "ScrollTrigger Runtime"
+### Community 8 - "Deterministic Tool Library"
 Cohesion: 0.07
 Nodes (4): gc(), Ja(), Ka(), qb()
 
-### Community 6 - "Backend Dependencies"
+### Community 9 - "Backend Routes & Auth"
 Cohesion: 0.09
-Nodes (28): dependencies, bcryptjs@^2.4.3, cors@^2.8.5, dotenv@^16.4.7, express@^4.21.2, express-rate-limit@^7.5.0, jsonwebtoken@^9.0.2, multer@^1.4.5-lts.2 (+20 more)
+Nodes (28): dependencies, bcryptjs@^2.4.3, cors@^2.8.5, dotenv@^16.4.7, express@^4.21.2, express-rate-limit@^7.5.0, helmet@^8.0.0, jsonwebtoken@^9.0.2 (+20 more)
 
-### Community 7 - "AI Orchestration Pipeline"
-Cohesion: 0.13
-Nodes (25): agentTools(), defaultLLM, estimateCost(), extractJSON(), addDays(), buildApprovals(), buildSummary(), buildTimeline() (+17 more)
+### Community 10 - "Database & Files"
+Cohesion: 0.15
+Nodes (23): agentTools(), buildAgentUserPrompt(), defaultLLM, estimateCost(), extractJSON(), addDays(), buildApprovals(), buildSummary() (+15 more)
 
-### Community 8 - "Deterministic Tool Library"
+### Community 11 - "GSAP Vendor Internals A"
 Cohesion: 0.13
 Nodes (21): applyInflation(), calculateArea(), calculateMaterialQuantity(), calculateROI(), checkCompliance(), checkZoningRules(), clamp(), compareSupplierPrices() (+13 more)
 
-### Community 9 - "Backend Routes & Auth"
-Cohesion: 0.17
-Nodes (20): zod@^3.24.1, getDb(), ApiError, ok(), parseJson(), validate(), wrap(), adminOnly() (+12 more)
-
-### Community 10 - "Database & Files"
-Cohesion: 0.11
-Nodes (12): backendRoot, here, paths, repoRoot, closeDb(), MATERIALS, resetDbForTests(), SUPPLIERS (+4 more)
-
-### Community 11 - "GSAP Vendor Internals A"
-Cohesion: 0.14
-Nodes (20): initDb(), seed(), _a(), ac(), Co(), db(), ea(), eb() (+12 more)
-
 ### Community 12 - "GSAP Tween Engine"
+Cohesion: 0.10
+Nodes (19): description, devDependencies, esbuild@^0.25.0, typescript@^5.7.2, engines, node, name, private (+11 more)
+
+### Community 13 - "Project Documentation"
+Cohesion: 0.16
+Nodes (19): _a(), ac(), Co(), ea(), eb(), ga(), gb(), hb() (+11 more)
+
+### Community 14 - "Agents & API Helpers"
+Cohesion: 0.12
+Nodes (4): GsapContext, GsapStatic, GsapTimeline, Window
+
+### Community 15 - "compilerOptions"
+Cohesion: 0.12
+Nodes (16): compilerOptions, forceConsistentCasingInFileNames, isolatedModules, lib, module, moduleResolution, noEmit, noFallthroughCasesInSwitch (+8 more)
+
+### Community 16 - "GSAP Vendor Internals B"
 Cohesion: 0.15
 Nodes (17): _assertThisInitialized(), Ec(), Fc(), gc(), ka(), qa(), t(), tb() (+9 more)
 
-### Community 13 - "Project Documentation"
+### Community 17 - "Specialist Agent Design"
 Cohesion: 0.14
 Nodes (16): Definition of Done Checklist, Next Development Priorities, AGENTS.md Handoff Document, Secret & Security Rules, Main API Endpoints, API Reference, Common Error Codes, API Response Envelope (+8 more)
 
-### Community 14 - "Agents & API Helpers"
-Cohesion: 0.19
-Nodes (12): AGENTS, budgetOptimizationFallback(), buildAgentUserPrompt(), computeCostEstimate(), computeOptimization(), costEstimationFallback(), housePlanningFallback(), projectInputs() (+4 more)
+### Community 18 - "GSAP Vendor Internals C"
+Cohesion: 0.22
+Nodes (10): AGENTS, budgetOptimizationFallback(), computeCostEstimate(), computeOptimization(), costEstimationFallback(), housePlanningFallback(), projectInputs(), qualityAssuranceFallback() (+2 more)
 
-### Community 15 - "Project API Routes"
-Cohesion: 0.17
-Nodes (13): parseProject(), parsePagination(), safeJson(), analyzeSchema, buildingSchema, createProjectSchema, getOwnedProject(), landSchema (+5 more)
+### Community 19 - "Tool Execution & Limits"
+Cohesion: 0.15
+Nodes (14): A(), B(), F(), G(), dd(), K(), O(), P() (+6 more)
 
-### Community 16 - "GSAP Vendor Internals B"
-Cohesion: 0.19
-Nodes (13): Bc(), Cq(), Dq(), Jq(), Ha(), Ia(), ob(), tc() (+5 more)
-
-### Community 17 - "Specialist Agent Design"
+### Community 20 - "Local LLM & Cost"
 Cohesion: 0.26
 Nodes (13): Agent Architecture Pipeline, Budget Optimization Agent, Cost Estimation Agent, House Planning Agent, Orchestrator + Specialist Agents Pattern, Quality Assurance Agent, Budget Approval, Safety Approval (+5 more)
 
-### Community 18 - "GSAP Vendor Internals C"
-Cohesion: 0.17
-Nodes (13): A(), B(), F(), G(), dd(), K(), O(), P() (+5 more)
+### Community 21 - "LLM Client"
+Cohesion: 0.19
+Nodes (12): Bc(), Cq(), Dq(), Jq(), Ha(), Ia(), ob(), tc() (+4 more)
 
-### Community 19 - "Tool Execution & Limits"
+### Community 22 - "executeTool Dispatcher"
 Cohesion: 0.18
 Nodes (11): Known Limitations & Issues, Tool Call Audit Trail, Auto Execution Mode, Deterministic Calculation Source of Truth, Deterministic Execution Mode, extractJSON Parser, LLM Tool Calling Loop, Small Model Limitations (+3 more)
 
-### Community 20 - "Local LLM & Cost"
+### Community 23 - "Backend + AI Agent Overview"
 Cohesion: 0.25
 Nodes (11): Backend + AI Agent Overview, Per-Agent Cost Tracking, Circuit Breaker, Cost Calculation Formula, Cost Tracking, Hardware Recommendations, LM Studio Recommended Settings, Local LLM Setup & Analysis (+3 more)
 
-### Community 22 - "Express Server & OpenAPI"
-Cohesion: 0.31
-Nodes (7): openapi, fail(), router, router, router, createApp(), startServer()
-
-### Community 23 - "Frontend API Client"
-Cohesion: 0.31
-Nodes (4): ApiError, clearSession(), getToken(), request()
-
 ### Community 24 - "GSAP Animation Core"
+Cohesion: 0.27
+Nodes (11): df(), ff(), gf(), hf(), jf(), M(), N(), of() (+3 more)
+
+### Community 26 - "GSAP Vendor Internals E"
+Cohesion: 0.29
+Nodes (10): be(), _d(), fa(), ia(), ie(), je(), ke(), le() (+2 more)
+
+### Community 27 - "GSAP Vendor Internals F"
 Cohesion: 0.28
 Nodes (9): Aa(), Animation(), ha(), ja(), Jc(), Lc(), Ra(), Sa() (+1 more)
 
-### Community 25 - "GSAP Vendor Internals D"
-Cohesion: 0.31
-Nodes (9): be(), _d(), ia(), ie(), je(), ke(), le(), oe() (+1 more)
-
-### Community 26 - "GSAP Vendor Internals E"
+### Community 28 - "Backend API Tests"
 Cohesion: 0.22
 Nodes (9): Cb(), J(), mb(), mc(), oc(), Ta(), tb(), Ua() (+1 more)
 
-### Community 27 - "GSAP Vendor Internals F"
-Cohesion: 0.32
-Nodes (8): df(), ff(), gf(), hf(), N(), of(), pf(), qf()
-
-### Community 28 - "Backend API Tests"
+### Community 29 - "Analysis Persistence & Flow"
 Cohesion: 0.38
 Nodes (3): createProject(), loginDemo(), request()
 
-### Community 29 - "Analysis Persistence & Flow"
+### Community 30 - "GSAP Vendor Internals G"
 Cohesion: 0.29
 Nodes (7): Analysis Status Lifecycle, Analysis Persistence Tables, Claimable Competition Metrics, Persistent Docker Volumes, Approval Decision Flow, Tool Specifications, 15 Deterministic Tools
 
-### Community 30 - "GSAP Vendor Internals G"
+### Community 31 - "cb"
 Cohesion: 0.29
 Nodes (7): Ab(), Bb(), cb(), Context(), fb(), Gw(), zb()
 
-### Community 32 - "GSAP Vendor Internals H"
-Cohesion: 0.33
-Nodes (6): gb(), hb(), lb(), oa(), ob(), Wa()
-
-### Community 33 - "GSAP Vendor Internals I"
+### Community 32 - "Qa"
 Cohesion: 0.53
 Nodes (6): Db(), La(), Ma(), Na(), Qa(), z()
+
+### Community 33 - "GSAP Vendor Internals I"
+Cohesion: 0.40
+Nodes (5): scripts, dev, seed, start, test
 
 ### Community 34 - "HITL & Competition Narrative"
 Cohesion: 0.40
 Nodes (5): Demo Script, Technical Proposal Outline, Human-in-the-Loop Approval Gate, Human-in-the-Loop Approvals, 3-Step Wizard
 
-### Community 35 - "GSAP Static Animations"
-Cohesion: 0.70
-Nodes (4): boot(), initHero(), initPreloader(), initReveal()
+### Community 35 - "initDb"
+Cohesion: 0.67
+Nodes (3): initDb(), seed(), db()
 
 ## Knowledge Gaps
-- **33 isolated node(s):** `Recent Activity Feed`, `Budget Summary Card (RAB)`, `Hero Prompt Analysis Form`, `Preloader Element`, `AI Quota Sidebar Card` (+28 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 170 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **33 isolated node(s):** `Definition of Done Checklist`, `Next Development Priorities`, `Secret & Security Rules`, `Main API Endpoints`, `Common Error Codes` (+28 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 252 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **4 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `initDb()` connect `GSAP Vendor Internals A` to `Backend Routes & Auth`, `Database & Files`?**
-  _High betweenness centrality (0.181) - this node is a cross-community bridge._
-- **Are the 3 inferred relationships involving `Bc()` (e.g. with `Jq()` and `zq()`) actually correct?**
-  _`Bc()` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Recent Activity Feed`, `Budget Summary Card (RAB)`, `Hero Prompt Analysis Form` to the rest of the system?**
+- **Why does `initDb()` connect `initDb` to `Docker Compose Stack`, `Backend Dependencies`?**
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
+- **What connects `Definition of Done Checklist`, `Next Development Priorities`, `Secret & Security Rules` to the rest of the system?**
   _33 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Frontend App Logic` be split into smaller, more focused modules?**
-  _Cohesion score 0.1243885394828791 - nodes in this community are weakly interconnected._
-- **Why does `db()` connect `GSAP Vendor Internals A` to `GSAP Core Runtime`?**
-  _High betweenness centrality (0.181) - this node is a cross-community bridge._
-- **Are the 4 inferred relationships involving `bindHooks()` (e.g. with `cycleFilter()` and `logout()`) actually correct?**
-  _`bindHooks()` has 4 INFERRED edges - model-reasoned connections that need verification._
+- **Should `qs` be split into smaller, more focused modules?**
+  _Cohesion score 0.05174046226677806 - nodes in this community are weakly interconnected._
+- **Why does `db()` connect `initDb` to `Competition Program Brief`, `Project Documentation`?**
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
 - **Should `UI/UX Prototype Screens` be split into smaller, more focused modules?**
+  _Cohesion score 0.05152394775036284 - nodes in this community are weakly interconnected._
+- **Why does `getDb()` connect `Docker Compose Stack` to `GSAP Vendor Internals C`, `Database & Files`, `initDb`, `Backend Dependencies`?**
+  _High betweenness centrality (0.048) - this node is a cross-community bridge._
+- **Should `GSAP Core Runtime` be split into smaller, more focused modules?**
   _Cohesion score 0.07777777777777778 - nodes in this community are weakly interconnected._

@@ -1,0 +1,62 @@
+/* =========================================================
+   Responsif
+   ========================================================= */
+
+@media (max-width: 1180px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split-grid { grid-template-columns: 1fr; }
+  .agents-layout { grid-template-columns: 1fr; }
+  #analysis-detail { position: static; }
+  .hero-panel { grid-template-columns: 1fr; }
+  .tab-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 980px) {
+  .detail-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wizard-grid { grid-template-columns: 1fr; }
+  .wizard-summary { position: static; }
+  .settings-grid { grid-template-columns: 1fr; }
+  .page-split { grid-template-columns: 1fr; }
+  .auth-screen { grid-template-columns: 1fr; }
+  .auth-brand { min-height: 280px; padding: 30px 24px; }
+  .auth-brand-body > p, .auth-points { display: none; }
+  .auth-brand-foot { display: none; }
+}
+
+@media (max-width: 760px) {
+  .page-head { flex-direction: column; align-items: flex-start; }
+  .page-actions { width: 100%; }
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field-row { grid-template-columns: 1fr; }
+  .fact-list.two-col { grid-template-columns: 1fr; }
+  .tab-grid { grid-template-columns: 1fr; }
+  .toolbar { align-items: stretch; }
+  .toolbar-search { min-width: 100%; }
+  .toolbar-field { flex: 1; }
+  .toolbar-field select { width: 100%; }
+  .toolbar-note { margin-left: 0; }
+  .gantt-row { grid-template-columns: 1fr; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .gantt-pct { text-align: left; }
+  .wizard-steps span { display: none; }
+  .wizard-steps li { justify-content: center; }
+  .auth-panel { padding: 26px 18px; align-items: start; }
+  .hero-panel { padding: 20px; }
+  .project-grid { grid-template-columns: 1fr; }
+  .project-mini-grid { grid-template-columns: 1fr; }
+  .rab-total strong { font-size: 1.4rem; }
+  .dialog-card { max-height: 94vh; }
+  .dialog-body { padding: 16px 18px; }
+  .dialog-head { padding: 16px 18px 12px; }
+  .dialog-foot { padding: 12px 18px 16px; }
+}
+
+@media (max-width: 520px) {
+  .stats-grid { grid-template-columns: 1fr; }
+  .user-chip { padding: 3px; border-radius: 50%; }
+  .topbar-actions { gap: 4px; }
+  .approval-link { display: none; }
+  .toast-stack { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+  .wizard-foot { flex-wrap: wrap; }
+  .wizard-hint { order: 3; width: 100%; text-align: center; }
+}

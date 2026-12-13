@@ -117,6 +117,7 @@ export const openapi = {
     '/api/projects/{id}/files/{fileId}': { delete: { tags: ['Files'], summary: 'Hapus file', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'fileId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/projects/{id}/files/{fileId}/download': { get: { tags: ['Files'], summary: 'Unduh file', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'fileId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'File' } } } },
 
+    '/api/analyses': { get: { tags: ['Analysis'], summary: 'Daftar analisis pengguna (paginasi)', parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/analyses/{id}': { get: { tags: ['Analysis'], summary: 'Detail analisis + agen + tool calls + approval', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/analyses/{id}/tools': { get: { tags: ['Analysis'], summary: 'Jejak tool calling', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/analyses/{id}/cost': { get: { tags: ['Analysis'], summary: 'Cost tracking token & biaya', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
@@ -130,7 +131,7 @@ export const openapi = {
       },
     },
 
-    '/api/notifications': { get: { tags: ['Meta'], summary: 'Daftar notifikasi', responses: { 200: { description: 'OK' } } } },
+    '/api/notifications': { get: { tags: ['Meta'], summary: 'Daftar notifikasi (paginasi)', parameters: [{ name: 'unread', in: 'query', schema: { type: 'string' } }, { name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/notifications/{id}/read': { patch: { tags: ['Meta'], summary: 'Tandai dibaca', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/notifications/read-all': { post: { tags: ['Meta'], summary: 'Tandai semua dibaca', responses: { 200: { description: 'OK' } } } },
     '/api/meta/agents': { get: { tags: ['Meta'], summary: 'Daftar agen & tools', security: [], responses: { 200: { description: 'OK' } } } },

@@ -20,13 +20,16 @@ Di terminal lain:
 
 ```bash
 cd frontend
+npm install
+npm run build               # hasil ke dist/
 python3 -m http.server 5500 --bind 0.0.0.0
 # buka http://localhost:5500 (atau http://<IP-laptop>:5500)
 ```
 
-`frontend/config.js` otomatis memakai `http://<host>:4000/api` saat halaman
-disajikan dari port `5500`. Jadi frontend dan backend tetap terpisah saat
-development.
+`frontend/src/config.ts` otomatis memakai `http://<host>:4000/api` saat halaman
+disajikan dari port dev (`5500`, `3000`, `5173`, `5174`, `4173`). Jadi frontend
+dan backend tetap terpisah saat development. Server statis harus memakai
+fallback SPA ke `index.html`; nginx produksi sudah dikonfigurasi demikian.
 
 Akun demo:
 

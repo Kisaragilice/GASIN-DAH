@@ -1,0 +1,145 @@
+import { api, clearSession, getUser, getToken, setUser } from './api.js';
+import { cleanupAnimations } from './animations.js';
+import { setBreadcrumb, mountShell, updateShell } from './layout.js';
+import { currentRoute, interceptLinks, navigate, type RouteInfo } from './router.js';
+import type { User } from './types.js';
+import { emptyState, icon, qs } from './utils.js';
+import { renderDashboard } from './pages/dashboard.js';
+import { renderLogin } from './pages/login.js';
+import { renderProjects } from './pages/projects.js';
+import { renderProjectNew } from './pages/project-new.js';
+import { renderProjectDetail } from './pages/project-detail.js';
+import { renderAgents } from './pages/agents.js';
+import { renderPlanning } from './pages/planning.js';
+import { renderBudget } from './pages/budget.js';
+import { renderTimeline } from './pages/timeline.js';
+import { renderSettings } from './pages/settings.js';
+
+let bootstrapping = false;
+let routeSeq = 0;
+
+function view(): HTMLElement | null {
+  return qs<HTMLElement>('#view');
+}
+
+async function ensureUser(): Promise<User | null> {
+  const cached = getUser();
+  if (!cached) return null;
+  try {
+    const fresh = await api.me();
+    setUser(fresh);
+    return fresh;
+  } catch (error) {
+    if (error instanceof Error && 'status' in error && (error as { status?: number }).status === 401) {
+      clearSession();
+      return null;
+    }
+    // API sementara tidak tersedia: tetap tampilkan shell dengan data cache.
+    return cached;
+  }
+}
+
+function renderNotFound(container: HTMLElement): void {
+  container.className = 'view view-page';
+  container.innerHTML = `<div class="card">${emptyState(
+    'Halaman tidak ditemukan',
+    'Alamat yang kamu buka tidak tersedia. Periksa menu navigasi atau kembali ke dashboard.',
+    `<a class="btn btn-primary" href="/dashboard">${icon('i-grid')} Kembali ke dashboard</a>`,
+  )}</div>`;
+}
+
+async function handleRoute(route: RouteInfo): Promise<void> {
+  const seq = ++routeSeq;
+  const container = view();
+
+  if (route.name === 'login') {
+    if (getToken()) {
+      const cached = getUser();
+      if (cached) {
+        navigate(route.query.get('next') || '/dashboard', { replace: true });
+        return;
+      }
+      clearSession();
+    }
+    cleanupAnimations();
+    const root = qs('#app');
+    if (root) root.innerHTML = '';
+    const loginHost = document.createElement('div');
+    loginHost.id = 'view';
+    loginHost.className = 'view view-auth';
+    root?.appendChild(loginHost);
+    await renderLogin(loginHost, route);
+    return;
+  }
+
+  if (!getToken()) {
+    const next = `${window.location.pathname}${window.location.search}`;
+    navigate(`/login?next=${encodeURIComponent(next)}`, { replace: true });
+    return;
+  }
+
+  if (!container) {
+    if (bootstrapping) return;
+    bootstrapping = true;
+    const user = await ensureUser();
+    bootstrapping = false;
+    if (seq !== routeSeq) return;
+    if (!user) { navigate('/login', { replace: true }); return; }
+    mountShell(user);
+    await renderRoute(route, user);
+    return;
+  }
+
+  const user = getUser();
+  if (!user) { navigate('/login', { replace: true }); return; }
+  mountShell(user);
+  await renderRoute(route, user);
+}
+
+async function renderRoute(route: RouteInfo, user: User): Promise<void> {
+  const container = view();
+  if (!container) return;
+
+  cleanupAnimations();
+  container.className = 'view';
+  container.innerHTML = '';
+  updateShell(route, user);
+  window.scrollTo({ top: 0, behavior: 'auto' });
+
+  switch (route.name) {
+    case 'dashboard': await renderDashboard(container, route, user); break;
+    case 'projects': await renderProjects(container, route); break;
+    case 'project-new': await renderProjectNew(container, route); break;
+    case 'project-detail': await renderProjectDetail(container, route); break;
+    case 'agents': await renderAgents(container, route); break;
+    case 'planning': await renderPlanning(container, route); break;
+    case 'budget': await renderBudget(container, route); break;
+    case 'timeline': await renderTimeline(container, route); break;
+    case 'settings': await renderSettings(container, route, user); break;
+    default:
+      renderNotFound(container);
+      setBreadcrumb('Halaman tidak ditemukan');
+  }
+}
+
+function boot(): void {
+  interceptLinks(document);
+  window.addEventListener('popstate', () => {
+    void handleRoute(currentRoute());
+  });
+  // Sinkronkan kembali saat tab aktif lagi agar token kedaluwarsa terdeteksi.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!getToken()) {
+      const route = currentRoute();
+      if (route.name !== 'login') navigate('/login', { replace: true });
+    }
+  });
+  void handleRoute(currentRoute());
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot, { once: true });
+} else {
+  boot();
+}

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { getDb } from '../db.js';
-import { ApiError, ok, parseJson, validate, wrap } from '../http.js';
+import { getDb, transaction } from '../db.js';
+import { ApiError, ok, parseJson, parsePagination, validate, wrap } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
 import { getAnalysisDetail } from '../ai/orchestrator.js';
 
@@ -27,6 +27,26 @@ function ownedAnalysis(req, id) {
   }
   return row;
 }
+
+/** Daftar analisis milik pengguna (untuk halaman AI Agents). */
+router.get('/', wrap(async (req, res) => {
+  const { limit, offset } = parsePagination(req.query);
+  const db = getDb();
+  const total = db.prepare(
+    `SELECT COUNT(*) AS n FROM analysis_results a
+     JOIN projects p ON p.id = a.project_id WHERE p.user_id = ?`
+  ).get(req.user.id).n;
+  const rows = db.prepare(
+    `SELECT a.id, a.project_id, a.status, a.mode, a.progress, a.confidence_score,
+            a.summary, a.created_at, a.completed_at, p.name AS project_name,
+            (SELECT COUNT(*) FROM approvals ap WHERE ap.analysis_id = a.id AND ap.status = 'pending') AS pending_approvals,
+            (SELECT COUNT(*) FROM tool_calls t WHERE t.analysis_id = a.id) AS tool_calls
+     FROM analysis_results a JOIN projects p ON p.id = a.project_id
+     WHERE p.user_id = ?
+     ORDER BY a.id DESC LIMIT ? OFFSET ?`
+  ).all(req.user.id, limit, offset);
+  return ok(res, { items: rows, total, limit, offset }, 'Daftar analisis');
+}));
 
 router.get('/:id', wrap(async (req, res) => {
   ownedAnalysis(req, req.params.id);
@@ -77,36 +97,41 @@ router.post('/:id/approvals/:approvalId/decision', wrap(async (req, res) => {
       : 'approved';
   const decisionStatus = input.status || inferredStatus;
 
-  getDb().prepare(
-    `UPDATE approvals
-     SET status = ?, selected_option = ?, approved_by = ?, approved_at = datetime('now'), rejection_reason = ?
-     WHERE id = ?`
-  ).run(decisionStatus, input.selected_option, req.user.id, input.rejection_reason || null, approval.id);
+  const outcome = transaction((db) => {
+    db.prepare(
+      `UPDATE approvals
+       SET status = ?, selected_option = ?, approved_by = ?, approved_at = datetime('now'), rejection_reason = ?
+       WHERE id = ? AND status = 'pending'`
+    ).run(decisionStatus, input.selected_option, req.user.id, input.rejection_reason || null, approval.id);
 
-  const pending = getDb().prepare(
-    'SELECT COUNT(*) AS n FROM approvals WHERE analysis_id = ? AND status = ?'
-  ).get(analysis.id, 'pending').n;
+    const pending = db.prepare(
+      'SELECT COUNT(*) AS n FROM approvals WHERE analysis_id = ? AND status = ?'
+    ).get(analysis.id, 'pending').n;
 
-  let analysisStatus = analysis.status;
-  if (pending === 0) {
-    const rejected = getDb().prepare(
-      `SELECT COUNT(*) AS n FROM approvals WHERE analysis_id = ? AND status IN ('rejected', 'changes_requested')`
-    ).get(analysis.id).n;
+    let analysisStatus = analysis.status;
+    if (pending === 0) {
+      const rejected = db.prepare(
+        `SELECT COUNT(*) AS n FROM approvals WHERE analysis_id = ? AND status IN ('rejected', 'changes_requested')`
+      ).get(analysis.id).n;
 
-    analysisStatus = rejected > 0 ? 'changes_requested' : 'approved';
-    getDb().prepare('UPDATE analysis_results SET status = ? WHERE id = ?').run(analysisStatus, analysis.id);
-    getDb().prepare(`UPDATE projects SET status = 'in_progress', updated_at = datetime('now') WHERE id = ?`)
-      .run(analysis.project_id);
+      analysisStatus = rejected > 0 ? 'changes_requested' : 'approved';
+      db.prepare('UPDATE analysis_results SET status = ? WHERE id = ?').run(analysisStatus, analysis.id);
+      db.prepare(`UPDATE projects SET status = 'in_progress', updated_at = datetime('now') WHERE id = ?`)
+        .run(analysis.project_id);
 
-    getDb().prepare('INSERT INTO notifications (user_id, title, message) VALUES (?, ?, ?)').run(
-      analysis.user_id,
-      rejected > 0 ? 'Approval meminta revisi' : 'Approval disetujui',
-      rejected > 0
-        ? 'Satu atau lebih keputusan meminta revisi. Agen menahan eksekusi.'
-        : 'Semua keputusan disetujui. Agen melanjutkan eksekusi.'
-    );
-  }
+      db.prepare('INSERT INTO notifications (user_id, title, message) VALUES (?, ?, ?)').run(
+        analysis.user_id,
+        rejected > 0 ? 'Approval meminta revisi' : 'Approval disetujui',
+        rejected > 0
+          ? 'Satu atau lebih keputusan meminta revisi. Agen menahan eksekusi.'
+          : 'Semua keputusan disetujui. Agen melanjutkan eksekusi.'
+      );
+    }
 
+    return { pending, analysisStatus };
+  });
+
+  const { pending, analysisStatus } = outcome;
   const updated = getDb().prepare('SELECT * FROM approvals WHERE id = ?').get(approval.id);
   return ok(res, {
     approval: { ...updated, options: parseJson(updated.options, []) },

@@ -20,11 +20,20 @@ const bool = (value, fallback = false) => {
   return ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
 };
 
+const env = process.env.NODE_ENV || 'development';
+const jwtSecret = process.env.JWT_SECRET || 'dev-secret-ganti-di-produksi';
+
+// Jangan pernah diam-diam memakai secret pengembangan di produksi.
+if (env === 'production' && (!process.env.JWT_SECRET || jwtSecret.length < 32)) {
+  throw new Error('JWT_SECRET wajib diisi minimal 32 karakter saat NODE_ENV=production');
+}
+
 export const config = {
-  env: process.env.NODE_ENV || 'development',
+  env,
+  isProduction: env === 'production',
   port: num(process.env.PORT, 4000),
   appOrigin: process.env.APP_ORIGIN || '*',
-  jwtSecret: process.env.JWT_SECRET || 'dev-secret-ganti-di-produksi',
+  jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   databasePath: process.env.DATABASE_PATH || path.join(backendRoot, 'data', 'rumah-tumbuh.db'),
   uploadDir: process.env.UPLOAD_DIR || path.join(backendRoot, 'uploads'),

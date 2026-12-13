@@ -54,7 +54,7 @@ Alur demo yang disarankan:
 
 ```text
 Browser
-  │  HTML + CSS + vanilla JS + GSAP (tanpa build step)
+  │  TypeScript + esbuild → /dist statis + GSAP (vendored)
   ▼
 Frontend statis ──(dev: http://host:4000/api)──┐
   │                                           ▼
@@ -81,7 +81,7 @@ Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 
 | Layer | Teknologi |
 | --- | --- |
-| Frontend | HTML, CSS, JavaScript (ES2020), GSAP 3.12.5 + ScrollTrigger (vendored) |
+| Frontend | TypeScript (strict) + esbuild, CSS design system, GSAP 3.12.5 + ScrollTrigger (vendored) |
 | Backend | Node.js 24+, Express 4 |
 | Database | SQLite via `node:sqlite` (`DatabaseSync`) |
 | Auth | JWT (`jsonwebtoken`) + bcrypt |
@@ -137,19 +137,22 @@ curl http://localhost:4000/api/meta/llm
 
 ```bash
 cd frontend
+npm install
+npm run build          # hasil ke frontend/dist/
 python3 -m http.server 5500 --bind 0.0.0.0
 # buka http://localhost:5500
 ```
 
-`frontend/config.js` otomatis memakai `http://<host>:4000/api` saat halaman
-disajikan dari port `5500` (juga `3000`, `5173`, `5174`).
+Saat pengembangan aktif, jalankan `npm run dev` (esbuild watch) di terminal
+lain. `npm run typecheck` memeriksa seluruh TypeScript.
 
-Jika memakai port frontend lain, tambahkan port tersebut ke `devPorts` di
-`frontend/config.js`, atau set base API sebelum `config.js`:
+`frontend/src/config.ts` otomatis memakai `http://<host>:4000/api` saat halaman
+disajikan dari port `5500` (juga `3000`, `5173`, `5174`, `4173`).
+
+Jika memakai port frontend lain, set base API sebelum bundle dimuat:
 
 ```html
 <script>window.RT_CONFIG = { API_BASE: 'http://localhost:4000/api' };</script>
-<script src="config.js"></script>
 ```
 
 ### 3. Tanpa LLM
@@ -402,7 +405,7 @@ rumah-tumbuh.example.com {
 ## Struktur Repo
 
 ```text
-frontend/   UI, GSAP, klien API, nginx config, Dockerfile
+frontend/   TypeScript (src/), esbuild, GSAP, nginx config, Dockerfile
 backend/    Express API, SQLite, orkestrator AI, tools, tests, Dockerfile
 docs/       Arsitektur, API, HITL, biaya, LLM lokal, deployment, kompetisi
 references/ Prototipe UI/UX asli (HTML/CSS) dan dokumen referensi
@@ -430,6 +433,8 @@ Untuk konteks arsitektur, lanjutkan ke
 - SQLite cukup untuk demo satu server; skala produksi dapat pindah ke
   PostgreSQL.
 - Belum ada multi-tenant/organisasi, pembayaran, atau integrasi kontraktor.
+- Navigasi kini memakai History API per halaman; server statis wajib memakai
+  fallback SPA (`try_files ... /index.html`, sudah diatur di `frontend/nginx.conf`).
 - Model 4B lokal cepat untuk demo, tetapi kualitas reasoning masih di bawah
   model besar; fallback deterministik menjaga hasil tetap konsisten.
 - Rencana lanjutan: ekspor PDF RAB/denah, kolaborasi tim, notifikasi email,

@@ -1,11 +1,13 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
 import { pathToFileURL } from 'node:url';
 import { config } from './config.js';
 import { getDb } from './db.js';
 import { ApiError, fail } from './http.js';
+import { requestLogger } from './logger.js';
 import { openapi } from './docs/openapi.js';
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
@@ -18,22 +20,28 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(cors({
-    origin: config.appOrigin === '*' ? true : config.appOrigin.split(',').map((origin) => origin.trim()),
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  }));
+  // Di belakang nginx/Caddy: agar rate limit dan log memakai IP klien asli.
+  app.set('trust proxy', 1);
+
+  // CSP dinonaktifkan karena Swagger UI memakai inline script; header keamanan
+  // lain tetap aktif. Frontend statis dilayani nginx dengan header sendiri.
+  app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+
+  const corsOrigins = config.appOrigin === '*'
+    ? null
+    : config.appOrigin.split(',').map((origin) => origin.trim()).filter(Boolean);
+  // Produksi default: same-origin melalui nginx, jadi CORS wildcard tidak perlu
+  // dan tidak diaktifkan. Dev tetap permisif agar port 5500 bisa memanggil 4000.
+  if (corsOrigins || !config.isProduction) {
+    app.use(cors({
+      origin: corsOrigins || true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    }));
+  }
+
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-
-  if (config.env !== 'test') {
-    app.use((req, res, next) => {
-      const started = Date.now();
-      res.on('finish', () => {
-        console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - started}ms`);
-      });
-      next();
-    });
-  }
+  app.use(requestLogger());
 
   if (config.env !== 'test') {
     app.use('/api', rateLimit({

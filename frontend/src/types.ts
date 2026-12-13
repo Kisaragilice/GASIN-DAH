@@ -1,0 +1,364 @@
+/** Tipe data bersama untuk seluruh frontend. */
+
+export type Role = 'user' | 'admin';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  student_id?: string | null;
+  institution?: string | null;
+  level?: string | null;
+  is_verified: boolean;
+  role: Role;
+  created_at?: string;
+}
+
+export type ProjectStatus =
+  | 'draft'
+  | 'in_analysis'
+  | 'waiting_approval'
+  | 'in_progress'
+  | 'completed'
+  | 'failed'
+  | 'archived';
+
+export interface LandInfo {
+  length?: number;
+  width?: number;
+  area?: number;
+  location?: string;
+  [key: string]: unknown;
+}
+
+export interface BuildingRequirements {
+  floors?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  style?: string;
+  quality?: 'hemat' | 'standar' | 'premium';
+  extra_room?: string;
+  priority?: string;
+  notes?: string;
+  ceiling_height_m?: number;
+  ventilation_ratio?: number;
+  [key: string]: unknown;
+}
+
+export interface Project {
+  id: number;
+  user_id: number;
+  name: string;
+  location: string | null;
+  status: ProjectStatus;
+  progress: number;
+  budget_limit: number | null;
+  land_info: LandInfo;
+  building_requirements: BuildingRequirements;
+  latest_analysis_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectDetail extends Project {
+  steps: Array<{ id: number; project_id: number; step_number: number; data: Record<string, unknown>; created_at: string }>;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type AnalysisStatus = 'queued' | 'running' | 'waiting_approval' | 'approved' | 'changes_requested' | 'completed' | 'failed';
+
+export interface AgentExecution {
+  id: number;
+  analysis_id: number;
+  project_id: number;
+  agent_name: string;
+  agent_label: string;
+  status: string;
+  progress: number;
+  mode: 'llm' | 'deterministic' | 'pending' | null;
+  reasoning: string | null;
+  output: Record<string, unknown> | null;
+  tokens_input: number;
+  tokens_output: number;
+  cost: number;
+  error: string | null;
+  started_at: string;
+  executed_at: string | null;
+}
+
+export interface ToolCall {
+  id: number;
+  analysis_id: number;
+  execution_id: number | null;
+  agent_name: string;
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  result: unknown;
+  status: 'running' | 'ok' | 'error';
+  duration_ms: number;
+  created_at: string;
+}
+
+export interface ApprovalOption {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+export interface Approval {
+  id: number;
+  analysis_id: number;
+  execution_id: number | null;
+  decision_type: string;
+  title: string;
+  description: string | null;
+  options: ApprovalOption[];
+  status: 'pending' | 'approved' | 'rejected' | 'changes_requested';
+  selected_option: string | null;
+  approved_at: string | null;
+  rejection_reason: string | null;
+  created_at: string;
+}
+
+export interface RabItem {
+  item: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  total: number;
+  source?: string;
+}
+
+export interface RabBreakdown {
+  struktur?: number;
+  finishing?: number;
+  atap?: number;
+  mep?: number;
+  kontingensi?: number;
+  [key: string]: number | undefined;
+}
+
+export interface RabEstimate {
+  building_area: number;
+  total_estimate: number;
+  breakdown: RabBreakdown;
+  items: RabItem[];
+  assumptions?: string[];
+  confidence?: number;
+}
+
+export interface OptimizationSuggestion {
+  area: string;
+  original: string;
+  optimized: string;
+  savings: number;
+  reason?: string;
+}
+
+export interface Optimization {
+  potential_savings: number;
+  savings_pct: number;
+  suggestions: OptimizationSuggestion[];
+  supplier_comparison: Array<Record<string, unknown>>;
+  roi?: { roi_percent?: number; payback_months?: number };
+  confidence?: number;
+}
+
+export interface TimelineTask { name: string; done: boolean }
+export interface TimelinePhase {
+  id: string;
+  name: string;
+  order: number;
+  start_date: string;
+  end_date: string;
+  duration_weeks: number;
+  progress: number;
+  status: 'pending' | 'active' | 'completed';
+  tasks: TimelineTask[];
+}
+export interface Timeline {
+  start_date: string;
+  end_date: string;
+  total_weeks: number;
+  progress: number;
+  current_phase: string;
+  phases: TimelinePhase[];
+  phases_from_planning?: string[];
+}
+
+export interface Zonation {
+  id: string;
+  name: string;
+  area: string;
+  suitability?: number;
+  pros?: string[];
+  cons?: string[];
+  building_area?: number;
+  footprint_area?: number;
+  recommendation_score?: number;
+  [key: string]: unknown;
+}
+
+export interface QaIssue {
+  code?: string;
+  severity?: 'critical' | 'warning' | 'info' | string;
+  message: string;
+  [key: string]: unknown;
+}
+
+export interface QaReport {
+  compliance_status?: string;
+  quality_score?: number;
+  issues?: QaIssue[];
+  checks?: Array<Record<string, unknown>>;
+  risks?: Array<Record<string, unknown>>;
+  recommendations?: string[];
+  report?: Record<string, unknown>;
+}
+
+export interface CostTracking {
+  mode: string;
+  total_prompt_tokens: number;
+  total_completion_tokens: number;
+  total_cost: number;
+  per_agent: Record<string, { mode: string; prompt_tokens: number; completion_tokens: number; cost: number; tool_calls: number }>;
+  total_tool_calls: number;
+  llm_disabled_after_error: boolean;
+}
+
+export interface Analysis {
+  id: number;
+  project_id: number;
+  status: AnalysisStatus;
+  mode: string;
+  progress: number;
+  confidence_score: number | null;
+  summary: string | null;
+  zonations: Zonation[];
+  rab_estimate: RabEstimate | null;
+  timeline: Timeline | null;
+  optimization: Optimization | null;
+  qa_report: QaReport | null;
+  feasibility: Record<string, unknown>;
+  cost_tracking: CostTracking | null;
+  error: string | null;
+  created_at: string;
+  completed_at: string | null;
+  agents: AgentExecution[];
+  tool_calls: ToolCall[];
+  approvals: Approval[];
+}
+
+export interface AnalysisSummary {
+  id: number;
+  project_id: number;
+  project_name: string;
+  status: AnalysisStatus;
+  mode: string;
+  progress: number;
+  confidence_score: number | null;
+  summary: string | null;
+  created_at: string;
+  completed_at: string | null;
+  pending_approvals: number;
+  tool_calls: number;
+}
+
+export interface DashboardData {
+  projects: number;
+  total_budget: number;
+  avg_progress: number;
+  analyses: number;
+  pending_approvals: number;
+  tool_calls: number;
+  unread_notifications: number;
+  latest_project_id: number | null;
+  latest_analysis_id: number | null;
+  recent_analyses: Array<{
+    id: number;
+    project_id: number;
+    status: AnalysisStatus;
+    confidence_score: number | null;
+    summary: string | null;
+    completed_at: string | null;
+    project_name: string;
+  }>;
+}
+
+export interface NotificationItem {
+  id: number;
+  user_id: number;
+  title: string;
+  message: string | null;
+  is_read: number;
+  created_at: string;
+}
+
+export interface NotificationList {
+  items: NotificationItem[];
+  unread: number;
+  total?: number;
+}
+
+export interface ProjectFile {
+  id: number;
+  project_id: number;
+  file_name: string;
+  file_path: string;
+  file_type: string | null;
+  file_size: number | null;
+  uploaded_at: string;
+}
+
+export interface HealthResponse {
+  status: string;
+  database: string;
+  agent_mode: string;
+  ai: { available: boolean; model?: string; latency_ms?: number; error?: string; models?: string[] };
+  timestamp: string;
+}
+
+export interface LlmMeta {
+  base_url: string;
+  model: string;
+  temperature: number;
+  max_tokens: number;
+  max_steps: number;
+  analysis_budget_ms: number;
+  mode: string;
+  available: boolean;
+  latency_ms?: number;
+  error?: string;
+  models?: string[];
+}
+
+export interface AgentMeta {
+  name: string;
+  label: string;
+  tools: string[];
+  description: string;
+}
+
+export interface ToolMeta {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface LoginResult {
+  user: User;
+  token: string;
+}
+
+export interface AnalyzeResponse {
+  analysis_id: number;
+  status: string;
+  poll_url: string;
+}

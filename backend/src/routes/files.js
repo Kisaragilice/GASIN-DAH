@@ -56,6 +56,21 @@ function ownedProject(req) {
   return row;
 }
 
+const uploadRoot = path.resolve(config.uploadDir);
+
+/**
+ * Menolak path yang keluar dari folder upload. Pemeriksaan memakai
+ * path.relative (bukan startsWith) agar prefiks serupa tidak lolos.
+ */
+function resolveStoredPath(relativePath) {
+  const absolute = path.resolve(uploadRoot, relativePath || '');
+  const relative = path.relative(uploadRoot, absolute);
+  if (relative.startsWith('..') || path.isAbsolute(relative) || relative === '') {
+    throw new ApiError(400, 'INVALID_PATH', 'Path file tidak valid');
+  }
+  return absolute;
+}
+
 function singleUpload(req, res) {
   return new Promise((resolve, reject) => {
     upload.single('file')(req, res, (error) => (error ? reject(error) : resolve()));
@@ -95,10 +110,7 @@ router.get('/:id/files/:fileId/download', wrap(async (req, res) => {
     .get(req.params.fileId, project.id);
   if (!file) throw new ApiError(404, 'FILE_NOT_FOUND', 'File tidak ditemukan');
 
-  const absolute = path.resolve(config.uploadDir, file.file_path);
-  if (!absolute.startsWith(path.resolve(config.uploadDir))) {
-    throw new ApiError(400, 'INVALID_PATH', 'Path file tidak valid');
-  }
+  const absolute = resolveStoredPath(file.file_path);
   if (!fs.existsSync(absolute)) throw new ApiError(410, 'FILE_MISSING', 'File fisik sudah tidak ada');
   return res.download(absolute, file.file_name);
 }));
@@ -109,10 +121,8 @@ router.delete('/:id/files/:fileId', wrap(async (req, res) => {
     .get(req.params.fileId, project.id);
   if (!file) throw new ApiError(404, 'FILE_NOT_FOUND', 'File tidak ditemukan');
 
-  const absolute = path.resolve(config.uploadDir, file.file_path);
-  if (absolute.startsWith(path.resolve(config.uploadDir)) && fs.existsSync(absolute)) {
-    fs.unlinkSync(absolute);
-  }
+  const absolute = resolveStoredPath(file.file_path);
+  if (fs.existsSync(absolute)) fs.unlinkSync(absolute);
   getDb().prepare('DELETE FROM project_files WHERE id = ?').run(file.id);
   return ok(res, { id: file.id }, 'File dihapus');
 }));
