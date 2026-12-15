@@ -362,3 +362,106 @@ export interface AnalyzeResponse {
   status: string;
   poll_url: string;
 }
+
+/* ------------------------------------------------------------------ */
+/* Fase 6 — AI Orchestrator                                            */
+/* ------------------------------------------------------------------ */
+
+export type SpecialistStage =
+  | 'house_planning'
+  | 'cost_estimation'
+  | 'budget_optimization'
+  | 'quality_assurance';
+
+/** Status hasil yang dipakai specialist dan orchestrator. */
+export type SpecialistStatus = 'complete' | 'partial' | 'unavailable';
+
+/** Satu sumber data yang menyertai hasil (AHSP, parameter, dokumen). */
+export interface SpecialistSource {
+  kind: string;
+  id?: string;
+  label?: string;
+  detail?: Record<string, unknown>;
+}
+
+/** Langkah deterministik yang benar-benar dijalankan. */
+export interface SpecialistCalculation {
+  step: string;
+  kind: string;
+  value?: number | string | null;
+  unit?: string | null;
+  status?: string;
+}
+
+/** Status narasi LLM. Angka di narasi tidak pernah menjadi sumber kebenaran. */
+export interface SpecialistLlm {
+  attempted: boolean;
+  status: 'ok' | 'unverified_numbers' | 'failed' | 'skipped';
+  numbers_authoritative: boolean;
+  unverified_numbers: number[];
+}
+
+export interface SpecialistOutput {
+  agent: SpecialistStage;
+  status: SpecialistStatus;
+  summary: string;
+  result: Record<string, unknown>;
+  assumptions: string[];
+  missing_information: string[];
+  warnings: string[];
+  sources: SpecialistSource[];
+  next_actions: string[];
+  calculations?: SpecialistCalculation[];
+  narration?: string | null;
+  llm?: SpecialistLlm;
+}
+
+export interface OrchestratorTimelineEntry {
+  stage: SpecialistStage;
+  status: SpecialistStatus | 'failed';
+  duration_ms: number;
+  summary: string;
+}
+
+export interface OrchestratorSummary {
+  status: SpecialistStatus;
+  summary: string;
+  stages_run: SpecialistStage[];
+  stages_skipped: SpecialistStage[];
+  failures: Array<{ stage: SpecialistStage; error: string }>;
+  assumptions: string[];
+  missing_information: string[];
+  warnings: string[];
+  sources: SpecialistSource[];
+  next_actions: string[];
+  specialists: Record<string, { status: SpecialistStatus; summary: string; llm?: SpecialistLlm; calculations: number }>;
+}
+
+export interface OrchestratorResult extends OrchestratorSummary {
+  conversation_id: number;
+  timeline: OrchestratorTimelineEntry[];
+  results: Partial<Record<SpecialistStage, SpecialistOutput>>;
+}
+
+export interface OrchestratorRunSummary {
+  id: number;
+  message: string | null;
+  stages: SpecialistStage[];
+  status: SpecialistStatus | string;
+  specialists: Record<string, { status: SpecialistStatus; summary: string }>;
+  error: Array<{ stage: SpecialistStage; error: string }> | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface OrchestratorRequest {
+  message?: string;
+  stages?: SpecialistStage[];
+  run_all?: boolean;
+  conversation_id?: number;
+  narrate?: boolean;
+  planning?: Record<string, unknown>;
+  cost?: Record<string, unknown>;
+  optimization?: Record<string, unknown>;
+  qa?: Record<string, unknown>;
+}

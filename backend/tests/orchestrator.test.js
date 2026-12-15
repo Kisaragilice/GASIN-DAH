@@ -234,6 +234,45 @@ test('orchestrator butuh autentikasi', async () => {
   assert.equal(response.status, 401);
 });
 
+test('kontrak respons cocok dengan tipe frontend (Fase 6)', async () => {
+  const response = await request(`/api/orchestrator/${projectId}`, {
+    method: 'POST', body: { message: 'berapa RAB dan periksa konsistensinya?' },
+  });
+  const data = response.body.data;
+
+  // Field wajib yang dikonsumsi `frontend/src/types.ts`.
+  for (const key of ['conversation_id', 'status', 'summary', 'stages_run', 'stages_skipped',
+    'failures', 'assumptions', 'missing_information', 'warnings', 'sources',
+    'next_actions', 'specialists', 'timeline', 'results']) {
+    assert.ok(key in data, `respons orchestrator harus punya ${key}`);
+  }
+  assert.ok(['complete', 'partial', 'unavailable'].includes(data.status));
+  assert.ok(Array.isArray(data.timeline));
+  for (const entry of data.timeline) {
+    for (const key of ['stage', 'status', 'duration_ms', 'summary']) {
+      assert.ok(key in entry, `timeline harus punya ${key}`);
+    }
+  }
+  // Bentuk envelope specialist yang dipakai kartu progres UI.
+  const envelope = data.results.cost_estimation;
+  for (const key of ['agent', 'status', 'summary', 'result', 'assumptions',
+    'missing_information', 'warnings', 'sources', 'next_actions']) {
+    assert.ok(key in envelope, `envelope specialist harus punya ${key}`);
+  }
+  assert.ok(Array.isArray(envelope.assumptions));
+  assert.ok(Array.isArray(envelope.sources));
+
+  // Riwayat memakai bentuk yang sama dengan daftar di UI.
+  const history = await request(`/api/orchestrator/${projectId}/history?limit=5`);
+  assert.ok(Array.isArray(history.body.data));
+  for (const row of history.body.data) {
+    for (const key of ['id', 'message', 'stages', 'status', 'specialists', 'created_at']) {
+      assert.ok(key in row, `riwayat harus punya ${key}`);
+    }
+    assert.ok(Array.isArray(row.stages));
+  }
+});
+
 test('tabel percakapan dibuat idempoten', () => {
   const db = getDb();
   ensureConversationTable(db);

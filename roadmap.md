@@ -195,18 +195,26 @@ permintaan = satu pipeline sinkron; tidak mengulang otomatis saat `partial`.
 
 ## FASE 6 — Integrasi GASIN-DAH
 
-**Status: BELUM SELESAI**
+**Status: SELESAI (15 Des 2026)**
 
-- [ ] Mengintegrasikan layanan AI dengan backend.
-- [ ] Mengintegrasikan AI Orchestrator.
-- [ ] Menghubungkan frontend dengan alur konsultasi AI.
-- [ ] Menampilkan hasil perencanaan rumah.
-- [ ] Menampilkan hasil estimasi dan RAB.
-- [ ] Menampilkan alternatif optimasi anggaran.
-- [ ] Menampilkan hasil pemeriksaan QA.
-- [ ] Menyimpan dan mengelola proyek pengguna.
+Frontend memakai AI Orchestrator Fase 5. Dokumentasi `docs/FRONTEND_INTEGRATION.md`.
 
-Hasil: Seluruh kemampuan AI dapat digunakan melalui aplikasi GASIN-DAH.
+- [x] Mengintegrasikan layanan AI dengan backend (`/api/orchestrator`).
+- [x] Mengintegrasikan AI Orchestrator (tab "Orkestrasi" di detail proyek).
+- [x] Menghubungkan frontend dengan alur konsultasi AI (permintaan + saran cepat).
+- [x] Menampilkan hasil perencanaan rumah (metrik luas bangunan).
+- [x] Menampilkan hasil estimasi dan RAB (total + jumlah baris lengkap/belum).
+- [x] Menampilkan alternatif optimasi anggaran (selisih skenario).
+- [x] Menampilkan hasil pemeriksaan QA (Critical/High dari data sumber).
+- [x] Progres tiap specialist, sumber, asumsi, peringatan, informasi kurang.
+- [x] Riwayat dan kelanjutan percakapan (`conversation_id`).
+- [x] Penanganan loading, error, partial, unavailable, narasi AI gagal.
+- [x] Uji frontend-backend: 165 test backend + 3 E2E browser (desktop & mobile).
+
+Hasil: Alur pengguna utuh dari proyek baru sampai laporan QA.
+
+Batasan: input per tahap belum bisa diedit dari UI; belum ada streaming; jalur
+"Jalankan analisis" lama dan tab Orkestrasi menyimpan riwayat terpisah.
 
 ## FASE 7 — Testing, Evaluation & Hardening
 

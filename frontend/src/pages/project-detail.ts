@@ -14,8 +14,9 @@ import { onRouteCleanup } from '../lifecycle.js';
 import {
   AnalysisCancelledError, openApprovalDialog, pageHeader, runAnalysisFlow,
 } from '../components/ui.js';
+import { mountOrchestrator } from '../components/orchestrator.js';
 
-type Tab = 'ringkasan' | 'perencanaan' | 'rab' | 'timeline' | 'ai' | 'dokumen';
+type Tab = 'ringkasan' | 'perencanaan' | 'rab' | 'timeline' | 'ai' | 'orkestrasi' | 'dokumen';
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'ringkasan', label: 'Ringkasan', icon: 'i-grid' },
@@ -23,6 +24,7 @@ const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'rab', label: 'RAB', icon: 'i-receipt' },
   { id: 'timeline', label: 'Timeline', icon: 'i-calendar' },
   { id: 'ai', label: 'AI Insights', icon: 'i-bot' },
+  { id: 'orkestrasi', label: 'Orkestrasi', icon: 'i-share' },
   { id: 'dokumen', label: 'Dokumen', icon: 'i-file' },
 ];
 
@@ -144,6 +146,7 @@ function renderTab(tab: Tab, project: ProjectDetail, analysis: Analysis | null, 
     case 'rab': return rabTab(project, analysis);
     case 'timeline': return timelineTab(project, analysis);
     case 'ai': return aiTab(analysis);
+    case 'orkestrasi': return orchestratorTab();
     case 'dokumen': return documentsTab(project, files);
     default: return overviewTab(project, analysis);
   }
@@ -343,6 +346,11 @@ function timelineTab(project: ProjectDetail, analysis: Analysis | null): string 
 
 /* ----------------------------- AI ----------------------------- */
 
+/** Fase 6: panel AI Orchestrator. Markup dipasang di bindTab. */
+function orchestratorTab(): string {
+  return '<div id="orch-host"></div>';
+}
+
 function aiTab(analysis: Analysis | null): string {
   if (!analysis) {
     return `<div class="card">${emptyState('Belum ada eksekusi agen', 'Jalankan analisis untuk melihat jejak tool calling, biaya token, dan laporan QA.', `<button class="btn btn-primary" type="button" data-run-analysis>${icon('i-play')} Jalankan analisis</button>`)}</div>`;
@@ -464,6 +472,13 @@ function bindTab(
       void runAnalysis(container, project, runButton);
     });
   });
+
+  if (tab === 'orkestrasi') {
+    const host = qs('#orch-host', panel);
+    // Tanpa callback render ulang: halaman tidak boleh di-render ulang setelah
+    // orkestrasi selesai, karena itu menghapus hasil yang baru ditampilkan.
+    if (host) mountOrchestrator(host, project.id);
+  }
 
   if (tab === 'timeline' && analysis?.timeline) {
     const range = qs<HTMLInputElement>('#progress-range', panel);

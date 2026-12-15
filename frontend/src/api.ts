@@ -11,6 +11,9 @@ import type {
   LlmMeta,
   LoginResult,
   NotificationList,
+  OrchestratorRequest,
+  OrchestratorResult,
+  OrchestratorRunSummary,
   Paginated,
   Project,
   ProjectDetail,
@@ -152,6 +155,12 @@ export const api = {
   getBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab: Analysis['rab_estimate']; optimization: Analysis['optimization'] }>(`/projects/${projectId}/budget`),
   estimateBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab: Analysis['rab_estimate'] }>(`/projects/${projectId}/budget/estimate`, { method: 'POST' }),
   optimizeBudget: (projectId: number) => request<Analysis['optimization']>(`/projects/${projectId}/budget/optimization`, { method: 'POST' }),
+  // Fase 6 — AI Orchestrator. Angka tetap dari construction tools di backend.
+  runOrchestrator: (projectId: number, body: OrchestratorRequest) =>
+    request<OrchestratorResult>(`/orchestrator/${projectId}`, { method: 'POST', body }),
+  orchestratorHistory: (projectId: number, limit = 10) =>
+    request<OrchestratorRunSummary[]>(`/orchestrator/${projectId}/history${queryString({ limit })}`),
+
   getTimeline: (projectId: number) => request<{ analysis_id: number | null; timeline: Timeline }>(`/projects/${projectId}/timeline`),
   updateTimeline: (projectId: number, progress: number) =>
     request<{ project_id: number; progress: number; timeline: Timeline }>(`/projects/${projectId}/timeline/update`, { method: 'POST', body: { progress } }),

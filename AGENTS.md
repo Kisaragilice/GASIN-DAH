@@ -78,6 +78,18 @@ disebut di bagian “Baca Dulu”.
   judul); tahun harga tidak tercatat; 31,8% baris AHSP sumber harga
   satuannya tidak konsisten dengan komponen (dilaporkan sebagai
   `SOURCE_PRICE_INCONSISTENT`, bukan diperbaiki).
+- **Fase 5 selesai (15 Des 2026)**: `backend/src/ai/pipeline.js` +
+  `routes/orchestrator.js` (`POST /api/orchestrator/:projectId`, riwayat
+  percakapan di tabel `orchestrator_runs`). Orkestrasi deterministik: pilih
+  tahap dari pesan, teruskan hasil antar specialist, isolasi kegagalan per
+  tahap. Test backend **165/165**. Dokumentasi `docs/ORCHESTRATOR.md`.
+- **Fase 6 selesai (15 Des 2026)**: tab **Orkestrasi** di detail proyek
+  (`frontend/src/components/orchestrator.ts`), field "Jumlah penghuni" di
+  wizard, tipe + klien API orchestrator. Menampilkan progres per specialist,
+  sumber, asumsi, peringatan, informasi kurang, riwayat, dan kelanjutan
+  percakapan. Uji browser E2E di `frontend/e2e/` (paket terpisah, 3/3 lulus di
+  1440 dan 390 px, tanpa error console/overflow). Dokumentasi
+  `docs/FRONTEND_INTEGRATION.md`.
 - **Fase 4 selesai (15 Des 2026)**: `backend/src/ai/specialists/` (runtime
   bersama + empat specialist + `legacy.js`) dan route
   `POST /api/specialists/:name`. Alur **tools-first**: `construction/`
@@ -196,6 +208,7 @@ Masih tersisa:
 | --- | --- |
 | [`README.md`](README.md) | Gambaran produk, cara jalan, deployment, port |
 | [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md) | Alur 4 agen & orkestrator |
+| [`docs/FRONTEND_INTEGRATION.md`](docs/FRONTEND_INTEGRATION.md) | Fase 6: integrasi frontend, kontrak, uji E2E |
 | [`docs/ORCHESTRATOR.md`](docs/ORCHESTRATOR.md) | Fase 5: pipeline, penerusan konteks, batasan |
 | [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) | Fase 4: runtime specialist, kontrak 4 agen, batasan |
 | [`docs/DETERMINISTIC_TOOLS.md`](docs/DETERMINISTIC_TOOLS.md) | Calculator Fase 3: rumus, satuan, harga, status |
@@ -254,6 +267,8 @@ frontend/src/types.ts              tipe data API
 frontend/src/utils.ts              escape, format, toast, dialog/focus trap, state
 frontend/src/animations.ts         GSAP context, animasi halaman, landing, counter
 frontend/src/components/brand.ts   logo resmi dua varian + tautan beranda
+frontend/src/components/orchestrator.ts panel AI Orchestrator (Fase 6)
+frontend/e2e/                      uji browser Playwright (paket terpisah)
 frontend/src/components/ui.ts      UI bersama: header, kartu, switcher, approval
 frontend/src/pages/*.ts            landing, login, dashboard, projects,
                                    project-new, project-detail, agents,

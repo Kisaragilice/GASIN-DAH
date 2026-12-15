@@ -1,0 +1,14 @@
+{
+  "name": "rumah-tumbuh-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Uji browser end-to-end Rumah Tumbuh AI (Fase 6). Paket terpisah agar build frontend/Docker tidak ikut memasang browser.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 ./*.e2e.mjs",
+    "install:browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

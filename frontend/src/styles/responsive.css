@@ -54,7 +54,7 @@
 @media (max-width: 520px) {
   .stats-grid { grid-template-columns: 1fr; }
   .user-chip { padding: 3px; border-radius: 50%; }
-  .topbar-actions { gap: 4px; }
+  .topbar-actions { gap: 4px; min-width: 0; flex-shrink: 1; }
   .approval-link { display: none; }
   .toast-stack { left: 12px; right: 12px; bottom: 12px; max-width: none; }
   .wizard-foot { flex-wrap: wrap; }

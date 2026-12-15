@@ -13,6 +13,7 @@ interface WizardModel {
   width: number;
   floors: number;
   quality: 'hemat' | 'standar' | 'premium';
+  occupants: number;
   bedrooms: number;
   bathrooms: number;
   style: string;
@@ -31,6 +32,7 @@ const DEFAULT_MODEL: WizardModel = {
   width: 10,
   floors: 2,
   quality: 'standar',
+  occupants: 4,
   bedrooms: 3,
   bathrooms: 2,
   style: 'Minimalis',
@@ -89,7 +91,10 @@ export async function renderProjectNew(container: HTMLElement, route: RouteInfo)
           <fieldset class="form-panel" data-step="1" hidden>
             <legend>Kebutuhan ruang</legend>
             <div class="field-row">
+              <label class="field"><span>Jumlah penghuni</span><input type="number" name="occupants" value="${model.occupants}" min="1" max="20" required></label>
               <label class="field"><span>Kamar tidur</span><input type="number" name="bedrooms" value="${model.bedrooms}" min="1" max="10"></label>
+            </div>
+            <div class="field-row">
               <label class="field"><span>Kamar mandi</span><input type="number" name="bathrooms" value="${model.bathrooms}" min="1" max="10"></label>
             </div>
             <div class="field-row">
@@ -204,6 +209,7 @@ function readForm(container: HTMLElement, model: WizardModel): WizardModel {
     width: Number(data.get('width')) || 0,
     floors: Number(data.get('floors')) || 1,
     quality: String(data.get('quality') || 'standar') as WizardModel['quality'],
+    occupants: Number(data.get('occupants')) || 4,
     bedrooms: Number(data.get('bedrooms')) || 3,
     bathrooms: Number(data.get('bathrooms')) || 2,
     style: String(data.get('style') || 'Minimalis'),
@@ -302,6 +308,7 @@ async function submitProject(container: HTMLElement, model: WizardModel): Promis
         location: data.location,
       },
       building_requirements: {
+        occupants: data.occupants,
         floors: data.floors,
         bedrooms: data.bedrooms,
         bathrooms: data.bathrooms,

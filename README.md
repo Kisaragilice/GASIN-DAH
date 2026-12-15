@@ -83,6 +83,7 @@ Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 [`docs/DETERMINISTIC_TOOLS.md`](docs/DETERMINISTIC_TOOLS.md),
 [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md),
 [`docs/ORCHESTRATOR.md`](docs/ORCHESTRATOR.md),
+[`docs/FRONTEND_INTEGRATION.md`](docs/FRONTEND_INTEGRATION.md),
 [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).
 
 ## Tech Stack

@@ -587,3 +587,102 @@
 @media (prefers-reduced-motion: reduce) {
   .dash-project:hover { transform: none; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Fase 6 — AI Orchestrator                                            */
+/* ------------------------------------------------------------------ */
+
+.orch-form { display: grid; gap: 12px; margin-top: 4px; }
+.orch-form .field { display: grid; gap: 6px; }
+.orch-form textarea {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.orch-form textarea:focus-visible { outline: 2px solid var(--cat-yellow); outline-offset: 1px; }
+
+.orch-actions { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
+.orch-quick { display: flex; gap: 8px; flex-wrap: wrap; }
+.orch-submit { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.orch-submit .check { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--muted); }
+.orch-hint { font-size: .75rem; }
+
+.orch-loading { padding: 16px 0; }
+
+.orch-result { display: grid; gap: 14px; margin-top: 16px; }
+.orch-result-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.orch-result-head p { flex: 1 1 260px; font-size: .86rem; line-height: 1.55; }
+
+.orch-metrics { display: flex; gap: 8px; flex-wrap: wrap; }
+.orch-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card-muted);
+  font-size: .76rem;
+  font-weight: 600;
+}
+.orch-metric .icon { width: 15px; height: 15px; }
+.orch-metric.tone-warning { color: var(--warning, #b06a00); }
+.orch-metric.tone-danger { color: var(--danger); }
+
+.orch-pipeline { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; counter-reset: orch-stage; }
+.orch-stage {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 12px 14px;
+}
+.orch-stage-head { display: flex; align-items: flex-start; gap: 10px; }
+.orch-stage-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--cat-yellow-soft);
+  color: var(--cat-black);
+}
+.orch-stage-icon .icon { width: 16px; height: 16px; }
+.orch-stage-head > div:nth-child(2) { flex: 1; min-width: 0; }
+.orch-stage-head strong { font-size: .84rem; }
+.orch-stage-head p { margin-top: 2px; }
+.orch-stage-meta { display: flex; align-items: center; gap: 8px; flex: none; }
+
+.orch-list { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 18px; list-style: disc; font-size: .78rem; color: var(--muted); }
+.orch-list.tone-warning { color: var(--warning, #b06a00); }
+
+.orch-details { margin-top: 8px; }
+.orch-details summary {
+  cursor: pointer;
+  font-size: .76rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.orch-details summary:hover { color: var(--cat-yellow-strong); }
+.orch-details[open] summary { margin-bottom: 4px; }
+
+.orch-next { border-top: 1px dashed var(--line); padding-top: 10px; }
+.orch-next strong { font-size: .8rem; }
+
+.orch-history { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.orch-history li { border-top: 1px solid var(--line); padding-top: 10px; }
+.orch-history li:first-child { border-top: 0; padding-top: 0; }
+.orch-history-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .78rem; }
+.orch-history-msg { font-size: .8rem; margin-top: 4px; }
+.orch-history .link-btn { margin-top: 6px; }
+
+@media (max-width: 620px) {
+  .orch-stage-meta { flex-direction: column; align-items: flex-end; }
+  .orch-actions { flex-direction: column; align-items: stretch; }
+  .orch-submit { justify-content: space-between; }
+}
