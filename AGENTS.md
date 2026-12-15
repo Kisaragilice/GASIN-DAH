@@ -25,10 +25,35 @@ disebut di bagian “Baca Dulu”.
   (timeline hero, reveal ScrollTrigger, counter, parallax desktop) dengan
   cleanup penuh. Landing tetap dapat dibuka oleh pengguna login; sesi tidak
   pernah dihapus dan aksi header menyesuaikan status.
-- Test backend tetap lulus **6/6**. Frontend lulus `tsc --noEmit` dan build
+- Test backend kini **13/13** (6 test lama + 7 test knowledge engine). Frontend lulus `tsc --noEmit` dan build
   esbuild; diuji browser/CDP di 1440, 768, dan 390 px tanpa error console,
   tanpa overflow horizontal, dan tanpa long task tercatat. Rute privat,
   login, logo → landing, approval, dan pembatalan poll diverifikasi ulang.
+- **Fase 1 Construction Knowledge Engine selesai (14 Des 2026)**: indeks
+  SQLite FTS5 + vektor `multilingual-e5-small` (Transformers.js/ONNX CPU),
+  pencarian hybrid + lookup kode AHSP, API `/api/knowledge`, CLI build/eval,
+  dokumentasi `docs/KNOWLEDGE_ENGINE.md`, dan test otomatis. Snapshot dataset
+  PUPR ada di `backend/knowledge/`; sumber asli `~/qwen-training` tidak diubah.
+- **Iterasi 14 Des 2026 (data proyek)**: RAB gedung sekolah Bandar Lampung
+  masuk indeks sebagai kategori `project_*` terpisah (1.262 dokumen) plus
+  tabel `knowledge_items` berisi 1.231 butir terstruktur untuk tool
+  deterministik. Ditambahkan sinyal `answerable` (termasuk penolakan saat data
+  tidak ada), `data_currency`/`price_status` yang tidak menebak tahun harga,
+  API `GET /api/knowledge/items`, dan `npm run knowledge:snapshot` /
+  `knowledge:eval:project`. Indeks penuh kini 5.440 dokumen; test backend
+  saat itu **23/23** (kini 26/26, lihat pembaruan audit di bawah). Tahun build
+  tidak lagi dipakai sebagai tahun harga seed.
+- **Audit & perbaikan Fase 1 (15 Des 2026)**: parser AHSP diperbaiki (judul blok
+  tanpa kode tidak lagi `undefined`, komponen "Pekerja" pertama dan baris bahan
+  tanpa kolom kode tidak lagi hilang; 812 → 1.096 komponen), `lookupWorkCode`
+  memakai metadata komponen + melaporkan `matches`/`variant`, status publik tidak
+  membocorkan path filesystem, dense search dimatikan bila dimensi vektor tidak
+  cocok, dan pertanyaan harga "saat ini" ditolak bila tahun harga tidak
+  dinyatakan. Harness evaluasi proyek diperbaiki (kriteria glossary, denominator
+  `sheet_hit`, probe kebocoran tanpa filter). Hasil: test backend **26/26**;
+  PUPR hit@1 0,9858 / hit@10 1,0000; data proyek pass@10 0,890, glossary 0,750,
+  `cross_source_leak` 0 dengan filter tetapi **0,807 tanpa filter**. Detail dan
+  batasan di `docs/KNOWLEDGE_ENGINE.md`.
 - Integrasi model AI lokal **ditunda** sesuai arahan; alur deterministik tetap
   berfungsi dan menjadi jalur uji utama.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
@@ -160,6 +185,13 @@ backend/src/ai/orchestrator.js     lifecycle analisis + loop LLM + fallback
 backend/src/ai/agents.js           4 agen: prompt, tools, fallback
 backend/src/ai/tools.js            registry 15 tool deterministik
 backend/src/ai/llm.js              klien OpenAI-compatible + timeout
+backend/src/knowledge/             Construction Knowledge Engine (embedder,
+                                   dataset, project, xlsx, SQLite store,
+                                   retrieval, build)
+backend/src/routes/knowledge.js    API status/search/works/documents
+backend/scripts/knowledge-*.mjs    CLI model/snapshot/build/eval/eval-project
+backend/knowledge/                 snapshot rag_knowledge + project_knowledge
+                                   + eval + manifest
 backend/src/docs/openapi.js        spesifikasi Swagger
 
 frontend/index.html                shell SPA + sprite SVG + boot screen + favicon
@@ -260,6 +292,14 @@ npm run typecheck           # tsc --noEmit
 npm run build               # esbuild → frontend/dist/app.js + styles.css
 npm run check               # typecheck + build
 
+# knowledge engine (backend)
+cd backend
+npm run knowledge:model         # sekali: unduh model embedding ke backend/models
+npm run knowledge:snapshot      # buat ulang snapshot data proyek dari RAB.xlsx
+npm run knowledge:build         # bangun backend/data/knowledge.db (~17 menit CPU)
+npm run knowledge:eval          # evaluasi PUPR -> knowledge/eval-report.json
+npm run knowledge:eval:project  # evaluasi 145 QA data proyek
+
 # log & status docker
 docker compose --env-file .env.docker.example ps
 docker compose --env-file .env.docker.example logs -f backend
@@ -304,11 +344,21 @@ tidak memanggil LLM asli.
   atau ganti password jika publik.
 - Jangan force-push `main` dan jangan menulis ulang history tanpa instruksi.
 
-## Working Tree (per 13 Des 2026)
+## Working Tree (per 15 Des 2026)
 
-- Redesain besar + iterasi landing/logo belum di-commit; lihat `git status`
-  sebelum bekerja.
+- Redesain besar + iterasi landing/logo + Fase 1 Knowledge Engine belum
+  di-commit; lihat `git status` sebelum bekerja.
+- **Tiga berkas biner di root ter-track tetapi terhapus di working tree**
+  (`RAB.xlsx`, `Detail-Engeering-Desain.pdf`, `Work-Breakdown-Structure.jpeg`).
+  Salinannya hanya ada di `~/qwen-training/dataset/raw/`. Snapshot
+  `backend/knowledge/project_knowledge.jsonl` sudah dibuat dari salinan itu, jadi
+  build tidak membutuhkan file root tersebut. Jangan commit penghapusan tanpa
+  keputusan pemilik; pulihkan dengan `git restore <file>` bila perlu.
 - `frontend/node_modules/` dan `frontend/dist/` di-`.gitignore`; jangan commit.
+- `backend/models/` (model embedding ±129 MB) dan `backend/data/knowledge.db`
+  di-`.gitignore`; Docker mengunduh model dan membangun indeks saat build.
+  `backend/knowledge/*.jsonl` (snapshot dataset) **harus ikut commit**, termasuk
+  laporan eval terbaru bila ingin dijadikan bukti.
 - Logo sumber di root (`logo.webp`, `logo-tranparan.webp`, `logo.jpeg`) belum
   ter-track; salinan teroptimasi ada di `frontend/assets/` dan **harus ikut
   commit** karena dipakai build/Docker. Jangan menggambar ulang logo atau
@@ -317,6 +367,7 @@ tidak memanggil LLM asli.
   setelah penambahan `lifecycle.ts`, `pages/landing.ts`, `components/brand.ts`,
   `state/session.ts`, dan `styles/landing.css`. Artefak graph ikut berubah;
   sertakan bersama commit struktural atau putuskan lain bersama pemilik.
+  Perubahan Knowledge Engine (15 Des) belum dijalankan ulang lewat graphify.
 - `prompts/` ada di disk tetapi di-`.gitignore`; jangan dihapus tanpa konfirmasi.
 - `.gitignore` juga mengabaikan `screenshot_1.png` dan `screenshot_2.png`.
 
@@ -340,26 +391,42 @@ tidak memanggil LLM asli.
    gagal. Jangan hapus tanpa konfirmasi; gunakan `--env-file`.
 9. **Docker tidak hot reload**. Setelah mengubah kode, rebuild:
    `docker compose up -d --build`.
-10. **Test browser belum otomatis** di repo. Verifikasi terakhir memakai
+10. **Knowledge engine**: build indeks penuh di CPU membutuhkan ~12–17 menit
+    untuk 5.440 dokumen; vektor dipindai in-memory (belum ANN); katalog harga
+    masih seed/internal dan **tahun berlakunya tidak tercatat** (`price_status:
+    unknown`, jangan dianggap harga terkini; pertanyaan harga "saat ini" ditolak).
+    Model embedding diunduh saat build Docker sehingga build butuh internet
+    sekali; runtime tetap offline. Pertanyaan data proyek **wajib** memakai
+    filter `categories: project_*`; tanpa filter 80,7% pertanyaan proyek
+    tercampur dokumen regulasi. Satu pertanyaan istilah (Stop Kontak) tetap gagal
+    karena glossary sumber menempel di baris berikutnya; perbaiki di pipeline
+    data, jangan mengarang teks. Bila model tidak tersedia saat runtime, provider
+    hash 512 dim membuat dense search dimatikan (status melaporkan
+    `vector_index.compatible: false`).
+11. **Test browser belum otomatis** di repo. Verifikasi terakhir memakai
     Playwright manual (1440 & 390 px, tanpa error console/overflow). Jika
     menambah fitur UI, ulangi uji tersebut atau tambahkan Playwright ke repo.
-11. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
+12. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
     lebar inline; jangan menambah inline script tanpa memperbarui CSP.
 
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:
 
-1. **Stabilitas LLM**: timeout per agen, retry terkontrol, dan opsi streaming
+1. **Fase 2 Local AI Inference Service**: jalankan Qwen + adapter LoRA, lalu
+   hubungkan `getKnowledgeEngine().search()` / `formatContext()` ke prompt agen.
+   Wajib meneruskan `answerable` agar agen menolak saat data tidak ada, dan
+   membaca angka dari `knowledge_items` (bukan teks) untuk perhitungan.
+2. **Stabilitas LLM**: timeout per agen, retry terkontrol, dan opsi streaming
    (SSE) agar UI tidak perlu polling.
-2. **Ekspor PDF** RAB/denah/laporan QA untuk kebutuhan demo dan pengguna.
-3. **Harga material nyata** per kota + riwayat harga; ganti katalog seed.
-4. **Test end-to-end** (Playwright) di repo untuk login → wizard → analisis →
+3. **Ekspor PDF** RAB/denah/laporan QA untuk kebutuhan demo dan pengguna.
+4. **Harga material nyata** per kota + riwayat harga; ganti katalog seed.
+5. **Test end-to-end** (Playwright) di repo untuk login → wizard → analisis →
    approval → dokumen.
-5. **PostgreSQL** dan migrasi bila akan dipakai lebih dari satu server.
-6. **Metrik durasi agen** dan dashboard observability; request ID/log JSON
+6. **PostgreSQL** dan migrasi bila akan dipakai lebih dari satu server.
+7. **Metrik durasi agen** dan dashboard observability; request ID/log JSON
    sudah ada.
-7. **Keamanan produksi**: nonaktifkan akun demo, HTTPS, rotasi secret,
+8. **Keamanan produksi**: nonaktifkan akun demo, HTTPS, rotasi secret,
    pembatasan rate per pengguna.
 
 ## Definition of Done

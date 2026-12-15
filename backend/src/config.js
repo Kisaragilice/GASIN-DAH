@@ -39,6 +39,22 @@ export const config = {
   uploadDir: process.env.UPLOAD_DIR || path.join(backendRoot, 'uploads'),
   uploadMaxBytes: num(process.env.UPLOAD_MAX_BYTES, 10 * 1024 * 1024),
 
+  knowledge: {
+    // Vector + FTS index SQLite terpisah dari database aplikasi agar bisa
+    // dibangun ulang tanpa menyentuh data proyek.
+    dbPath: process.env.KNOWLEDGE_DB_PATH || path.join(backendRoot, 'data', 'knowledge.db'),
+    datasetPath: process.env.KNOWLEDGE_DATASET || path.join(backendRoot, 'knowledge', 'rag_knowledge.jsonl'),
+    // Snapshot data proyek (RAB sekolah) — di-commit, dibaca langsung saat build.
+    projectDatasetPath: process.env.KNOWLEDGE_PROJECT_DATASET ?? path.join(backendRoot, 'knowledge', 'project_knowledge.jsonl'),
+    manifestPath: process.env.KNOWLEDGE_MANIFEST || path.join(backendRoot, 'knowledge', 'source-manifest.json'),
+    modelId: process.env.EMBEDDING_MODEL || 'Xenova/multilingual-e5-small',
+    modelDir: process.env.KNOWLEDGE_MODEL_DIR || path.join(backendRoot, 'models'),
+    provider: process.env.EMBEDDING_PROVIDER || 'auto', // auto | local | hash
+    batchSize: num(process.env.EMBEDDING_BATCH_SIZE, 8),
+    defaultTopK: num(process.env.KNOWLEDGE_TOP_K, 8),
+    maxTopK: 50,
+  },
+
   ai: {
     baseUrl: (process.env.AI_BASE_URL || 'http://192.168.100.67:1234/v1').replace(/\/+$/, ''),
     apiKey: process.env.AI_API_KEY || '',

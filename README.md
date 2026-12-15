@@ -41,6 +41,9 @@ Alur demo yang disarankan:
   dan Quality Assurance.
 - **15 tool deterministik** — kalkulasi area, kebutuhan material, harga
   supplier, validasi spesifikasi, penyusunan RAB/timeline, dan lainnya.
+- **Construction Knowledge Engine (RAG)** — indeks lokal dokumen PUPR/AHSP,
+  pencarian hybrid (embedding e5-small + BM25 SQLite FTS5), metadata sumber
+  (halaman, tahun, kode, satuan, lokasi), dan lookup kode pekerjaan.
 - **LLM + fallback** — agen memakai model OpenAI-compatible (llama.cpp/Qwen),
   dengan *circuit breaker* dan fallback deterministik bila LLM gagal/timeout.
 - **Human-in-the-loop** — approval anggaran dan kualitas dengan opsi
@@ -64,6 +67,7 @@ Frontend statis ──(dev: http://host:4000/api)──┐
   │                                     ├── analyses / approvals
   │                                     ├── notifications / dashboard
   │                                     ├── SQLite (node:sqlite)
+  │                                     ├── Knowledge Engine (SQLite FTS5 + vektor)
   │                                     └── AI orchestrator
   │                                            ├── 4 agents
   │                                            ├── 15 tools
@@ -75,6 +79,7 @@ Production: nginx menyajikan frontend dan mem-proxy /api ke backend
 Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 [`docs/TOOL_SPECS.md`](docs/TOOL_SPECS.md),
 [`docs/HUMAN_IN_THE_LOOP.md`](docs/HUMAN_IN_THE_LOOP.md),
+[`docs/KNOWLEDGE_ENGINE.md`](docs/KNOWLEDGE_ENGINE.md),
 [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).
 
 ## Tech Stack
@@ -86,6 +91,7 @@ Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 | Database | SQLite via `node:sqlite` (`DatabaseSync`) |
 | Auth | JWT (`jsonwebtoken`) + bcrypt |
 | AI | OpenAI-compatible chat completions, tool calling, llama.cpp/Qwen |
+| RAG | Transformers.js + ONNX `multilingual-e5-small`, SQLite FTS5 + vektor Float32 |
 | Validasi | Zod |
 | Dokumentasi API | Swagger UI + OpenAPI 3 |
 | Deployment | Docker, Docker Compose, nginx |
@@ -99,6 +105,7 @@ Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 | 3 | AI | 4 agen (House Planning, Cost Estimation, Budget Optimization, QA), 15 tool deterministik, orkestrator tool-calling, log audit, cost tracking, approval HITL, dan fallback deterministik saat LLM gagal. |
 | 4 | Integrasi & deploy | Frontend memakai API nyata (auth, dashboard, proyek, agen, RAB, timeline, approval, notifikasi), polling analisis async, Dockerfile + nginx + Docker Compose, dokumentasi deployment, dan test tambahan. |
 | 4+ | Dokumentasi & handoff | README server/port, riwayat pengerjaan, `AGENTS.md` untuk agen berikutnya, dan `prompts/` diarsipkan dari repo. |
+| 5 | Construction Knowledge Engine (Fase 1) | Snapshot dataset PUPR, indeks SQLite FTS5 + vektor e5-small, pencarian hybrid, lookup kode AHSP, API `/api/knowledge`, CLI build/eval, test, dan dokumentasi. |
 
 Detail commit:
 
@@ -406,8 +413,8 @@ rumah-tumbuh.example.com {
 
 ```text
 frontend/   TypeScript (src/), esbuild, GSAP, nginx config, Dockerfile
-backend/    Express API, SQLite, orkestrator AI, tools, tests, Dockerfile
-docs/       Arsitektur, API, HITL, biaya, LLM lokal, deployment, kompetisi
+backend/    Express API, SQLite, orkestrator AI, tools, knowledge engine, tests, Dockerfile
+docs/       Arsitektur, API, HITL, biaya, LLM lokal, knowledge engine, deployment, kompetisi
 references/ Prototipe UI/UX asli (HTML/CSS) dan dokumen referensi
 AGENTS.md   Handoff & catatan untuk AI agent berikutnya
 docker-compose.yml

@@ -292,6 +292,10 @@ export function resetDbForTests() {
   initDb();
 }
 
+// Dipakai Knowledge Engine untuk mengindeks katalog harga bawaan tanpa
+// bergantung pada database aplikasi yang sudah berjalan.
+export { MATERIALS as SEED_MATERIALS, SUPPLIERS as SEED_SUPPLIERS };
+
 // Jalankan langsung: node src/db.js --seed
 if (process.argv[1] && process.argv[1].endsWith('db.js')) {
   initDb();

@@ -115,6 +115,69 @@ yang juga dicatat di log JSON backend.
 | GET | `/api/analyses/:id/approvals` | Daftar approval |
 | POST | `/api/analyses/:id/approvals/:approvalId/decision` | `{ selected_option, rejection_reason? }` |
 
+## Construction Knowledge Engine (RAG)
+
+Lihat [`KNOWLEDGE_ENGINE.md`](KNOWLEDGE_ENGINE.md) untuk arsitektur dan dataset.
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/api/knowledge/status` | Publik: kesiapan indeks, jumlah dokumen, provider/model embedding |
+| GET | `/api/knowledge/search?q=&intent=&category=&categories=&doc_id=&work_code=&year=&location=&limit=` | Hybrid dense + BM25, metadata sumber, sinyal `answerable` dan `data_currency` |
+| GET | `/api/knowledge/items?category=&sheet=&work_code=&price_code=&name=&limit=` | Butir terstruktur (volume/harga/koefisien/durasi/parameter) untuk tool deterministik |
+| GET | `/api/knowledge/works/:code` | Item AHSP + komponen tenaga kerja/bahan/peralatan terstruktur |
+| GET | `/api/knowledge/documents/:id` | Teks lengkap + metadata (halaman, tahun, lokasi, sumber) |
+| GET | `/api/knowledge/categories` | Jumlah dokumen per kategori |
+| POST | `/api/knowledge/reload` | Admin: muat ulang indeks dari disk |
+
+`intent` menerima `general`, `planning`, `ahsp`, `cost`, `technical`, atau
+`project`. `categories` menerima daftar dipisah koma, mis.
+`categories=project_volume,project_rab` — wajib dipakai agar pertanyaan tentang
+satu proyek tidak dijawab dari dokumen regulasi nasional.
+
+Respons `search` memuat `answerable` per pencarian:
+
+```json
+{ "answerable": false, "confidence": "none",
+  "reason": "Pertanyaan tidak memuat istilah yang ada di indeks; data kemungkinan tidak tersedia.",
+  "top_score": 0.79,
+  "signals": { "dense": 0.79, "lexical": 1, "exact_work_code": false, "coverage": 0 } }
+```
+
+`confidence` = `high | medium | low | none`. `coverage` adalah proporsi kata
+bermakna pertanyaan yang muncul di teks hasil; `coverage < 0,2` selalu berarti
+data tidak tersedia. Bila pertanyaan menuntut harga waktu nyata ("saat ini",
+"terkini", `current`, `latest`) dan tidak ada hasil harga dengan tahun berlaku
+yang dinyatakan, `answerable` bernilai `false` dengan `confidence: low` dan
+`signals.temporal_ok: false`; hasilnya tetap dikembalikan sebagai referensi.
+Setiap hasil juga membawa `data_currency` yang menyatakan
+apakah harga itu katalog atau harga proyek dan apakah tahunnya diketahui:
+
+```json
+{ "kind": "project_price_reference", "price_status": "unknown", "year": null,
+  "location": "Kota Bandar Lampung", "currency": "IDR",
+  "note": "tahun harga tidak tercatat; jangan dianggap harga terkini" }
+```
+
+`GET /api/knowledge/items` wajib diberi minimal satu filter. Contoh:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" \
+  'http://localhost:4000/api/knowledge/items?price_code=B-130'
+```
+
+```json
+{ "count": 2, "items": [
+  { "category": "price", "sheet": "Basic price", "sheet_row": 155,
+    "price_code": "B-130", "name": "Keramik 60/60 Warna Polished",
+    "unit": "m2", "value": 222500,
+    "attributes": { "variant": "base", "price_year": null, "currency": "IDR" } } ] }
+```
+
+`intent`: `general`, `planning`, `ahsp`, `cost`, `technical`, `project`. Respons
+pencarian menyertakan `score_breakdown` (`dense`, `lexical`, `category_prior`,
+`exact_work_code`) dan `citation` siap pakai. Indeks yang belum dibangun
+mengembalikan `503 KNOWLEDGE_NOT_READY`.
+
 ## Notifikasi & meta
 
 | Method | Path | Keterangan |
@@ -138,3 +201,4 @@ yang juga dicatat di log JSON backend.
 | 409 | `APPROVAL_DECIDED` | Approval sudah diputuskan |
 | 422 | `VALIDATION_ERROR` | Input tidak valid |
 | 429 | `RATE_LIMITED` | Terlalu banyak permintaan |
+| 503 | `KNOWLEDGE_NOT_READY` | Indeks RAG belum dibangun / model tidak tersedia |

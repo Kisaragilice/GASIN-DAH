@@ -2,6 +2,9 @@
 node_modules/
 prompts/
 backend/data/
+backend/models/
+backend/knowledge/*.db
+backend/knowledge/*.db-*
 backend/uploads/
 backend/tmp-test-uploads/
 *.log

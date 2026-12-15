@@ -4,14 +4,22 @@
   "private": true,
   "type": "module",
   "description": "Backend API + AI agent orchestration untuk Rumah Tumbuh AI",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node src/db.js --seed",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "knowledge:model": "node scripts/knowledge-fetch-model.mjs",
+    "knowledge:build": "node scripts/knowledge-build.mjs",
+    "knowledge:snapshot": "node scripts/knowledge-snapshot-project.mjs",
+    "knowledge:eval": "node scripts/knowledge-eval.mjs",
+    "knowledge:eval:project": "node scripts/knowledge-eval-project.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

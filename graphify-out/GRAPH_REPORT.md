@@ -1,28 +1,28 @@
-# Graph Report - RUMAH-TUMBUH1-main  (2026-12-13)
+# Graph Report - GASIN-DAH  (2026-12-14)
 
 ## Corpus Check
-- 57 files · ~82,211 words
+- 77 files · ~106,920 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 8 file(s) not represented in the graph (top: (none) 5, .example 2, .conf 1)
+- Unclassified: 12 file(s) not represented in the graph (top: (none) 5, .jsonl 3, .example 2)
 
 ## Summary
-- 916 nodes · 2333 edges · 45 communities (40 shown, 5 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 94 edges (avg confidence: 0.84)
+- 1127 nodes · 2823 edges · 63 communities (57 shown, 6 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 99 edges (avg confidence: 0.84)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3b845673`
+- Built from commit: `b9dd1cf9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- escapeHtml
+- qs
 - types.ts
 - GSAP Core Runtime
 - Docker Compose Stack
 - Competition Program Brief
 - ScrollTrigger Runtime
-- Backend Dependencies
+- config.js
 - AI Orchestration Pipeline
 - Deterministic Tool Library
 - Backend Routes & Auth
@@ -49,26 +49,44 @@
 - GSAP Vendor Internals G
 - cb
 - Qa
-- api.ts
+- project-detail.ts
 - HITL & Competition Narrative
-- db.js
+- store.js
 - GSAP Vendor Internals J
 - GSAP Vendor Internals K
 - GSAP Vendor Internals L
 - projects.js
-- handleRoute
-- config.ts
-- lifecycle.ts
-- request
+- budget.ts
+- retrieve.js
+- main.ts
+- embedder.js
 - animations.ts
+- build.js
+- icon
+- knowledge-eval.mjs
+- KnowledgeEngine
+- escapeHtml
+- project-new.ts
+- project.js
+- ui.ts
+- knowledge-eval-project.mjs
+- api.ts
+- utils.ts
+- handleRoute
+- server.js
+- landing.ts
+- config.ts
+- gb
+- knowledge.test.js
+- request
 
 ## God Nodes (most connected - your core abstractions)
-1. `icon()` - 69 edges
-2. `qs()` - 69 edges
-3. `escapeHtml()` - 69 edges
+1. `qs()` - 69 edges
+2. `escapeHtml()` - 69 edges
+3. `icon()` - 69 edges
 4. `navigate()` - 30 edges
-5. `emptyState()` - 30 edges
-6. `formatNumber()` - 30 edges
+5. `formatNumber()` - 30 edges
+6. `emptyState()` - 30 edges
 7. `toast()` - 29 edges
 8. `getDb()` - 24 edges
 9. `renderDashboard()` - 22 edges
@@ -100,23 +118,23 @@
 - **LLM Resilience Strategy (Circuit Breaker + Deterministic Fallback)** — docs_agent_architecture_circuit_breaker, docs_agent_architecture_deterministic_mode, readme_llm_fallback_circuit_breaker, docs_local_llm_small_model_limitations, docs_local_llm_qwen_35_4b [INFERRED 0.85]
 - **JavaScript-Free Prototype State Mechanisms** — references_readme_no_js_interaction, references_readme_hash_navigation, references_login_alt_views, references_uiux_prototype_new_project_wizard, references_uiux_prototype_house_plan_view [INFERRED 0.85]
 
-## Communities (45 total, 5 thin omitted)
+## Communities (63 total, 6 thin omitted)
 
-### Community 0 - "escapeHtml"
-Cohesion: 0.05
-Nodes (168): animatePage(), api, AnalysisCancelledError, bindProjectPicker(), bindProjectSwitcher(), detailLink(), emptyProjectCard(), openApprovalDialog() (+160 more)
+### Community 0 - "qs"
+Cohesion: 0.14
+Nodes (30): brandMarkup(), bindShellEvents(), closeDrawer(), closePopovers(), mountShell(), NAV_GROUPS, NavItem, navMarkup() (+22 more)
 
 ### Community 1 - "types.ts"
-Cohesion: 0.09
-Nodes (22): BudgetSummary, AgentExecution, AgentMeta, AnalysisStatus, ApprovalOption, BuildingRequirements, CostTracking, HealthResponse (+14 more)
+Cohesion: 0.10
+Nodes (21): BudgetSummary, AgentExecution, AnalysisStatus, ApprovalOption, BuildingRequirements, CostTracking, LandInfo, LoginResult (+13 more)
 
 ### Community 2 - "GSAP Core Runtime"
 Cohesion: 0.08
 Nodes (43): Recent Activity Feed, AI Agents Status List, Human-in-the-Loop Approval Modal, Auth Modal (Login/Register), Budget Summary Card (RAB), Frontend Dashboard Shell (index.html), Hero Prompt Analysis Form, Preloader Element (+35 more)
 
 ### Community 3 - "Docker Compose Stack"
-Cohesion: 0.12
-Nodes (25): ApiError, ok(), parseJson(), parsePagination(), validate(), wrap(), adminOnly(), authRequired() (+17 more)
+Cohesion: 0.11
+Nodes (30): ApiError, ok(), parseJson(), parsePagination(), validate(), wrap(), adminOnly(), authRequired() (+22 more)
 
 ### Community 4 - "Competition Program Brief"
 Cohesion: 0.06
@@ -124,11 +142,11 @@ Nodes (19): ee(), Jd(), Kd(), la(), Ld(), ma(), Md(), na() (+11 more)
 
 ### Community 5 - "ScrollTrigger Runtime"
 Cohesion: 0.06
-Nodes (37): build, condition, container_name, name, env_file, environment, expose, healthcheck (+29 more)
+Nodes (39): build, condition, container_name, name, env_file, environment, expose, healthcheck (+31 more)
 
-### Community 6 - "Backend Dependencies"
+### Community 6 - "config.js"
 Cohesion: 0.14
-Nodes (12): backendRoot, config, here, paths, repoRoot, openapi, fail(), requestLogger() (+4 more)
+Nodes (11): args, options, backendRoot, config, here, paths, repoRoot, closeDb() (+3 more)
 
 ### Community 7 - "AI Orchestration Pipeline"
 Cohesion: 0.08
@@ -139,12 +157,12 @@ Cohesion: 0.07
 Nodes (4): gc(), Ja(), Ka(), qb()
 
 ### Community 9 - "Backend Routes & Auth"
-Cohesion: 0.08
-Nodes (33): dependencies, bcryptjs@^2.4.3, cors@^2.8.5, dotenv@^16.4.7, express@^4.21.2, express-rate-limit@^7.5.0, helmet@^8.0.0, jsonwebtoken@^9.0.2 (+25 more)
+Cohesion: 0.06
+Nodes (37): dependencies, bcryptjs@^2.4.3, cors@^2.8.5, dotenv@^16.4.7, express@^4.21.2, express-rate-limit@^7.5.0, helmet@^8.0.0, @huggingface/transformers@^4.3.2 (+29 more)
 
 ### Community 10 - "Database & Files"
-Cohesion: 0.14
-Nodes (26): agentTools(), buildAgentUserPrompt(), defaultLLM, estimateCost(), extractJSON(), addDays(), buildApprovals(), buildSummary() (+18 more)
+Cohesion: 0.15
+Nodes (23): agentTools(), defaultLLM, estimateCost(), extractJSON(), addDays(), buildApprovals(), buildSummary(), buildTimeline() (+15 more)
 
 ### Community 11 - "GSAP Vendor Internals A"
 Cohesion: 0.13
@@ -155,8 +173,8 @@ Cohesion: 0.10
 Nodes (19): description, devDependencies, esbuild@^0.25.0, typescript@^5.7.2, engines, node, name, private (+11 more)
 
 ### Community 13 - "r"
-Cohesion: 0.12
-Nodes (24): _a(), ac(), Co(), db(), ea(), eb(), fa(), ga() (+16 more)
+Cohesion: 0.14
+Nodes (20): initDb(), seed(), _a(), ac(), Co(), db(), ea(), eb() (+12 more)
 
 ### Community 14 - "Agents & API Helpers"
 Cohesion: 0.09
@@ -167,16 +185,16 @@ Cohesion: 0.12
 Nodes (16): compilerOptions, forceConsistentCasingInFileNames, isolatedModules, lib, module, moduleResolution, noEmit, noFallthroughCasesInSwitch (+8 more)
 
 ### Community 16 - "GSAP Vendor Internals B"
-Cohesion: 0.21
-Nodes (13): _assertThisInitialized(), Ec(), Fc(), gc(), qa(), t(), Timeline(), Tween() (+5 more)
+Cohesion: 0.15
+Nodes (17): _assertThisInitialized(), Ec(), Fc(), gc(), ka(), qa(), t(), tb() (+9 more)
 
 ### Community 17 - "Specialist Agent Design"
 Cohesion: 0.14
 Nodes (16): Definition of Done Checklist, Next Development Priorities, AGENTS.md Handoff Document, Secret & Security Rules, Main API Endpoints, API Reference, Common Error Codes, API Response Envelope (+8 more)
 
 ### Community 18 - "GSAP Vendor Internals C"
-Cohesion: 0.22
-Nodes (10): AGENTS, budgetOptimizationFallback(), computeCostEstimate(), computeOptimization(), costEstimationFallback(), housePlanningFallback(), projectInputs(), qualityAssuranceFallback() (+2 more)
+Cohesion: 0.21
+Nodes (11): AGENTS, budgetOptimizationFallback(), buildAgentUserPrompt(), computeCostEstimate(), computeOptimization(), costEstimationFallback(), housePlanningFallback(), projectInputs() (+3 more)
 
 ### Community 19 - "Tool Execution & Limits"
 Cohesion: 0.17
@@ -200,11 +218,11 @@ Nodes (11): Backend + AI Agent Overview, Per-Agent Cost Tracking, Circuit Breake
 
 ### Community 24 - "GSAP Animation Core"
 Cohesion: 0.32
-Nodes (8): df(), ff(), gf(), hf(), jf(), N(), of(), qf()
+Nodes (8): df(), ff(), gf(), hf(), N(), of(), pf(), qf()
 
 ### Community 26 - "GSAP Vendor Internals E"
-Cohesion: 0.19
-Nodes (13): be(), _d(), ia(), ie(), je(), ka(), ke(), le() (+5 more)
+Cohesion: 0.31
+Nodes (9): be(), _d(), ia(), ie(), je(), ke(), le(), oe() (+1 more)
 
 ### Community 27 - "GSAP Vendor Internals F"
 Cohesion: 0.28
@@ -230,57 +248,125 @@ Nodes (7): Ab(), Bb(), cb(), Context(), fb(), Gw(), zb()
 Cohesion: 0.53
 Nodes (6): Db(), La(), Ma(), Na(), Qa(), z()
 
-### Community 33 - "api.ts"
-Cohesion: 0.12
-Nodes (14): Envelope, RequestOptions, AnalysisSummary, AnalyzeResponse, Approval, DashboardData, LlmMeta, LoginResult (+6 more)
+### Community 33 - "project-detail.ts"
+Cohesion: 0.21
+Nodes (26): renderList(), AGENT_LABEL, agentRow(), aiTab(), approvalRow(), bindDocuments(), bindTab(), breakdownBlock() (+18 more)
 
 ### Community 34 - "HITL & Competition Narrative"
 Cohesion: 0.40
 Nodes (5): Demo Script, Technical Proposal Outline, Human-in-the-Loop Approval Gate, Human-in-the-Loop Approvals, 3-Step Wizard
 
-### Community 35 - "db.js"
-Cohesion: 0.27
-Nodes (7): closeDb(), initDb(), MATERIALS, resetDbForTests(), seed(), SUPPLIERS, transaction()
+### Community 35 - "store.js"
+Cohesion: 0.19
+Nodes (13): AHSP_CATEGORIES, buildFilterClause(), buildFtsQuery(), ensureDirForFile(), initSchema(), listCategories(), normalizeFilterValue(), openStore() (+5 more)
 
 ### Community 39 - "projects.js"
+Cohesion: 0.16
+Nodes (15): createAnalysis(), getDb(), safeJson(), ownedProject(), analyzeSchema, buildingSchema, createProjectSchema, getOwnedProject() (+7 more)
+
+### Community 40 - "budget.ts"
+Cohesion: 0.25
+Nodes (17): api, bindProjectSwitcher(), projectSwitcher(), bindActions(), breakdownBlock(), RAB_LABELS, renderBody(), renderBudgetContent() (+9 more)
+
+### Community 41 - "retrieve.js"
+Cohesion: 0.11
+Nodes (26): CATEGORIES, searchableText(), normalizeText(), ANSWER_STOPWORDS, answerTokens(), assessAnswerable(), CATEGORY_PRIOR, citationFor() (+18 more)
+
+### Community 42 - "main.ts"
+Cohesion: 0.15
+Nodes (19): bindProjectPicker(), emptyProjectCard(), projectCard(), bindQuickStart(), pollAnalysis(), bindToolbar(), renderPagination(), link() (+11 more)
+
+### Community 43 - "embedder.js"
+Cohesion: 0.13
+Nodes (12): dirArgIndex, addFeature(), features(), fnv1a(), HashEmbedder, isLocalModelAvailable(), l2Normalize(), LocalEmbedder (+4 more)
+
+### Community 44 - "animations.ts"
+Cohesion: 0.37
+Nodes (12): animateCounters(), animateLanding(), animatePage(), cleanupAnimations(), counterTweens, flashElement(), gsap(), isMobileViewport() (+4 more)
+
+### Community 45 - "build.js"
+Cohesion: 0.17
+Nodes (21): MATERIALS, SUPPLIERS, buildKnowledgeIndex(), readAppPrices(), readJsonlFile(), sha256File(), categoryFor(), contentHash() (+13 more)
+
+### Community 46 - "icon"
+Cohesion: 0.15
+Nodes (33): pageHeader(), renderNotFound(), renderRoute(), view(), renderAgents(), renderBudget(), activeProjects(), AGENTS (+25 more)
+
+### Community 47 - "knowledge-eval.mjs"
+Cohesion: 0.14
+Nodes (7): args, failures, k, report, rows, started, stripCode
+
+### Community 49 - "escapeHtml"
+Cohesion: 0.44
+Nodes (11): bindAccount(), bindProfile(), feedItem(), healthBlock(), llmBlock(), loadNotifications(), loadSystem(), renderSettings() (+3 more)
+
+### Community 50 - "project-new.ts"
+Cohesion: 0.26
+Nodes (11): bindWizard(), showError(), validateStep(), DEFAULT_MODEL, parsePrefill(), readForm(), STEPS, submitProject() (+3 more)
+
+### Community 51 - "project.js"
+Cohesion: 0.08
+Nodes (47): args, lines, manifest, outPath, preprocessedPath, properties, result, sheets (+39 more)
+
+### Community 52 - "ui.ts"
+Cohesion: 0.15
+Nodes (19): AnalysisCancelledError, detailLink(), openApprovalDialog(), PageHeaderOptions, projectPicker(), projectSummaryBar(), runAnalysisFlow(), statCard() (+11 more)
+
+### Community 53 - "knowledge-eval-project.mjs"
+Cohesion: 0.11
+Nodes (13): args, byType, datasetPath, expectedFacts(), failures, k, outPath, parseIdNumber() (+5 more)
+
+### Community 54 - "api.ts"
+Cohesion: 0.13
+Nodes (13): Envelope, RequestOptions, AgentMeta, AnalysisSummary, AnalyzeResponse, DashboardData, HealthResponse, LlmMeta (+5 more)
+
+### Community 55 - "utils.ts"
 Cohesion: 0.19
-Nodes (12): parseProject(), safeJson(), analyzeSchema, buildingSchema, createProjectSchema, getOwnedProject(), landSchema, saveStep() (+4 more)
+Nodes (9): renderStep(), ProjectStatus, closeDialog(), DialogOptions, openDialog(), parseDate(), relativeTime(), STATUS_META (+1 more)
 
-### Community 40 - "handleRoute"
-Cohesion: 0.21
-Nodes (14): boot(), ensureUser(), handleRoute(), currentRoute(), onRouteChange(), parsePath(), clearSession(), getToken() (+6 more)
+### Community 56 - "handleRoute"
+Cohesion: 0.29
+Nodes (11): boot(), ensureUser(), handleRoute(), clearSession(), getToken(), getUser(), isAuthenticated(), SessionPayload (+3 more)
 
-### Community 41 - "config.ts"
+### Community 57 - "server.js"
+Cohesion: 0.33
+Nodes (7): openapi, fail(), requestLogger(), router, router, createApp(), startServer()
+
+### Community 58 - "landing.ts"
+Cohesion: 0.22
+Nodes (6): BrandOptions, BrandTone, SOURCES, AGENTS, LANDING_NAV, renderLanding()
+
+### Community 59 - "config.ts"
 Cohesion: 0.33
 Nodes (4): API_BASE, devPorts, REQUEST_TIMEOUT_MS, RuntimeConfig
 
-### Community 42 - "lifecycle.ts"
-Cohesion: 0.50
-Nodes (3): Cleanup, cleanups, runRouteCleanups()
+### Community 60 - "gb"
+Cohesion: 0.33
+Nodes (6): gb(), hb(), lb(), oa(), ob(), Wa()
 
-### Community 44 - "animations.ts"
-Cohesion: 0.17
-Nodes (17): animateCounters(), animateLanding(), cleanupAnimations(), counterTweens, flashElement(), gsap(), isMobileViewport(), reduceMotion() (+9 more)
+### Community 61 - "knowledge.test.js"
+Cohesion: 0.67
+Nodes (3): loginDemo(), request(), tmpDb
 
 ## Knowledge Gaps
 - **33 isolated node(s):** `Definition of Done Checklist`, `Next Development Priorities`, `Secret & Security Rules`, `Main API Endpoints`, `Common Error Codes` (+28 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 267 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 338 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `initDb()` connect `db.js` to `Database & Files`, `r`?**
-  _High betweenness centrality (0.093) - this node is a cross-community bridge._
+- **Why does `initDb()` connect `r` to `config.js`, `projects.js`?**
+  _High betweenness centrality (0.121) - this node is a cross-community bridge._
 - **What connects `Definition of Done Checklist`, `Next Development Priorities`, `Secret & Security Rules` to the rest of the system?**
   _33 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `escapeHtml` be split into smaller, more focused modules?**
-  _Cohesion score 0.050960735171261484 - nodes in this community are weakly interconnected._
-- **Why does `db()` connect `r` to `db.js`, `Competition Program Brief`?**
-  _High betweenness centrality (0.093) - this node is a cross-community bridge._
+- **Should `qs` be split into smaller, more focused modules?**
+  _Cohesion score 0.1443850267379679 - nodes in this community are weakly interconnected._
+- **Why does `db()` connect `r` to `Competition Program Brief`?**
+  _High betweenness centrality (0.120) - this node is a cross-community bridge._
 - **Should `types.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
-- **Why does `getDb()` connect `Database & Files` to `Docker Compose Stack`, `db.js`, `Backend Dependencies`, `projects.js`, `GSAP Vendor Internals C`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+  _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
+- **Why does `s()` connect `r` to `Competition Program Brief`, `GSAP Vendor Internals B`, `GSAP Animation Core`, `gb`, `cb`?**
+  _High betweenness centrality (0.050) - this node is a cross-community bridge._
 - **Should `GSAP Core Runtime` be split into smaller, more focused modules?**
   _Cohesion score 0.07777777777777778 - nodes in this community are weakly interconnected._

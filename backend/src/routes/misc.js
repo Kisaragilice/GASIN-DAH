@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { LLMClient } from '../ai/llm.js';
 import { AGENTS } from '../ai/agents.js';
 import { TOOLS } from '../ai/tools.js';
+import { getKnowledgeEngine } from '../knowledge/retrieve.js';
 
 const router = Router();
 
@@ -19,11 +20,26 @@ router.get('/health', wrap(async (req, res) => {
   const llm = new LLMClient({ timeoutMs: 3000 });
   const ai = await llm.health();
 
+  let knowledge = { ready: false };
+  try {
+    const engine = await getKnowledgeEngine();
+    knowledge = {
+      ready: true,
+      documents: engine.stats?.documents ?? 0,
+      provider: engine.provider,
+      model: engine.model,
+      indexed_at: engine.meta.indexed_at || null,
+    };
+  } catch (error) {
+    knowledge = { ready: false, error: error.message };
+  }
+
   return ok(res, {
     status: 'ok',
     database: dbStatus,
     agent_mode: config.ai.mode,
     ai,
+    knowledge,
     timestamp: new Date().toISOString(),
   }, 'Health check');
 }));

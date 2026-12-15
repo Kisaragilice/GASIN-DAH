@@ -119,6 +119,12 @@ docker compose ps
 docker compose logs -f backend
 ```
 
+Build backend kini juga mengunduh model embedding (±129 MB) dan membangun
+indeks pengetahuan (5.440 dokumen) di dalam image. Tahap ini butuh internet
+sekali dan waktu belasan menit di CPU; runtime tetap offline. Jika tidak ingin
+membangun ulang indeks saat kode runtime berubah, manfaatkan cache tahap
+`knowledge` di `backend/Dockerfile` (jangan ubah `backend/knowledge/`).
+
 Jika memakai env file terpisah:
 
 ```bash

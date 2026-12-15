@@ -1,0 +1,43 @@
+{
+  "name": "pupr-construction-qa",
+  "generated_at": "2026-12-14T02:50:59+00:00",
+  "format": "prompt/completion chat messages (train/validation)",
+  "train_rows": 19189,
+  "validation_rows": 2274,
+  "rag_rows": 4151,
+  "rag_eval_rows": 2814,
+  "sources": [
+    {
+      "doc_id": "se_djbk_47_2026_batang_tubuh",
+      "title": "Surat Edaran Direktur Jenderal Bina Konstruksi Nomor 47/SE/Dk/2026 tentang Tata Cara Penyusunan Perkiraan Biaya Pekerjaan Konstruksi Bidang Pekerjaan Umum",
+      "pages": 13,
+      "status": "berlaku",
+      "sha256": "cb350d0dc076d1b3064ffa2646cfe4946f8d26aabe19563f39829db36170e48b"
+    },
+    {
+      "doc_id": "se_djbk_47_2026_lampiran_ii",
+      "title": "Lampiran II SE DJBK Nomor 47/SE/Dk/2026 - Acuan dalam Penyusunan AHSP",
+      "pages": 85,
+      "status": "berlaku",
+      "sha256": "f7d4cd6d28ea9a9e879dbcdd2efae9a0c89a8754f932da7ee6bd6c33a1afbe8f"
+    },
+    {
+      "doc_id": "se_djbk_47_2026_lampiran_vi",
+      "title": "Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya",
+      "pages": 1563,
+      "status": "berlaku",
+      "sha256": "64dfd7d14751dcd5032c9f2c35c4971fa121afcbbf49180abf7a4bf66c3e9202"
+    },
+    {
+      "doc_id": "permen_pupr_8_2023",
+      "title": "Peraturan Menteri PUPR Nomor 8 Tahun 2023 tentang Pedoman Penyusunan Perkiraan Biaya Pekerjaan Konstruksi Bidang Pekerjaan Umum dan Perumahan Rakyat",
+      "pages": 281,
+      "status": "berlaku",
+      "sha256": "b2f3e62e4a4e7546318224e9577f904d971e46703612c0f8a110ac36cff749db"
+    }
+  ],
+  "knowledge_split": {
+    "lora": "istilah, konsep, hubungan komponen, pembacaan AHSP",
+    "rag": "tabel koefisien, angka, harga, ketentuan per halaman"
+  }
+}

@@ -7,7 +7,7 @@ export const openapi = {
   },
   servers: [{ url: 'http://localhost:4000', description: 'Lokal' }],
   tags: [
-    { name: 'Auth' }, { name: 'Projects' }, { name: 'Analysis' }, { name: 'Approvals' }, { name: 'Files' }, { name: 'Meta' },
+    { name: 'Auth' }, { name: 'Projects' }, { name: 'Analysis' }, { name: 'Approvals' }, { name: 'Files' }, { name: 'Knowledge' }, { name: 'Meta' },
   ],
   components: {
     securitySchemes: {
@@ -134,6 +134,57 @@ export const openapi = {
     '/api/notifications': { get: { tags: ['Meta'], summary: 'Daftar notifikasi (paginasi)', parameters: [{ name: 'unread', in: 'query', schema: { type: 'string' } }, { name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/notifications/{id}/read': { patch: { tags: ['Meta'], summary: 'Tandai dibaca', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/notifications/read-all': { post: { tags: ['Meta'], summary: 'Tandai semua dibaca', responses: { 200: { description: 'OK' } } } },
+    '/api/knowledge/status': {
+      get: { tags: ['Knowledge'], summary: 'Status indeks Construction Knowledge Engine', security: [], responses: { 200: { description: 'OK' } } },
+    },
+    '/api/knowledge/search': {
+      get: {
+        tags: ['Knowledge'], summary: 'Pencarian hybrid pengetahuan konstruksi',
+        parameters: [
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+          { name: 'intent', in: 'query', schema: { type: 'string', enum: ['general', 'planning', 'ahsp', 'cost', 'technical', 'project'] } },
+          { name: 'category', in: 'query', schema: { type: 'string' } },
+          { name: 'categories', in: 'query', schema: { type: 'array', items: { type: 'string' } } },
+          { name: 'doc_id', in: 'query', schema: { type: 'string' } },
+          { name: 'work_code', in: 'query', schema: { type: 'string' } },
+          { name: 'year', in: 'query', schema: { type: 'integer' } },
+          { name: 'location', in: 'query', schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 50 } },
+        ],
+        responses: { 200: { description: 'Hasil berperingkat + metadata sumber' }, 401: { description: 'Perlu login' }, 503: { description: 'Indeks belum dibangun' } },
+      },
+    },
+    '/api/knowledge/works/{code}': {
+      get: {
+        tags: ['Knowledge'], summary: 'Detail koefisien AHSP berdasarkan kode pekerjaan',
+        parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string', example: '1.1.1.1' } }],
+        responses: { 200: { description: 'Komponen tenaga kerja/bahan/peralatan' }, 404: { description: 'Kode tidak ditemukan' } },
+      },
+    },
+    '/api/knowledge/documents/{id}': {
+      get: {
+        tags: ['Knowledge'], summary: 'Dokumen pengetahuan lengkap + metadata sumber',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'OK' }, 404: { description: 'Tidak ditemukan' } },
+      },
+    },
+    '/api/knowledge/items': {
+      get: {
+        tags: ['Knowledge'], summary: 'Butir terstruktur (volume, harga, RAB, koefisien, parameter) untuk tool deterministik',
+        parameters: [
+          { name: 'category', in: 'query', schema: { type: 'string', enum: ['volume', 'price', 'ahsp', 'rab', 'rab_total', 'schedule', 'parameter'] } },
+          { name: 'sheet', in: 'query', schema: { type: 'string' } },
+          { name: 'work_code', in: 'query', schema: { type: 'string' } },
+          { name: 'price_code', in: 'query', schema: { type: 'string' } },
+          { name: 'name', in: 'query', schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 500 } },
+        ],
+        responses: { 200: { description: 'Daftar butir + atribut sumber' }, 401: { description: 'Perlu login' }, 422: { description: 'Filter wajib' } },
+      },
+    },
+    '/api/knowledge/categories': { get: { tags: ['Knowledge'], summary: 'Jumlah dokumen per kategori', responses: { 200: { description: 'OK' } } } },
+    '/api/knowledge/reload': { post: { tags: ['Knowledge'], summary: 'Muat ulang indeks (admin)', responses: { 200: { description: 'OK' }, 403: { description: 'Bukan admin' } } } },
+
     '/api/meta/agents': { get: { tags: ['Meta'], summary: 'Daftar agen & tools', security: [], responses: { 200: { description: 'OK' } } } },
     '/api/meta/tools': { get: { tags: ['Meta'], summary: 'Daftar tool', security: [], responses: { 200: { description: 'OK' } } } },
     '/api/meta/materials': { get: { tags: ['Meta'], summary: 'Katalog material', security: [], responses: { 200: { description: 'OK' } } } },

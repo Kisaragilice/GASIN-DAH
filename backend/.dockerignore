@@ -1,7 +1,10 @@
 node_modules
+models
 data
 uploads
 tmp-test-uploads
+knowledge/*.db
+knowledge/*.db-*
 .env
 .env.*
 *.log

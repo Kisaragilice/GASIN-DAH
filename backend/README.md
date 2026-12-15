@@ -120,7 +120,13 @@ Lihat detail di:
 | `GET` | `/api/notifications` | Notifikasi |
 | `GET` | `/api/dashboard` | Ringkasan dashboard pengguna |
 | `GET` | `/api/live` | Liveness ringan untuk Docker healthcheck |
-| `GET` | `/api/health` | Status DB + LLM |
+| `GET` | `/api/health` | Status DB + LLM + knowledge engine |
+| `GET` | `/api/knowledge/status` | Status indeks RAG (publik, tanpa path filesystem) |
+| `GET` | `/api/knowledge/search` | Pencarian hybrid pengetahuan konstruksi |
+| `GET` | `/api/knowledge/works/:code` | Koefisien AHSP terstruktur per kode |
+| `GET` | `/api/knowledge/documents/:id` | Dokumen pengetahuan + metadata sumber |
+| `GET` | `/api/knowledge/items` | Butir terstruktur (volume/harga/koefisien/durasi) |
+| `GET` | `/api/knowledge/categories` | Jumlah dokumen per kategori |
 | `GET` | `/api/docs` | Swagger UI |
 
 Semua respons memakai format:
@@ -164,7 +170,23 @@ npm test
 
 Test mencakup: health/auth guard, alur proyek → wizard → analisis → approval →
 budget → timeline, validasi 422, loop tool calling LLM dengan mock client,
-fallback saat output LLM tidak valid, dashboard, dan liveness check.
+fallback saat output LLM tidak valid, dashboard, liveness check, serta
+Construction Knowledge Engine (lookup kode AHSP, metadata, filter kategori,
+API search). Test knowledge memakai `EMBEDDING_PROVIDER=hash` sehingga tidak
+membutuhkan model/GPU.
+
+Knowledge Engine:
+
+```bash
+npm run knowledge:model     # unduh model embedding ke backend/models (sekali)
+npm run knowledge:snapshot  # snapshot data proyek dari ~/qwen-training (bila berubah)
+npm run knowledge:build     # bangun backend/data/knowledge.db
+npm run knowledge:eval      # evaluasi retrieval -> knowledge/eval-report.json
+npm run knowledge:eval -- --all --strip-code  # -> eval-report-semantic.json
+npm run knowledge:eval:project                # -> eval-report-project.json
+```
+
+Detail: [`docs/KNOWLEDGE_ENGINE.md`](../docs/KNOWLEDGE_ENGINE.md).
 
 ## Catatan Keamanan
 
