@@ -61,9 +61,18 @@ export const config = {
     model: process.env.AI_MODEL || 'qwen3.5-4b',
     temperature: num(process.env.AI_TEMPERATURE, 0.2),
     maxTokens: num(process.env.AI_MAX_TOKENS, 1200),
-    timeoutMs: num(process.env.AI_TIMEOUT_MS, 60000),
+    // GPU 8 GB (RX 6600 XT, gfx1032) menghasilkan ±10 token/detik. Default
+    // lama 60 s memutus narasi yang wajar; 180 s memberi ruang untuk ±1.700
+    // token termasuk prompt.
+    timeoutMs: num(process.env.AI_TIMEOUT_MS, 180000),
+    // Narasi dibatasi 6 kalimat: 220 token cukup dan memotong waktu generasi
+    // dari ±2 menit menjadi ±20 s.
+    narrationMaxTokens: num(process.env.AI_NARRATION_MAX_TOKENS, 220),
+    narrationTimeoutMs: num(process.env.AI_NARRATION_TIMEOUT_MS, 180000),
     maxSteps: num(process.env.AI_MAX_STEPS, 3),
-    analysisBudgetMs: num(process.env.ANALYSIS_BUDGET_MS, 90000),
+    // Batas total analisis harus menampung 4 narasi berurutan (±25-40 s
+    // masing-masing) ditambah perhitungan deterministik.
+    analysisBudgetMs: num(process.env.ANALYSIS_BUDGET_MS, 300000),
     mode: process.env.AGENT_MODE || 'auto', // auto | deterministic
     costInputPer1M: num(process.env.AI_COST_INPUT_PER_1M, 0),
     costOutputPer1M: num(process.env.AI_COST_OUTPUT_PER_1M, 0),

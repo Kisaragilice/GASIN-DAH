@@ -89,15 +89,24 @@ function recordCalculation(ctx, { step, kind, value, unit, status }) {
 async function runAgentWithNarration(agent, ctx, llm, deadline) {
   const output = await agent.fallback(ctx);
   for (const entry of output.specialist?.calculations || []) recordCalculation(ctx, entry);
-  const narration = await narrate({ specialist: agent.name, envelope: {
-    agent: agent.name,
-    status: output.status || 'complete',
-    summary: output.specialist?.summary || '',
-    result: output,
-    assumptions: output.assumptions || [],
-    missing_information: output.missing_information || [],
-    warnings: output.warnings || [],
-  }, llm });
+
+  // Periksa batas waktu SEBELUM memanggil model. Sebelumnya pemeriksaan ada
+  // setelah panggilan, jadi tidak pernah mencegah timeout pada agen terakhir:
+  // narasi yang sudah lewat anggaran tetap diminta dan memblokir analisis.
+  let narration;
+  if (Date.now() > deadline) {
+    narration = { narration: null, ok: false, skipped: false, error: null };
+  } else {
+    narration = await narrate({ specialist: agent.name, envelope: {
+      agent: agent.name,
+      status: output.status || 'complete',
+      summary: output.specialist?.summary || '',
+      result: output,
+      assumptions: output.assumptions || [],
+      missing_information: output.missing_information || [],
+      warnings: output.warnings || [],
+    }, llm });
+  }
 
   let mode = 'deterministic';
   let warning = null;
@@ -110,7 +119,7 @@ async function runAgentWithNarration(agent, ctx, llm, deadline) {
     // Kegagalan LLM selalu dilaporkan, bukan didiamkan: hasil tetap lengkap
     // tetapi penyebab narasi tidak ada harus terlihat.
     warning = `Narasi LLM gagal: ${narration.error}`;
-  } else if (Date.now() > deadline) {
+  } else {
     warning = 'Batas waktu analisis tercapai; narasi dilewati.';
   }
 

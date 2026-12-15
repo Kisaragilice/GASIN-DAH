@@ -35,7 +35,7 @@ export class LLMClient {
     return headers;
   }
 
-  async request(path, { method = 'GET', body } = {}) {
+  async request(path, { method = 'GET', body, timeoutMs } = {}) {
     if (!this.configured) throw new LLMError('AI_BASE_URL / AI_MODEL belum dikonfigurasi');
 
     let response;
@@ -44,10 +44,17 @@ export class LLMClient {
         method,
         headers: this.headers(),
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs ?? this.timeoutMs),
       });
     } catch (error) {
-      throw new LLMError(`Gagal menghubungi AI server: ${error.message}`, { cause: error });
+      // Timeout harus terbaca sebagai timeout, bukan "gagal menghubungi".
+      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      throw new LLMError(
+        timedOut
+          ? `AI server tidak merespons dalam ${Math.round((timeoutMs ?? this.timeoutMs) / 1000)} detik (timeout)`
+          : `Gagal menghubungi AI server: ${error.message}`,
+        { cause: error },
+      );
     }
 
     const text = await response.text();
@@ -102,7 +109,7 @@ export class LLMClient {
   /**
    * Satu panggilan chat completion. Mengembalikan message + usage mentah.
    */
-  async chat({ messages, tools, toolChoice = 'auto', temperature, maxTokens }) {
+  async chat({ messages, tools, toolChoice = 'auto', temperature, maxTokens, timeoutMs }) {
     const body = {
       model: this.model,
       messages,
@@ -116,7 +123,7 @@ export class LLMClient {
       body.tool_choice = toolChoice;
     }
 
-    const json = await this.request('/chat/completions', { method: 'POST', body });
+    const json = await this.request('/chat/completions', { method: 'POST', body, timeoutMs });
     const choice = json.choices?.[0];
     if (!choice?.message) {
       throw new LLMError('Respons AI tidak berisi choices[0].message', { body: json });

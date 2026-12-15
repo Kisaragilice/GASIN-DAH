@@ -297,6 +297,56 @@ Dua orkestrasi paralel dengan `narrate:true` masing-masing butuh ~63–85 detik
 (antre). UI harus terus menampilkan status berjalan; jangan menurunkan
 `AI_TIMEOUT_MS` di bawah ~120000 saat narasi aktif.
 
+### Perbaikan: narasi timeout (15 Des 2026, lanjutan)
+
+Gejala di UI: `Narasi LLM gagal: Gagal menghubungi AI server: The operation was
+aborted due to timeout`, lalu circuit breaker mematikan LLM untuk agen-agen
+berikutnya (`llm_disabled_after_error: true`).
+
+Penyebab terukur (bukan tebakan — diukur langsung ke service):
+
+| Pengukuran | Hasil |
+| --- | --- |
+| Throughput | ±10 token/detik (12,8 tok/s decode, diukur via `app.js` timing) |
+| Prefill prompt 3.353 token | 10,0 s |
+| Narasi sederhana (`max_tokens=220`) | 26,5 s, 127 token |
+| Generasi panjang (`max_tokens=768`) | 77 s, 389 token, `finish_reason: stop` |
+| Default lama | `AI_MAX_TOKENS=1200` tanpa batas narasi → ±120 s |
+
+Tiga cacat yang bertumpuk:
+
+1. **`narrate()` tidak mengirim `max_tokens`**, sehingga `AI_MAX_TOKENS=1200`
+   berlaku. Model 4B menulis ±1.200 token (≈120 s) padahal prompt narasi
+   meminta maksimal 6 kalimat.
+2. **`AI_TIMEOUT_MS=60000`** memutus panggilan itu di detik ke-60 → muncul
+   pesan "aborted due to timeout". `AbortSignal.timeout` melempar `TimeoutError`
+   yang oleh `LLMClient` diterjemahkan sebagai "Gagal menghubungi AI server",
+   menyesatkan ke arah masalah jaringan.
+3. **Deadline diperiksa setelah panggilan**, bukan sebelum. Narasi yang sudah
+   melewati `ANALYSIS_BUDGET_MS` tetap dijalankan, lalu peringatannya menimpa
+   peringatan yang benar.
+
+Perbaikan:
+
+- `narrate()` mengirim `maxTokens: AI_NARRATION_MAX_TOKENS` (default 220) dan
+  `timeoutMs: AI_NARRATION_TIMEOUT_MS` (default 180000); `chat()` meneruskan
+  `timeoutMs` per panggilan ke `request()`.
+- `LLMClient.request()` membedakan timeout dari kegagalan jaringan:
+  `AI server tidak merespons dalam N detik (timeout)`.
+- `runAgentWithNarration()` memeriksa deadline sebelum memanggil model.
+- Default naik: `AI_TIMEOUT_MS` 60 s → 180 s, `ANALYSIS_BUDGET_MS` 90 s → 300 s
+  (4 narasi berurutan).
+- Klien frontend: `ORCHESTRATOR_TIMEOUT_MS=420000` untuk `POST /api/orchestrator`
+  dan batas poll analisis 3 → 6 menit. Sebelumnya request UI putus di 60 s
+  walau backend masih sehat.
+
+Hasil sesudah perbaikan (orkestrasi nyata lewat `POST /api/orchestrator`,
+`narrate:true`, proyek 32): total 100 s, `house_planning` 191 token,
+`cost_estimation` 130 token, `quality_assurance` 136 token — ketiganya
+`llm.status` terisi tanpa timeout. `quality_assurance` ditandai
+`unverified_numbers` (model menyebut angka yang tidak ada di fakta), yang
+memang perilaku yang diinginkan: narasi ditandai, angka tetap dari tool.
+
 ## Keterbatasan
 
 1. Generasi lambat: ±20–40 s per jawaban di RX 6600 XT (gfx1032) karena

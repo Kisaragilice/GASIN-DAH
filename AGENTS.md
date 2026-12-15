@@ -126,6 +126,16 @@ disebut di bagian “Baca Dulu”.
   dengan dialog konfirmasi ketik-nama di UI. Test backend **179/179**;
   Playwright `frontend/e2e/planning.e2e.mjs` 4/4 + `orchestrator.e2e.mjs` 3/3
   lulus di 1440/768/390 px tanpa error console dan tanpa overflow.
+- **Perbaikan narasi timeout (15 Des 2026, lanjutan)**: `narrate()` kini
+  mengirim `maxTokens` (220) dan `timeoutMs` sendiri; sebelumnya
+  `AI_MAX_TOKENS=1200` membuat model 4B menulis ±1.200 token (±120 s) dan
+  diputus `AI_TIMEOUT_MS=60000` → "Gagal menghubungi AI server: ... aborted due
+  to timeout". `LLMClient` kini membedakan timeout dari gagal jaringan,
+  deadline analisis diperiksa sebelum memanggil model, default naik
+  (`AI_TIMEOUT_MS` 180 s, `ANALYSIS_BUDGET_MS` 300 s), dan klien frontend
+  memakai `ORCHESTRATOR_TIMEOUT_MS=420000` + poll analisis 6 menit. Terukur:
+  throughput ±10 token/detik; narasi 127 token = 26,5 s. Orkestrasi nyata 3
+  tahap dengan narasi selesai 100 s tanpa timeout. Test backend **181/181**.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan
@@ -531,7 +541,11 @@ tidak memanggil LLM asli.
     UI menyembunyikan jadwal dan menampilkan state "opsional dimatikan";
     aktivasi ulang lewat tombol di tab Timeline atau Edit data, lalu analisis
     ulang.
-16. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
+16. **Narasi lambat, bukan rusak**: RX 6600 XT menghasilkan ±10 token/detik
+    dan satu generasi serentak. Narasi 4 specialist butuh ±100 s. Jangan
+    menurunkan `AI_NARRATION_TIMEOUT_MS` di bawah ±120000; bila perlu jawaban
+    lebih cepat, matikan `narrate` dan pakai jalur deterministik.
+17. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
     lebar inline; jangan menambah inline script tanpa memperbarui CSP.
 
 ## Prioritas Pengembangan Berikutnya

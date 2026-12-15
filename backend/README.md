@@ -41,9 +41,11 @@ npm run seed
 | `AI_MODEL` | `qwen3.5-4b` | Harus sama dengan `id` dari `GET /v1/models` |
 | `AI_TEMPERATURE` | `0.2` | Rendah agar tool calling stabil |
 | `AI_MAX_TOKENS` | `1200` | Batas output per panggilan |
-| `AI_TIMEOUT_MS` | `60000` | Timeout per panggilan LLM |
+| `AI_TIMEOUT_MS` | `180000` | Timeout per panggilan LLM |
+| `AI_NARRATION_MAX_TOKENS` | `220` | Batas token narasi (maks. 6 kalimat) |
+| `AI_NARRATION_TIMEOUT_MS` | `180000` | Timeout khusus panggilan narasi |
 | `AI_MAX_STEPS` | `3` | Maksimum langkah tool per agen |
-| `ANALYSIS_BUDGET_MS` | `90000` | Batas total waktu LLM per analisis |
+| `ANALYSIS_BUDGET_MS` | `300000` | Batas total waktu analisis (4 narasi berurutan) |
 | `AGENT_MODE` | `auto` | `auto` (LLM + fallback) atau `deterministic` (tanpa LLM) |
 | `AI_COST_*_PER_1M` | `0` | Isi 0 untuk model lokal |
 

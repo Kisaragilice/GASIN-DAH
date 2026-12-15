@@ -12,7 +12,7 @@ const { getKnowledgeEngine } = await import('../src/knowledge/retrieve.js');
 const {
   runHousePlanning, runCostEstimation, runBudgetOptimization, runQualityAssurance,
   SPECIALISTS, SPECIALIST_STATUS, specialistEnvelopeSchema,
-  verifyNarrationNumbers, SEVERITY, buildNarrationFacts, NARRATION_LIMITS,
+  verifyNarrationNumbers, SEVERITY, buildNarrationFacts, NARRATION_LIMITS, narrate,
 } = await import('../src/ai/specialists/index.js');
 const { closeDb, getDb } = await import('../src/db.js');
 
@@ -384,6 +384,59 @@ test('payload sangat besar tetap dipotong sampai di bawah batas', () => {
   };
   const serialized = JSON.stringify(buildNarrationFacts(envelope));
   assert.ok(serialized.length <= NARRATION_LIMITS.maxChars);
+});
+
+test('narrate memakai batas token ringkas dan timeout khusus narasi', async () => {
+  // Audit 15 Des (lanjutan): tanpa `max_tokens`, model 4B di GPU 8 GB
+  // menghasilkan narasi panjang (>1200 token, ±10 token/detik) sehingga
+  // panggilan melewati AI_TIMEOUT_MS=60000 dan berakhir
+  // "Gagal menghubungi AI server: ... aborted due to timeout".
+  const seen = {};
+  const spyLlm = {
+    model: 'spy',
+    async chat({ maxTokens, timeoutMs }) {
+      seen.maxTokens = maxTokens;
+      seen.timeoutMs = timeoutMs;
+      return { message: { role: 'assistant', content: 'Ringkasan.' }, usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } };
+    },
+  };
+
+  const result = await narrate({
+    specialist: 'cost_estimation',
+    envelope: { agent: 'cost_estimation', status: 'complete', summary: 'x', result: {} },
+    llm: spyLlm,
+  });
+
+  assert.equal(result.narration, 'Ringkasan.');
+  assert.ok(seen.maxTokens > 0 && seen.maxTokens <= 512, `max_tokens narasi harus kecil, dapat ${seen.maxTokens}`);
+  assert.ok(seen.timeoutMs > 0, 'timeout narasi harus eksplisit');
+});
+
+test('timeout LLM dilaporkan sebagai timeout, bukan kegagalan koneksi', async () => {
+  const { LLMClient } = await import('../src/ai/llm.js');
+  const client = new LLMClient({ baseUrl: 'http://127.0.0.1:1/v1', model: 'x', timeoutMs: 50 });
+
+  // Server yang menggantung: tidak pernah membalas sampai timeout.
+  const http = await import('node:http');
+  const hanging = http.createServer(() => {});
+  await new Promise((resolve) => { hanging.listen(0, '127.0.0.1', resolve); });
+  try {
+    const slow = new LLMClient({
+      baseUrl: `http://127.0.0.1:${hanging.address().port}/v1`,
+      model: 'x',
+      timeoutMs: 150,
+    });
+    await assert.rejects(() => slow.chat({ messages: [{ role: 'user', content: 'hai' }] }), (error) => {
+      assert.match(error.message, /timeout/i);
+      assert.doesNotMatch(error.message, /fetch failed/i);
+      return true;
+    });
+  } finally {
+    hanging.closeAllConnections?.();
+    await new Promise((resolve) => hanging.close(resolve));
+  }
+  // Client tetap valid walau tidak terpakai.
+  assert.ok(client.configured);
 });
 
 test('inference service mati: specialist tetap lengkap dengan status yang benar', async () => {

@@ -1,4 +1,4 @@
-import { API_BASE, REQUEST_TIMEOUT_MS } from './config.js';
+import { API_BASE, ORCHESTRATOR_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from './config.js';
 import { clearSession, getToken, getUser, setSession, setUser } from './state/session.js';
 import type {
   AgentMeta,
@@ -165,8 +165,14 @@ export const api = {
   estimateBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab: Analysis['rab_estimate'] }>(`/projects/${projectId}/budget/estimate`, { method: 'POST' }),
   optimizeBudget: (projectId: number) => request<Analysis['optimization']>(`/projects/${projectId}/budget/optimization`, { method: 'POST' }),
   // Fase 6 — AI Orchestrator. Angka tetap dari construction tools di backend.
+  // Narasi LLM berjalan sinkron (4 specialist × ±25 s di GPU 8 GB), jadi
+  // request ini tidak boleh memakai timeout default 60 s.
   runOrchestrator: (projectId: number, body: OrchestratorRequest) =>
-    request<OrchestratorResult>(`/orchestrator/${projectId}`, { method: 'POST', body }),
+    request<OrchestratorResult>(`/orchestrator/${projectId}`, {
+      method: 'POST',
+      body,
+      timeout: ORCHESTRATOR_TIMEOUT_MS,
+    }),
   orchestratorHistory: (projectId: number, limit = 10) =>
     request<OrchestratorRunSummary[]>(`/orchestrator/${projectId}/history${queryString({ limit })}`),
 

@@ -187,7 +187,10 @@ rumah-tumbuh.example.com {
 | `AI_API_KEY` | kosong (atau token bila `INFERENCE_API_TOKEN` diisi) | sama |
 | `AI_MODEL` | `qwen3.5-4b-pupr-lora` | sama (harus cocok `/v1/models`) |
 | `AGENT_MODE` | `auto` | `auto` (fallback aman) |
-| `ANALYSIS_BUDGET_MS` | `90000` | `90000` atau `30000` untuk demo cepat |
+| `AI_TIMEOUT_MS` | `180000` | `180000`; jangan di bawah ±120000 saat narasi aktif |
+| `AI_NARRATION_MAX_TOKENS` | `220` | `220`; naikkan hanya bila prompt narasi memanjang |
+| `AI_NARRATION_TIMEOUT_MS` | `180000` | `180000` |
+| `ANALYSIS_BUDGET_MS` | `300000` | `300000` (4 narasi berurutan), `30000` untuk demo tanpa narasi |
 
 Mode `deterministic` melewati LLM dan menyelesaikan analisis dalam hitungan
 detik; berguna saat inference service sedang mati.

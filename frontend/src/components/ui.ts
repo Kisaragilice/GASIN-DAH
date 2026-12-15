@@ -157,7 +157,9 @@ export async function runAnalysisFlow(projectId: number, onProgress?: (analysis:
   const release = onRouteCleanup(() => { cancelled = true; });
   try {
     await api.analyze(projectId, { mode: 'auto' });
-    const deadline = Date.now() + 180000;
+    // Analisis `auto` memanggil LLM per agen (±25 s masing-masing di GPU 8 GB)
+    // plus perhitungan deterministik, jadi batas 3 menit terlalu ketat.
+    const deadline = Date.now() + 360000;
     while (Date.now() < deadline) {
       await new Promise((resolve) => window.setTimeout(resolve, 2000));
       if (cancelled) throw new AnalysisCancelledError();
@@ -172,7 +174,7 @@ export async function runAnalysisFlow(projectId: number, onProgress?: (analysis:
       if (onProgress) onProgress(analysis);
       if (!['queued', 'running'].includes(analysis.status)) return analysis;
     }
-    throw new Error('Analisis melewati batas waktu 3 menit. Buka halaman AI Agents untuk memeriksa status.');
+    throw new Error('Analisis melewati batas waktu 6 menit. Buka halaman AI Agents untuk memeriksa status.');
   } finally {
     release();
   }

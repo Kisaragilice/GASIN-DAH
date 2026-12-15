@@ -301,7 +301,7 @@ export function buildNarrationFacts(envelope, limits = NARRATION_LIMITS) {
 }
 
 export async function narrate({ specialist, envelope, llm, timeoutMs } = {}) {
-  const client = llm || new LLMClient({ timeoutMs: timeoutMs ?? config.ai.timeoutMs });
+  const client = llm || new LLMClient({ timeoutMs: timeoutMs ?? config.ai.narrationTimeoutMs });
   const facts = buildNarrationFacts(envelope);
 
   // Client yang diinjeksi eksplisit (test/mock) tidak punya getter
@@ -318,6 +318,10 @@ export async function narrate({ specialist, envelope, llm, timeoutMs } = {}) {
         { role: 'user', content: `Fakta hasil sistem (JSON):\n${JSON.stringify(facts)}\n\nTulis penjelasan singkat untuk pengguna.` },
       ],
       temperature: config.ai.temperature,
+      // Prompt narasi sengaja pendek (maks. 6 kalimat). Tanpa batas token,
+      // model 4B di GPU 8 GB butuh >60 s dan memicu timeout.
+      maxTokens: config.ai.narrationMaxTokens,
+      timeoutMs: timeoutMs ?? config.ai.narrationTimeoutMs,
     });
 
     const narration = String(completion.message.content || '').trim() || null;
