@@ -86,6 +86,19 @@ disebut di bagian “Baca Dulu”.
   judul); tahun harga tidak tercatat; 31,8% baris AHSP sumber harga
   satuannya tidak konsisten dengan komponen (dilaporkan sebagai
   `SOURCE_PRICE_INCONSISTENT`, bukan diperbaiki).
+- **Perbaikan RAB konstan (15 Des 2026)**: `cost_estimation` tanpa `items`
+  memakai 72 baris RAB proyek referensi **beserta volumenya**, sehingga setiap
+  proyek menghasilkan Rp1.914.768.000 (dilaporkan pemilik: ruko 4 lantai dan
+  2 lantai sama). Modul baru `backend/src/construction/takeoff.js` menurunkan
+  volume dari data proyek (luas bangunan, lantai, lahan, kamar mandi, ruang);
+  `pipeline.js` meneruskan `project` ke tahap biaya dan `baseline_items`
+  bervolume ke optimasi; `legacy.js` memakai take-off pada jalur analisis UI.
+  Pekerjaan struktural memakai varian per lantai (`perFloor`,
+  `perAboveGround`); tangga dilewati untuk 1 lantai. Tanpa luas bangunan,
+  volume referensi tetap dipakai tetapi diberi peringatan dan
+  `volume_source: reference_catalog`. Bukti: 120 m2 2 lantai Rp1.294.365.000
+  vs 4 lantai Rp1.664.976.000. Test backend **184/184**. Detail di
+  `docs/DETERMINISTIC_TOOLS.md` bagian "Take-off volume proyek".
 - **Fase 5 selesai (15 Des 2026)**: `backend/src/ai/pipeline.js` +
   `routes/orchestrator.js` (`POST /api/orchestrator/:projectId`, riwayat
   percakapan di tabel `orchestrator_runs`). Orkestrasi deterministik: pilih
@@ -545,7 +558,12 @@ tidak memanggil LLM asli.
     dan satu generasi serentak. Narasi 4 specialist butuh ±100 s. Jangan
     menurunkan `AI_NARRATION_TIMEOUT_MS` di bawah ±120000; bila perlu jawaban
     lebih cepat, matikan `narrate` dan pakai jalur deterministik.
-17. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
+17. **Take-off RAB memakai rasio untuk pekerjaan tanpa rumus geometri.**
+    Galian, poer, sloof, kolom, dan balok diskalakan dari volume RAB referensi
+    (184,5 m2) ke luas proyek; jenis pondasi mengikuti referensi karena data
+    proyek tidak memuat desain pondasi. `quality_mix` (hemat/standar/premium)
+    **belum** mengubah harga satuan — belum ada pemetaan ke kode AHSP lain.
+18. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
     lebar inline; jangan menambah inline script tanpa memperbarui CSP.
 
 ## Prioritas Pengembangan Berikutnya

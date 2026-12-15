@@ -207,12 +207,25 @@ export interface RabBreakdown {
   [key: string]: number | undefined;
 }
 
-export interface RabEstimate {
+export interface RabTakeoff {
   building_area: number;
+  floors: number;
+  scale_vs_reference: number;
+  lines_derived: number;
+  lines_skipped: number;
+  skipped: { wbs_code: string; reason: string }[];
+}
+
+export interface RabEstimate {
+  building_area: number | null;
   total_estimate: number;
   breakdown: RabBreakdown;
   items: RabItem[];
   assumptions?: string[];
+  warnings?: string[];
+  /** `project_takeoff` = volume dari data proyek; `reference_catalog` = RAB acuan. */
+  volume_source?: 'project_takeoff' | 'reference_catalog' | null;
+  takeoff?: RabTakeoff | null;
   confidence?: number;
 }
 

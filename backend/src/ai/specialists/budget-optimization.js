@@ -30,9 +30,23 @@ const scenarioSchema = z.object({
   risk_note: z.string().max(500).optional(),
 }).strict();
 
+const baselineDetailSchema = z.object({
+  wbs_code: z.string().trim().min(1).max(32),
+  work_code: z.string().trim().min(1).max(64).optional().nullable(),
+  name: z.string().max(160).optional().nullable(),
+  volume: z.number().positive().max(1e6),
+  unit: z.string().trim().min(1).max(16).optional().nullable(),
+}).strict();
+
 export const budgetOptimizationInputSchema = z.object({
   /** Jika kosong: seluruh katalog jadi baseline. */
   baseline_items: z.array(z.string().trim().min(1).max(32)).optional(),
+  /**
+   * Baseline lengkap dengan volume hasil take-off proyek. Dipakai lebih dulu
+   * daripada `baseline_items` agar optimasi memakai RAB yang sama dengan
+   * tahap biaya, bukan volume katalog referensi.
+   */
+  baseline_details: z.array(baselineDetailSchema).max(200).optional(),
   scenarios: z.array(scenarioSchema).max(20).optional(),
   budget_limit: z.number().positive().max(1e15).optional(),
   /** Jumlah baris biaya terbesar yang dilaporkan. */
@@ -105,7 +119,27 @@ export async function computeBudgetOptimization(input = {}, { db } = {}) {
   }
 
   /* ----------------------------- baseline ---------------------------- */
-  const baseline = buildItems(catalog, input.baseline_items);
+  // Baseline: volume hasil take-off proyek bila tersedia; jika tidak, volume
+  // katalog referensi (dan itu dilaporkan agar tidak disalahartikan).
+  const baseline = Array.isArray(input.baseline_details) && input.baseline_details.length > 0
+    ? {
+      items: input.baseline_details.map((item) => ({
+        work_code: item.work_code ?? null,
+        wbs_code: item.wbs_code,
+        name: item.name ?? null,
+        volume: item.volume,
+        unit: item.unit ?? null,
+      })),
+      missingCodes: [],
+      source: 'project_takeoff',
+    }
+    : { ...buildItems(catalog, input.baseline_items), source: 'reference_catalog' };
+  if (baseline.source === 'reference_catalog') {
+    warnings.push(
+      'Baseline optimasi memakai volume RAB referensi karena volume proyek belum tersedia; '
+      + 'jalankan tahap biaya lebih dulu agar skenario memakai RAB proyek.',
+    );
+  }
   if (baseline.missingCodes.length > 0) {
     missing.push(`Baseline tidak memuat WBS: ${baseline.missingCodes.join(', ')}.`);
   }

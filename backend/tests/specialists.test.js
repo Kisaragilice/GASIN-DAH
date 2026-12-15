@@ -136,6 +136,60 @@ test('cost estimation: RAB dihitung dari katalog nyata', async () => {
   assert.ok(result.assumptions.some((item) => /tidak tercatat/i.test(item)));
 });
 
+test('cost estimation: volume pekerjaan mengikuti data proyek, bukan RAB referensi', async () => {
+  // Regresi 15 Des 2026: setiap proyek mengembalikan Rp1.914.768.000 karena
+  // take-off tidak ada dan volume 72 baris RAB gedung sekolah dipakai apa
+  // adanya. Proyek ruko 2 lantai dan 4 lantai harus menghasilkan RAB berbeda.
+  const two = await runCostEstimation({
+    input: { project: { building_area: 120, floors: 2, land_area: 150 } }, narrate: false, db,
+  });
+  const four = await runCostEstimation({
+    input: { project: { building_area: 120, floors: 4, land_area: 150 } }, narrate: false, db,
+  });
+
+  assert.equal(two.result.volume_source, 'project_takeoff');
+  assert.ok(two.result.total > 0);
+  assert.notEqual(two.result.total, four.result.total,
+    'jumlah lantai harus mengubah RAB');
+  assert.ok(four.result.total > two.result.total,
+    'bangunan 4 lantai seharusnya lebih mahal dari 2 lantai untuk luas yang sama');
+  // Total RAB referensi yang lama tidak boleh muncul lagi.
+  assert.notEqual(two.result.total, 1914768000);
+
+  // Setiap baris membawa asal volume agar dapat diperiksa pengguna.
+  assert.ok(two.result.lines.every((line) => line.volume_basis),
+    'setiap baris take-off wajib menyebut basis volume');
+  // Bangunan 1 lantai tidak memerlukan tangga: barisnya dilewati dan
+  // dilaporkan, bukan diberi volume nol.
+  const single = await runCostEstimation({
+    input: { project: { building_area: 100, floors: 1 } }, narrate: false, db,
+  });
+  assert.ok(single.result.takeoff.lines_skipped > 0,
+    'baris yang tidak berlaku untuk proyek ini harus dilewati dan dilaporkan');
+  assert.ok(single.result.takeoff.skipped.every((entry) => entry.reason),
+    'setiap baris yang dilewati wajib menyebut alasannya');
+  assert.ok(single.result.takeoff.skipped.some((entry) => /tangga/i.test(entry.reason)));
+});
+
+test('cost estimation: luas bangunan mengubah RAB pada lantai yang sama', async () => {
+  const small = await runCostEstimation({
+    input: { project: { building_area: 80, floors: 1 } }, narrate: false, db,
+  });
+  const large = await runCostEstimation({
+    input: { project: { building_area: 160, floors: 1 } }, narrate: false, db,
+  });
+  assert.notEqual(small.result.total, large.result.total);
+  assert.ok(large.result.total > small.result.total * 1.5,
+    'dua kali luas bangunan harus menaikkan RAB secara proporsional');
+});
+
+test('cost estimation: tanpa luas bangunan, RAB referensi dinyatakan terbuka', async () => {
+  const result = await runCostEstimation({ input: {}, narrate: false, db });
+  assert.equal(result.result.volume_source, 'reference_catalog');
+  assert.ok(result.warnings.some((item) => /TIDAK dapat\s+disesuaikan|tidak dapat disesuaikan/i.test(item)),
+    'pemakaian volume referensi wajib diperingatkan');
+});
+
 test('cost estimation: PPN diambil dari parameter sumber (11%), bukan dikarang', async () => {
   const result = await runCostEstimation({ input: { apply_tax: true }, narrate: false, db });
   assert.equal(result.result.tax_rate, 0.11);

@@ -50,6 +50,42 @@ function projectInputs(project) {
 }
 
 /**
+ * Data proyek untuk take-off RAB.
+ *
+ * Tanpa ini, RAB proyek 1 lantai 80 m2 dan ruko 4 lantai menghasilkan total
+ * yang sama, karena `computeCostEstimation({})` memakai volume RAB referensi.
+ * Luas bangunan diambil dari override (hasil analisis) atau diturunkan dari
+ * lahan × lantai; `null` berarti luas tidak diketahui.
+ */
+export function projectTakeoffInput(project, buildingAreaOverride = null) {
+  const inputs = projectInputs(project);
+  const area = Number(buildingAreaOverride) > 0 ? Number(buildingAreaOverride) : null;
+  if (!area) return null;
+  const rooms = Array.isArray(inputs.building.rooms) ? inputs.building.rooms : null;
+  return {
+    building_area: round(area, 2),
+    floors: inputs.floors,
+    land_area: inputs.landArea,
+    ...(Number(inputs.land.length) > 0 && Number(inputs.land.width) > 0
+      ? { length: Number(inputs.land.length), width: Number(inputs.land.width) }
+      : {}),
+    bathrooms: inputs.bathrooms,
+    ...(rooms && rooms.length > 0
+      ? {
+        rooms: rooms.map((room) => ({
+          type: String(room.type || room.key || 'ruang'),
+          count: Math.max(1, Number(room.count) || 1),
+          ...(Number(room.area) > 0 ? { area: Number(room.area) } : {}),
+        })),
+      }
+      : {}),
+    ...(Number(inputs.building.ceiling_height_m) > 0
+      ? { ceiling_height: Number(inputs.building.ceiling_height_m) }
+      : {}),
+  };
+}
+
+/**
  * Sumber `knowledge.db` untuk jalur lama. Orkestrator tidak menyediakannya,
  * jadi dibuka lewat knowledge engine singleton.
  */
@@ -239,6 +275,9 @@ export function toLegacyCostEstimate(envelope) {
   return {
     agent: 'cost_estimation',
     status: envelope.status,
+    // Luas bangunan yang dipakai take-off. Sebelumnya field ini hanya terisi
+    // bila pemanggil memberi override, sehingga UI menampilkan 0 m2.
+    building_area: result.takeoff?.building_area ?? null,
     total_estimate: result.grand_total ?? result.total ?? null,
     subtotal_calculated: result.subtotal_calculated ?? null,
     breakdown,
@@ -250,6 +289,11 @@ export function toLegacyCostEstimate(envelope) {
     price_year: null,
     price_note: 'Harga proyek referensi; tahun berlaku tidak tercatat, bukan harga pasar terkini.',
     counts: result.counts ?? null,
+    // Dari mana volume berasal. `project_takeoff` = RAB milik proyek ini;
+    // `reference_catalog` = volume RAB gedung sekolah referensi (total tidak
+    // bergantung pada proyek pengguna).
+    volume_source: result.volume_source ?? null,
+    takeoff: result.takeoff ?? null,
     source_inconsistent: result.source_inconsistent ?? 0,
     assumptions: envelope.assumptions,
     missing_information: envelope.missing_information,
@@ -275,7 +319,11 @@ export function toLegacyCostEstimate(envelope) {
 export async function computeCostEstimate(project, callTool, buildingAreaOverride) {
   void callTool; // sengaja tidak dipakai: angka tidak lagi dari kalkulator seed
   const db = await getKnowledgeDb();
-  const envelope = await computeCostEstimation({}, { db });
+  const takeoff = projectTakeoffInput(project, buildingAreaOverride);
+  const envelope = await computeCostEstimation(
+    takeoff ? { project: takeoff } : {},
+    { db },
+  );
 
   const legacy = toLegacyCostEstimate(envelope);
   if (Number(buildingAreaOverride) > 0) {
@@ -285,7 +333,14 @@ export async function computeCostEstimate(project, callTool, buildingAreaOverrid
 }
 
 async function costEstimationAgent(ctx) {
-  const envelope = await computeCostEstimation({ apply_tax: false }, { db: await getKnowledgeDb() });
+  // Luas bangunan diambil dari hasil House Planning pada analisis yang sama
+  // (`ctx.facts.house.building_area`), supaya RAB memakai volume proyek.
+  const area = Number(ctx?.facts?.house?.building_area) || null;
+  const takeoff = ctx?.project ? projectTakeoffInput(ctx.project, area) : null;
+  const envelope = await computeCostEstimation(
+    { apply_tax: false, ...(takeoff ? { project: takeoff } : {}) },
+    { db: await getKnowledgeDb() },
+  );
   return toLegacyCostEstimate(envelope);
 }
 

@@ -177,6 +177,67 @@ mengirim `wbs_code` per baris:
 `calculated_total`, `difference`, `difference_pct`, dan status per baris.
 Tanpa `wbs_code`, hasilnya `NO_SOURCE_ROW` — bukan dianggap cocok.
 
+### Take-off volume proyek (`takeoff.js` → `deriveTakeoff`)
+
+**Masalah yang diperbaiki (15 Des 2026).** `computeCostEstimation()` tanpa
+`items` memakai 72 baris RAB proyek referensi (gedung sekolah Bandar Lampung)
+**beserta volumenya**. Akibatnya setiap proyek — rumah 1 lantai 80 m2 maupun
+ruko 4 lantai — menghasilkan total yang sama persis **Rp1.914.768.000**.
+Volume bukan data proyek; itu data gedung sekolah.
+
+**Perbaikan.** `deriveTakeoff()` menurunkan volume per baris dari data proyek:
+
+| Sumber volume | Contoh baris | Rumus |
+| --- | --- | --- |
+| geometri proyek | dinding (`1.5.1`), plesteran, acian, atap, plafon, lantai | keliling × tinggi × lantai − bukaan |
+| jumlah unit | kloset, kran, pintu, kusen, titik lampu | jumlah kamar mandi / pintu / titik |
+| rasio volume referensi | galian, poer, sloof, kolom, balok, ring balok | `volume_sumber × (luas_proyek / 184,5 m2)` |
+
+Rasio referensi dipakai **hanya** untuk pekerjaan yang volumenya tidak punya
+rumus geometri sederhana (kedalaman galian, dimensi poer), dan selalu
+dinyatakan sebagai asumsi terbuka di `assumptions` + basis per baris.
+
+Kontrak hasil take-off:
+
+```json
+{
+  "items": [{ "wbs_code": "1.5.1", "volume": 106.4, "basis": "...", "formula": "..." }],
+  "skipped": [{ "wbs_code": "1.4.13", "reason": "bangunan satu lantai tidak memerlukan tangga" }],
+  "assumptions": ["..."],
+  "scale": 0.49
+}
+```
+
+**Jumlah lantai benar-benar mengubah biaya.** Pekerjaan struktural memakai
+varian per lantai:
+
+- `perFloor` (kolom `1.4.4`–`1.4.6`, ring balok `1.6.1`–`1.6.3`): volume
+  per lantai × jumlah lantai.
+- `perAboveGround` (balok `1.4.7`–`1.4.9`, plat `1.4.10`–`1.4.12`): volume
+  per lantai × (lantai − 1).
+- Tangga (`1.4.13`–`1.4.16`): dilewati untuk bangunan 1 lantai, dengan alasan.
+
+Terverifikasi (test + uji API): ruko 120 m2 2 lantai **Rp1.294.365.000** vs
+4 lantai **Rp1.664.976.000**; rumah 1 lantai 80 m2 **Rp758.022.000** vs 160 m2
+**Rp1.485.020.000**. Total lama Rp1.914.768.000 tidak lagi muncul untuk proyek
+yang punya luas bangunan.
+
+Bila `building_area` tidak tersedia, specialist **tidak** diam-diam memakai
+volume referensi: hasil diberi `volume_source: "reference_catalog"` dan
+peringatan eksplisit. UI menampilkan peringatan itu di tab RAB.
+
+**Batasan take-off.**
+
+1. Bentuk tapak dianggap persegi bila panjang/lebar tidak diisi (asumsi
+   terbuka, dipakai untuk keliling bangunan).
+2. Tinggi dinding 3,2 m bila `ceiling_height_m` kosong.
+3. Jenis pondasi (termasuk tiang pancang) mengikuti proyek referensi; data
+   proyek tidak memuat desain pondasi.
+4. Rasio skala di luar 0,3x–4x dari luas referensi memunculkan peringatan.
+5. `quality_mix` **belum** mengubah harga satuan: kualitas memilih pekerjaan
+   lain di katalog hanya bila kode AHSP alternatifnya tersedia (belum ada
+   pemetaan hemat/standar/premium).
+
 ## Aturan satuan
 
 `backend/src/construction/units.js`:
@@ -336,3 +397,8 @@ Angka uji sintetis dibedakan dari data sumber. Dataset sumber tidak diubah.
    harga kota+tahun (prioritas berikutnya).
 7. **Belum terhubung ke 15 tool agen lama** (`ai/tools.js`). Modul ini adalah
    mesin angka; integrasinya ke agen adalah pekerjaan Fase 4.
+8. **Take-off tetap memakai rasio referensi untuk pekerjaan tanpa rumus
+   geometri.** Rasio ini asumsi, bukan desain struktur: volume galian/poer
+   proyek nyata hanya akurat setelah desain pondasi tersedia.
+9. **`quality_mix` belum memetakan ke kode AHSP berbeda.** Kualitas
+   hemat/standar/premium belum mengubah harga satuan di RAB.

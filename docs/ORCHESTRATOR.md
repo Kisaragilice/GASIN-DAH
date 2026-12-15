@@ -43,7 +43,8 @@ quality_assurance`, karena hasil tahap sebelumnya menjadi input tahap berikutnya
 ```text
 house_planning    -> context.planning  (building_area, land_area, rooms, floors)
 cost_estimation   -> context.cost      (lines, total, grand_total)
-                  -> context.baseline_wbs (WBS yang berhasil dihitung)
+                  -> context.baseline_items (WBS + volume + kode AHSP terhitung)
+                  -> context.baseline_wbs  (daftar WBS, untuk pemanggil lama)
 budget_optimization -> context.optimization
 quality_assurance <- context.planning + context.cost
                      claims dibuat dari cost.lines agar QA memverifikasi
@@ -52,6 +53,12 @@ quality_assurance <- context.planning + context.cost
 
 Konteks disimpan di kolom `orchestrator_runs.context` (JSON) sehingga
 percakapan lanjutan dapat memuatnya.
+
+`baseline_items` membawa volume hasil take-off proyek (bukan hanya kode WBS).
+Tanpa volume, tahap optimasi jatuh kembali ke volume katalog referensi
+sehingga baseline-nya berbeda dari RAB yang baru dihitung. Bila
+`baseline_details` tidak tersedia, specialist optimasi memperingatkan bahwa
+baseline memakai volume referensi.
 
 ## 4. API
 

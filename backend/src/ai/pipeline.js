@@ -133,6 +133,61 @@ function buildContext(project, previous) {
 }
 
 /**
+ * Susun data proyek untuk take-off RAB.
+ *
+ * Luas bangunan diambil dari hasil house_planning bila ada (dihitung dari
+ * program ruang), lalu dari luas lahan/tapak, lalu dari denah × lantai.
+ * Tidak ada luas yang dikarang: bila semuanya kosong, `null` dikembalikan
+ * dan specialist melaporkan bahwa RAB hanya bisa memakai volume referensi.
+ */
+function buildTakeoffProject(context) {
+  const project = context.project || {};
+  const land = project.land_info || {};
+  const building = project.building_requirements || {};
+  const planning = context.planning || {};
+
+  const floors = Number(building.floors) || Number(planning.floors) || 1;
+  const landArea = Number(land.area)
+    || (Number(land.length) > 0 && Number(land.width) > 0
+      ? Number(land.length) * Number(land.width)
+      : null);
+
+  // Luas bangunan: hasil planning paling akurat (dari program ruang).
+  const buildingArea = Number(planning.building_area)
+    || (Number(landArea) ? Number(landArea) * 0.6 * floors : null);
+
+  if (!buildingArea) return null;
+
+  const bathrooms = Number(building.bathrooms)
+    || (Array.isArray(building.rooms)
+      ? building.rooms
+        .filter((room) => /mandi|wc|toilet|bath/i.test(`${room.key || ''} ${room.type || ''} ${room.label || ''}`))
+        .reduce((sum, room) => sum + (Number(room.count) || 1), 0)
+      : null)
+    || null;
+
+  return {
+    building_area: Number(Number(buildingArea).toFixed(2)),
+    floors,
+    ...(Number(landArea) ? { land_area: Number(landArea) } : {}),
+    ...(Number(land.length) > 0 && Number(land.width) > 0
+      ? { length: Number(land.length), width: Number(land.width) }
+      : {}),
+    ...(bathrooms ? { bathrooms } : {}),
+    ...(Array.isArray(building.rooms) && building.rooms.length > 0
+      ? {
+        rooms: building.rooms.map((room) => ({
+          type: String(room.type || room.key || 'ruang'),
+          count: Number(room.count) || 1,
+          ...(Number(room.area) > 0 ? { area: Number(room.area) } : {}),
+        })),
+      }
+      : {}),
+    ...(Number(building.ceiling_height_m) > 0 ? { ceiling_height: Number(building.ceiling_height_m) } : {}),
+  };
+}
+
+/**
  * Terjemahkan konteks proyek -> input tiap specialist.
  * Rantai: planning.rooms -> cost.items; cost.lines -> optimization baseline.
  */
@@ -153,24 +208,31 @@ function buildStageInput(stage, context, overrides = {}) {
   }
 
   if (stage === 'cost_estimation') {
-    // Pekerjaan yang dihitung dari program ruang bila tersedia; jika tidak,
-    // seluruh katalog (dengan volume sumber) seperti perilaku Fase 4.
+    // Volume pekerjaan diturunkan dari data proyek + program ruang hasil
+    // house_planning. Tanpa `project`, specialist memakai volume RAB
+    // referensi (perilaku lama) — dan itu dilaporkan sebagai peringatan,
+    // karena totalnya tidak lagi bergantung pada proyek pengguna.
     const items = Array.isArray(overrides.items) ? overrides.items : undefined;
+    const takeoffProject = buildTakeoffProject(context);
     return {
       budget_limit: Number(project.budget_limit) || undefined,
+      ...(takeoffProject ? { project: takeoffProject } : {}),
       ...overrides,
       ...(items ? { items } : {}),
     };
   }
 
   if (stage === 'budget_optimization') {
-    const cost = context.cost || {};
-    const baselineItems = Array.isArray(context.baseline_wbs) && context.baseline_wbs.length > 0
+    const detailed = Array.isArray(context.baseline_items) && context.baseline_items.length > 0
+      ? context.baseline_items
+      : undefined;
+    const codes = Array.isArray(context.baseline_wbs) && context.baseline_wbs.length > 0
       ? context.baseline_wbs
       : undefined;
     return {
       budget_limit: Number(project.budget_limit) || undefined,
-      baseline_items: baselineItems,
+      ...(detailed ? { baseline_details: detailed } : {}),
+      ...(!detailed && codes ? { baseline_items: codes } : {}),
       ...overrides,
     };
   }
@@ -245,11 +307,21 @@ export async function runPipeline({
       }[stage];
       state[key] = envelope.result;
 
-      // Bawa identitas pekerjaan terhitung agar tahap berikutnya konsisten.
+      // Bawa pekerjaan terhitung BESERTA volumenya agar tahap berikutnya
+      // memakai RAB yang sama. Sebelumnya hanya kode WBS yang diteruskan,
+      // sehingga optimasi anggaran jatuh kembali ke volume katalog dan
+      // baseline-nya berbeda dari RAB proyek.
       if (stage === 'cost_estimation' && Array.isArray(envelope.result?.lines)) {
-        state.baseline_wbs = envelope.result.lines
-          .filter((line) => line.wbs_code && typeof line.total === 'number')
-          .map((line) => line.wbs_code);
+        state.baseline_items = envelope.result.lines
+          .filter((line) => line.wbs_code && typeof line.volume === 'number')
+          .map((line) => ({
+            wbs_code: line.wbs_code,
+            work_code: line.work_code ?? null,
+            name: line.name ?? null,
+            volume: line.volume,
+            unit: line.unit ?? null,
+          }));
+        state.baseline_wbs = state.baseline_items.map((line) => line.wbs_code);
       }
 
       timeline.push({

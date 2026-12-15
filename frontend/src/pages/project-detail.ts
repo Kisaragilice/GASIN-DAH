@@ -268,7 +268,12 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
     <section class="card panel span-2" data-anim>
       <div class="panel-head"><div><h2>Total RAB</h2><p>Estimasi berbasis katalog material dan upah regional.</p></div>
         <span class="pill tone-${over ? 'danger' : 'success'}">${utilization !== null ? `${formatNumber(utilization, 1)}% dari anggaran` : 'Tanpa batas anggaran'}</span></div>
-      <div class="rab-total"><strong>${money(total)}</strong><span class="muted">Luas bangunan ${formatNumber(Number(rab.building_area) || 0)} m²</span></div>
+      <div class="rab-total"><strong>${money(total)}</strong><span class="muted">${rab.building_area
+        ? `Luas bangunan ${formatNumber(Number(rab.building_area))} m² · ${formatNumber(Number(rab.takeoff?.floors) || 1)} lantai`
+        : 'Luas bangunan belum diketahui'}</span></div>
+      ${rab.volume_source === 'reference_catalog' ? `<p class="muted small">Volume pekerjaan masih memakai RAB proyek referensi
+        (gedung sekolah Bandar Lampung), bukan proyek ini. Isi luas lahan dan jumlah lantai lalu jalankan ulang analisis
+        agar RAB mengikuti proyek.</p>` : ''}
       <div class="meter large" aria-label="Pemakaian anggaran"><span style="width:${Math.min(100, utilization ?? 0)}%"></span></div>
       <div class="rab-meta"><span>Batas anggaran ${moneyShort(limit)}</span><span>${over ? `Kelebihan ${moneyShort(total - limit)}` : `Sisa ${moneyShort(Math.max(0, limit - total))}`}</span></div>
       ${breakdownBlock(rab.breakdown, total)}
