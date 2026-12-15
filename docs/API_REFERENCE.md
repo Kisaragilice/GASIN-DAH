@@ -56,11 +56,29 @@ Gagal:
 | POST | `/api/projects` | Buat proyek |
 | GET | `/api/projects/:id` | Detail + langkah wizard |
 | PUT | `/api/projects/:id` | Update |
-| DELETE | `/api/projects/:id` | Hapus |
+| DELETE | `/api/projects/:id` | Hapus proyek + turunannya (analisis, approval, langkah, berkas) |
 | PATCH | `/api/projects/:id/status` | `status`, `progress?` |
 | POST | `/api/projects/:id/steps/:step` | Simpan langkah 1–4 |
 | POST | `/api/projects/:id/step1` … `/step4` | Alias kontrak prompt |
 | GET | `/api/projects/:id/steps` | Semua langkah |
+
+### Form dinamis dari prompt (Tahap 1)
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| POST | `/api/planning/form` | `{ prompt, building_type? }` → skema form siap render |
+
+Deterministik, tanpa LLM, tanpa menulis database. Respons berisi `fields[]`
+(`text`, `number`, `textarea`, `rooms`, `quality_mix`, `multi`, `toggle`),
+`values` (prefill), `detected[]` (apa yang terbaca dari teks), dan `notes[]`.
+Jenis bangunan **tidak dibatasi daftar tetap**: katalog template hanya memberi
+nilai awal. Tidak ada field anggaran — RAB dihitung sistem.
+
+`building_requirements` kini menerima `building_type`, `occupants`, `rooms[]`
+(`{ key, label, count, area }`), `quality_mix` (per struktur/dinding/atap/mep),
+`priorities[]`, dan `timeline_enabled`. `timeline.enabled=false` pada hasil
+analisis menandai pengguna memilih tanpa jadwal konstruksi (fase tetap dihitung
+untuk progres).
 
 ## Analisis & agen
 

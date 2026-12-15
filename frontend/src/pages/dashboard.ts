@@ -52,9 +52,9 @@ export async function renderDashboard(container: HTMLElement, route: RouteInfo, 
       <form class="dash-quick" id="hero-form">
         <label class="dash-quick-input">
           ${icon('i-sparkles')}
-          <input type="text" id="hero-prompt" placeholder="Lahan 120 m² di Bogor, budget 450 juta" aria-label="Deskripsi lahan dan anggaran" required>
+          <input type="text" id="hero-prompt" placeholder="Rumah 2 lantai 10x12 di Bogor, 3 kamar tidur, material premium" aria-label="Ceritakan rencana bangunanmu" required>
         </label>
-        <button class="btn btn-primary" type="submit">Rencanakan ${icon('i-arrow-right')}</button>
+        <button class="btn btn-primary" type="submit">Susun form ${icon('i-arrow-right')}</button>
       </form>
     </section>
 

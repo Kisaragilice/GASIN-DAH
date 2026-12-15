@@ -48,14 +48,29 @@ async function renderBody(container: HTMLElement, route: RouteInfo): Promise<voi
     timeline = null;
   }
 
+  const disabled = timeline ? timeline.enabled === false : false;
+
   body.innerHTML = `
     ${projectSwitcher(projects, selected.id, '/timeline')}
-    ${timeline ? timelineContent(selected, timeline) : emptyState('Timeline belum tersedia', 'Jalankan analisis atau muat ulang halaman.',
-    `<a class="btn btn-primary" href="/projects/${selected.id}">${icon('i-play')} Buka proyek</a>`)}`;
+    ${timeline && !disabled ? timelineContent(selected, timeline) : timelineDisabled(selected, Boolean(timeline))}`;
 
   bindProjectSwitcher();
-  if (timeline) bindProgress(body, selected);
+  if (timeline && !disabled) bindProgress(body, selected);
   animatePage(container);
+}
+
+/** Timeline opsional: pengguna boleh memilih tanpa jadwal konstruksi. */
+function timelineDisabled(project: Project, hasTimeline: boolean): string {
+  return `<section class="card panel">
+    <div class="panel-head"><div><h2>Timeline tidak diaktifkan</h2><p>${escapeHtml(project.name)}</p></div></div>
+    ${emptyState(
+    'Timeline opsional dimatikan',
+    hasTimeline
+      ? 'Proyek ini dibuat tanpa jadwal konstruksi. Aktifkan di data proyek untuk menyusun fase dan progres.'
+      : 'Jalankan analisis terlebih dahulu, atau aktifkan timeline lewat data proyek.',
+    `<a class="btn btn-primary" href="/projects/${project.id}">${icon('i-settings')} Buka data proyek</a>`,
+  )}
+  </section>`;
 }
 
 function timelineContent(project: Project, timeline: Timeline): string {

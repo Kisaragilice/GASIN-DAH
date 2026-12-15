@@ -17,6 +17,7 @@ import knowledgeRoutes from './routes/knowledge.js';
 import toolRoutes from './routes/tools.js';
 import specialistRoutes from './routes/specialists.js';
 import orchestratorRoutes from './routes/orchestrator.js';
+import planningRoutes from './routes/planning.js';
 import miscRoutes from './routes/misc.js';
 
 export function createApp() {
@@ -87,6 +88,7 @@ export function createApp() {
   app.use('/api/tools', toolRoutes);
   app.use('/api/specialists', specialistRoutes);
   app.use('/api/orchestrator', orchestratorRoutes);
+  app.use('/api/planning', planningRoutes);
   app.use('/api', miscRoutes);
 
   app.use((req, res) => fail(res, 404, 'NOT_FOUND', `Endpoint ${req.method} ${req.path} tidak ditemukan`));

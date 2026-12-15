@@ -62,7 +62,7 @@ const uploadRoot = path.resolve(config.uploadDir);
  * Menolak path yang keluar dari folder upload. Pemeriksaan memakai
  * path.relative (bukan startsWith) agar prefiks serupa tidak lolos.
  */
-function resolveStoredPath(relativePath) {
+export function resolveStoredPath(relativePath) {
   const absolute = path.resolve(uploadRoot, relativePath || '');
   const relative = path.relative(uploadRoot, absolute);
   if (relative.startsWith('..') || path.isAbsolute(relative) || relative === '') {

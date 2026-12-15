@@ -26,7 +26,9 @@ function view(): HTMLElement | null {
 
 async function ensureUser(): Promise<User | null> {
   const cached = getUser();
-  if (!cached) return null;
+  // Tanpa token tidak ada sesi. Token ada tapi cache profil kosong tetap
+  // divalidasi ke API — jangan menganggapnya sebagai tamu.
+  if (!getToken()) return null;
   try {
     const fresh = await api.me();
     setUser(fresh);
@@ -109,8 +111,15 @@ async function handleRoute(route: RouteInfo): Promise<void> {
     return;
   }
 
-  const user = getUser();
-  if (!user) { navigate('/login', { replace: true }); return; }
+  // Token bisa ada sementara cache profil hilang (tab lain baru menulis sesi,
+  // storage tempatan dibersihkan sebagian, atau halaman dipulihkan dari cache).
+  // Ambil profil dari API dulu; hanya arahkan ke login bila token memang ditolak.
+  let user = getUser();
+  if (!user) {
+    user = await ensureUser();
+    if (seq !== routeSeq) return;
+    if (!user) { navigate('/login', { replace: true }); return; }
+  }
   mountShell(user);
   await renderRoute(route, user);
 }
@@ -146,13 +155,20 @@ function boot(): void {
   window.addEventListener('popstate', () => {
     void handleRoute(currentRoute());
   });
-  // Sinkronkan kembali saat tab aktif lagi agar token kedaluwarsa terdeteksi.
+  // Sinkronkan kembali saat tab aktif lagi. Sesi bisa berubah di tab lain
+  // (mis. pengguna login/daftar di tab kedua), jadi rute saat ini divalidasi
+  // ulang: token yang ada langsung dipakai, bukan malah dilempar ke login.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    const route = currentRoute();
     if (!getToken()) {
-      const route = currentRoute();
-      if (route.name !== 'login') navigate('/login', { replace: true });
+      if (route.name === 'landing' || route.name === 'login') return;
+      clearSession();
+      const next = `${window.location.pathname}${window.location.search}`;
+      navigate(`/login?next=${encodeURIComponent(next)}`, { replace: true });
+      return;
     }
+    void handleRoute(route);
   });
   void handleRoute(currentRoute());
 }

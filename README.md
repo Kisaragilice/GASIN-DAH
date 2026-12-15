@@ -1,11 +1,12 @@
 # Rumah Tumbuh AI
 
 Asisten perencanaan rumah berbasis **4 agen AI** untuk membantu masyarakat
-merancang rumah yang layak, terjangkau, dan aman. Pengguna memilih lahan,
-menentukan kebutuhan ruang dan anggaran, lalu sistem menjalankan analisis
-multi-agen: zonasi, estimasi RAB, optimasi anggaran, dan quality assurance —
-dengan keputusan kritis yang tetap berada di tangan manusia
-(*human-in-the-loop*).
+merancang rumah yang layak, terjangkau, dan aman. Pengguna menuliskan
+kebutuhannya dalam bahasa bebas, sistem mengubahnya menjadi form dinamis
+sesuai jenis bangunan, lalu menjalankan analisis multi-agen: zonasi, estimasi
+RAB, optimasi anggaran, dan quality assurance — dengan keputusan kritis yang
+tetap berada di tangan manusia (*human-in-the-loop*). Anggaran tidak diinput
+pengguna; RAB dihitung sistem.
 
 > Tech League / Software Development Competition — prototipe Fase 1.
 > Frontend statis + backend Express + SQLite + LLM lokal (OpenAI-compatible).
@@ -22,10 +23,11 @@ dengan keputusan kritis yang tetap berada di tangan manusia
 Alur demo yang disarankan:
 
 1. Masuk dengan akun demo.
-2. Isi prompt di hero (*"Lahan 120 m² di Bogor, budget 450 juta"*) atau isi
-   wizard 3 langkah.
-3. Klik **Buat & analisis** — orkestrator menjalankan 4 agen dan mencatat
-   setiap tool call.
+2. Tulis prompt di dashboard (*"Rumah 2 lantai 10x12 di Bogor, 3 kamar tidur,
+   material premium"*) — sistem menyusun form sesuai jenis bangunan.
+3. Sesuaikan ruang, kualitas (kombinasi hemat/standar/premium per kelompok),
+   prioritas, dan timeline (opsional); lalu klik **Buat & analisis** —
+   orkestrator menjalankan 4 agen dan mencatat setiap tool call.
 4. Tinjau kartu agen, timeline, dan ringkasan RAB yang terisi dari API.
 5. Buka **Approval** saat analisis meminta keputusan (mis. RAB melebihi
    anggaran), lalu pilih tindakan.
@@ -35,8 +37,12 @@ Alur demo yang disarankan:
 
 - **Dashboard terhubung API** — statistik proyek, total anggaran, progres,
   jumlah analisis, kuota, dan aktivitas terbaru.
-- **Wizard 3 langkah** — data lahan, kebutuhan ruang, dan anggaran; membuat
-  proyek nyata lewat `POST /api/projects` lalu memicu analisis.
+- **Prompt → form dinamis** — prompt bebas diubah menjadi skema form
+  (`POST /api/planning/form`, deterministik tanpa LLM). Jenis bangunan tidak
+  dibatasi kategori tetap; ruang mengikuti jenis bangunan dan bisa ditambah
+  atau dihapus. Tanpa input anggaran, karena RAB dihitung sistem.
+- **Form 3 langkah** — lahan & jenis, kebutuhan ruang, kualitas & prioritas;
+  membuat proyek nyata lewat `POST /api/projects` lalu memicu analisis.
 - **4 agen spesialis** — House Planning, Cost Estimation, Budget Optimization,
   dan Quality Assurance.
 - **15 tool deterministik** — kalkulasi area, kebutuhan material, harga
@@ -49,6 +55,10 @@ Alur demo yang disarankan:
 - **Human-in-the-loop** — approval anggaran dan kualitas dengan opsi
   setujui/sesuaikan/tolak; keputusan tercatat dan mengubah status analisis.
 - **Audit & biaya** — log tool call, durasi, token, dan estimasi biaya per agen.
+- **Timeline opsional** — pengguna dapat memilih tanpa jadwal konstruksi;
+  fase tetap dihitung untuk progres tetapi ditandai `timeline.enabled=false`.
+- **Hapus proyek** — dialog konfirmasi (nama proyek harus diketik) yang
+  menghapus analisis, approval, langkah, dan berkas terunggah.
 - **Timeline, RAB, notifikasi, pencarian, dan filter proyek**.
 - **Aksesibilitas** — ARIA, fokus modal, `prefers-reduced-motion`, dan fallback
   tanpa GSAP.

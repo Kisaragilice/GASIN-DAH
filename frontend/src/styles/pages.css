@@ -267,6 +267,42 @@
 .file-drop input { display: none; }
 .upload-form .btn { align-self: stretch; height: auto; padding: 0 18px; }
 
+/* ----------------------- Prompt -> form dinamis ----------------------- */
+
+.prompt-card { padding: 20px 22px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 12px; }
+.prompt-form { display: flex; align-items: flex-end; gap: 12px; }
+.prompt-input { flex: 1; display: flex; align-items: center; gap: 10px; padding: 4px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; transition: border-color .16s var(--ease); }
+.prompt-input:focus-within { border-color: var(--cat-yellow-strong); }
+.prompt-input .icon { width: 20px; height: 20px; color: var(--cat-yellow-strong); flex: none; }
+.prompt-input textarea { flex: 1; border: 0; outline: 0; resize: vertical; padding: 12px 0; font: inherit; font-size: .88rem; line-height: 1.55; background: transparent; min-height: 46px; }
+.prompt-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: .74rem; color: var(--muted); }
+.prompt-example { border: 1px solid var(--line-strong); background: #fff; color: var(--muted); padding: 5px 11px; border-radius: 99px; font-size: .74rem; cursor: pointer; transition: border-color .16s var(--ease), color .16s var(--ease); }
+.prompt-example:hover { border-color: var(--cat-yellow-strong); color: var(--text); }
+
+.rooms-field .room-rows { display: flex; flex-direction: column; gap: 8px; }
+.room-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 78px 96px 34px; gap: 8px; align-items: center; }
+.room-row input { height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: .82rem; background: #fff; min-width: 0; }
+.room-row input:focus { outline: 2px solid var(--cat-yellow-soft); border-color: var(--cat-yellow-strong); }
+.room-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.room-add select, .room-add input { height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: .8rem; background: #fff; }
+
+.quality-grid { display: flex; flex-direction: column; gap: 8px; }
+.quality-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .82rem; }
+.quality-row:last-child { border-bottom: 0; }
+.quality-row .segmented { flex: none; }
+
+.chip-group { display: flex; flex-wrap: wrap; gap: 7px; }
+.chip-check { position: relative; display: inline-flex; }
+.chip-check input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-check span { padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 99px; font-size: .78rem; cursor: pointer; transition: background .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease); }
+.chip-check input:checked + span { background: var(--cat-black); border-color: var(--cat-black); color: var(--cat-yellow); font-weight: 600; }
+.chip-check input:focus-visible + span { outline: 2px solid var(--cat-yellow); outline-offset: 2px; }
+
+.switch-field { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-muted); cursor: pointer; }
+.switch-field input { width: 20px; height: 20px; margin-top: 1px; accent-color: var(--cat-yellow-strong); flex: none; }
+.switch-field span { display: flex; flex-direction: column; gap: 2px; font-size: .82rem; }
+.switch-field small { color: var(--muted); font-size: .75rem; }
+
 /* ----------------------------- Wizard ----------------------------- */
 
 .wizard-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr); gap: 16px; align-items: start; }

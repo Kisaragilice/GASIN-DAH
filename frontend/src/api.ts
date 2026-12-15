@@ -21,6 +21,7 @@ import type {
   Timeline,
   ToolMeta,
   User,
+  WizardForm,
 } from './types.js';
 
 // Kompatibilitas: modul lama mengimpor helper sesi dari `api.ts`.
@@ -134,6 +135,14 @@ export const api = {
   updateProfile: (payload: Partial<User>) => request<User>('/auth/profile', { method: 'PUT', body: payload }),
 
   dashboard: () => request<DashboardData>('/dashboard'),
+
+  // Form dinamis dari prompt pengguna (Tahap 1). Skema dihasilkan backend,
+  // bukan ditebak UI, agar prompt dan form tidak pernah menyimpang.
+  planningForm: (prompt: string, buildingType?: string) =>
+    request<WizardForm>('/planning/form', {
+      method: 'POST',
+      body: { prompt, building_type: buildingType },
+    }),
 
   listProjects: (params: { limit?: number; offset?: number; status?: string; q?: string } = {}) =>
     request<Paginated<Project>>(`/projects${queryString(params)}`),

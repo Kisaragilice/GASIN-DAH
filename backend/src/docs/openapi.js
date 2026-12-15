@@ -84,7 +84,18 @@ export const openapi = {
     '/api/projects/{id}': {
       get: { tags: ['Projects'], summary: 'Detail proyek', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } },
       put: { tags: ['Projects'], summary: 'Update proyek', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } },
-      delete: { tags: ['Projects'], summary: 'Hapus proyek', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } },
+      delete: {
+        tags: ['Projects'],
+        summary: 'Hapus proyek beserta turunannya',
+        description: 'Menghapus proyek, analisis, approval, langkah wizard, dan berkas terunggah '
+          + '(baris lewat ON DELETE CASCADE, berkas fisik dihapus dari folder upload).',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: '{ id, deleted_files }' },
+          401: { description: 'Perlu login' },
+          404: { description: 'Proyek tidak ditemukan' },
+        },
+      },
     },
     '/api/projects/{id}/status': {
       patch: { tags: ['Projects'], summary: 'Update status/progres', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } },
@@ -244,6 +255,33 @@ export const openapi = {
         summary: 'Riwayat percakapan orchestrator',
         parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: 'Daftar run beserta status dan specialist' }, 401: { description: 'Perlu login' } },
+      },
+    },
+    '/api/planning/form': {
+      post: {
+        tags: ['Planning'],
+        summary: 'Ubah prompt bebas menjadi skema form proyek dinamis',
+        description: 'Deterministik (tanpa LLM). Jenis bangunan tidak dibatasi kategori tetap; '
+          + 'katalog template ruang hanya memberi nilai awal yang dapat diubah pengguna. '
+          + 'Tidak menulis ke database.',
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  prompt: { type: 'string', maxLength: 4000 },
+                  building_type: { type: 'string', maxLength: 120 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'fields[], values, detected[], dan notes[] untuk dirender UI' },
+          401: { description: 'Perlu login' },
+        },
       },
     },
     '/api/specialists': {

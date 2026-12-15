@@ -31,18 +31,80 @@ export interface LandInfo {
   [key: string]: unknown;
 }
 
+export type QualityLevel = 'hemat' | 'standar' | 'premium';
+
+export interface RoomRequirement {
+  key: string;
+  label?: string;
+  count: number;
+  area?: number;
+}
+
 export interface BuildingRequirements {
+  /** Jenis bangunan bebas: tidak dibatasi kategori tetap. */
+  building_type?: string;
   floors?: number;
   bedrooms?: number;
   bathrooms?: number;
+  occupants?: number;
   style?: string;
-  quality?: 'hemat' | 'standar' | 'premium';
+  quality?: QualityLevel;
+  /** Kombinasi kualitas per kelompok pekerjaan (struktur, dinding, atap, mep). */
+  quality_mix?: Record<string, QualityLevel>;
+  rooms?: RoomRequirement[];
+  priorities?: string[];
+  /** Timeline konstruksi opsional. */
+  timeline_enabled?: boolean;
   extra_room?: string;
   priority?: string;
   notes?: string;
   ceiling_height_m?: number;
   ventilation_ratio?: number;
   [key: string]: unknown;
+}
+
+/* ------------------- Form dinamis dari prompt (Tahap 1) ------------------- */
+
+export type WizardFieldType = 'text' | 'number' | 'textarea' | 'rooms' | 'quality_mix' | 'multi' | 'toggle';
+
+export interface WizardField {
+  key: string;
+  type: WizardFieldType;
+  label: string;
+  hint?: string;
+  required?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
+  free_text?: boolean;
+  suggestions?: string[];
+  options?: Array<{ key: string; label: string } | string>;
+  groups?: Array<{ key: string; label: string }>;
+}
+
+export interface WizardForm {
+  building_type: string;
+  detected: string[];
+  detected_sources: string[];
+  fields: WizardField[];
+  values: {
+    name: string;
+    location: string;
+    building_type: string;
+    length: number;
+    width: number;
+    floors: number;
+    occupants: number;
+    rooms: RoomRequirement[];
+    quality_mix: Record<string, QualityLevel>;
+    style: string;
+    priorities: string[];
+    timeline_enabled: boolean;
+    notes: string;
+  };
+  notes: string[];
+  prompt?: string;
+  generated_at?: string;
 }
 
 export interface Project {
@@ -184,6 +246,8 @@ export interface TimelinePhase {
   tasks: TimelineTask[];
 }
 export interface Timeline {
+  /** false bila pengguna tidak meminta jadwal konstruksi (timeline opsional). */
+  enabled?: boolean;
   start_date: string;
   end_date: string;
   total_weeks: number;

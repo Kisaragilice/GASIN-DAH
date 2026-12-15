@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { Router } from 'express';
 import { z } from 'zod';
 import { getDb, transaction } from '../db.js';
@@ -10,6 +11,7 @@ import {
 } from '../ai/orchestrator.js';
 import { computeCostEstimate, computeOptimization } from '../ai/agents.js';
 import { executeTool } from '../ai/tools.js';
+import { resolveStoredPath } from './files.js';
 
 const router = Router();
 router.use(authRequired);
@@ -21,12 +23,32 @@ const landSchema = z.object({
   location: z.string().optional(),
 }).passthrough();
 
+const roomSchema = z.object({
+  key: z.string().min(1).max(40).optional(),
+  type: z.string().min(1).max(40).optional(),
+  label: z.string().max(80).optional(),
+  count: z.number().int().min(1).max(20).optional(),
+  area: z.number().positive().max(500).optional(),
+}).passthrough().refine((room) => Boolean(room.key || room.type), {
+  message: 'Ruang butuh key atau type',
+});
+
+const qualityLevel = z.enum(['hemat', 'standar', 'premium']);
+
 const buildingSchema = z.object({
-  floors: z.number().int().min(1).max(3).optional(),
+  // Jenis bangunan bebas: tidak dibatasi kategori tetap.
+  building_type: z.string().max(120).optional(),
+  floors: z.number().int().min(1).max(8).optional(),
   bedrooms: z.number().int().min(1).max(10).optional(),
   bathrooms: z.number().int().min(1).max(10).optional(),
-  style: z.string().optional(),
-  quality: z.enum(['hemat', 'standar', 'premium']).optional(),
+  occupants: z.number().int().min(1).max(5000).optional(),
+  style: z.string().max(120).optional(),
+  quality: qualityLevel.optional(),
+  // Kombinasi kualitas per kelompok pekerjaan.
+  quality_mix: z.record(z.string().max(40), qualityLevel).optional(),
+  rooms: z.array(roomSchema).max(30).optional(),
+  priorities: z.array(z.string().max(80)).max(10).optional(),
+  timeline_enabled: z.boolean().optional(),
   ceiling_height_m: z.number().optional(),
   ventilation_ratio: z.number().optional(),
 }).passthrough();
@@ -154,7 +176,10 @@ router.put('/:id', wrap(async (req, res) => {
   ).run(
     input.name ?? project.name,
     input.location ?? project.location,
-    input.budget_limit ?? project.budget_limit,
+    // Anggaran tidak lagi diinput saat membuat proyek (sistem yang menghitung
+    // RAB). Bila klien lama mengirimnya, nilai tersebut tetap disimpan; null
+    // eksplisit menghapus batas, undefined mempertahankan yang ada.
+    input.budget_limit === undefined ? project.budget_limit : input.budget_limit,
     safeJson(land),
     safeJson(building),
     project.id
@@ -165,8 +190,24 @@ router.put('/:id', wrap(async (req, res) => {
 
 router.delete('/:id', wrap(async (req, res) => {
   const project = getOwnedProject(req);
-  getDb().prepare('DELETE FROM projects WHERE id = ?').run(project.id);
-  return ok(res, { id: project.id }, 'Proyek dihapus');
+  const files = getDb().prepare('SELECT id, file_path FROM project_files WHERE project_id = ?').all(project.id);
+
+  // Baris turunan (analisis, agen, approval, file, langkah) terhapus lewat
+  // ON DELETE CASCADE. Berkas fisik dibersihkan dulu agar tidak menjadi sampah
+  // di folder upload; kegagalan menghapus berkas tidak membatalkan penghapusan.
+  transaction((db) => {
+    db.prepare('DELETE FROM projects WHERE id = ?').run(project.id);
+  });
+  for (const file of files) {
+    try {
+      const absolute = resolveStoredPath(file.file_path);
+      if (fs.existsSync(absolute)) fs.unlinkSync(absolute);
+    } catch (error) {
+      console.warn('[projects] gagal menghapus berkas proyek', project.id, error.message);
+    }
+  }
+
+  return ok(res, { id: project.id, deleted_files: files.length }, 'Proyek dihapus');
 }));
 
 router.patch('/:id/status', wrap(async (req, res) => {

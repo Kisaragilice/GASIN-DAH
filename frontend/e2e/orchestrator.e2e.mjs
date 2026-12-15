@@ -52,16 +52,18 @@ async function horizontalOverflow(page) {
 /** Buat proyek lewat wizard (3 langkah) dan kembalikan id-nya. */
 async function createProject(page, suffix) {
   await page.goto(`${BASE}/projects/new`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('#project-form', { timeout: 30000 });
   await page.fill('input[name=name]', `E2E ${suffix}`);
+  await page.fill('input[name=location]', 'Bandung');
   await page.fill('input[name=length]', '15');
   await page.fill('input[name=width]', '12');
   await page.click('#wizard-next');
-  await page.waitForTimeout(700);
+  await page.waitForSelector('#room-rows', { timeout: 15000 });
   await page.fill('input[name=occupants]', '5');
   await page.click('#wizard-next');
-  await page.waitForTimeout(700);
+  await page.waitForSelector('[data-quality="struktur"]', { timeout: 15000 });
   await page.click('#wizard-next');
-  await page.waitForURL(/\/projects\/\d+/, { timeout: 90000 });
+  await page.waitForURL(/\/projects\/\d+/, { timeout: 120000 });
   return page.url().match(/projects\/(\d+)/)[1];
 }
 

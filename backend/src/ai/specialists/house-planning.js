@@ -24,8 +24,11 @@ export const SPACE_BENCHMARKS = Object.freeze({
   garage: { label: 'Carport', min: 12, max: 18 },
 });
 
+// `type` sengaja TIDAK dibatasi enum: jenis bangunan dan kebutuhan ruang
+// ditentukan pengguna. Tipe yang tidak ada di benchmark tetap diterima dan
+// memakai luas dari input atau asumsi generik yang dinyatakan terbuka.
 const roomSchema = z.object({
-  type: z.enum(Object.keys(SPACE_BENCHMARKS)),
+  type: z.string().min(1).max(40),
   count: z.number().int().min(1).max(20).optional(),
   area: z.number().positive().max(500).optional(),
   name: z.string().max(80).optional(),
@@ -70,15 +73,23 @@ function resolveProgram(input) {
   return { program, generated, occupants };
 }
 
+/** Tipe ruang di luar benchmark: asumsi perencanaan generik, dinyatakan terbuka. */
+const GENERIC_ROOM = Object.freeze({ label: 'Ruang', min: 9, max: 16 });
+
+function benchmarkFor(type) {
+  return SPACE_BENCHMARKS[type] ?? GENERIC_ROOM;
+}
+
 function areaForRoom(room) {
   if (room.area) return { area: room.area, fromInput: true, min: null, max: null };
-  const benchmark = SPACE_BENCHMARKS[room.type];
+  const benchmark = benchmarkFor(room.type);
   return {
     // Titik tengah rentang: dipilih sistem, bukan standar.
     area: (benchmark.min + benchmark.max) / 2,
     fromInput: false,
     min: benchmark.min,
     max: benchmark.max,
+    known: Boolean(SPACE_BENCHMARKS[room.type]),
   };
 }
 
@@ -109,7 +120,7 @@ export async function computeHousePlanning(input = {}) {
   for (const room of program) {
     const resolved = areaForRoom(room);
     const count = room.count ?? 1;
-    const benchmark = SPACE_BENCHMARKS[room.type];
+    const benchmark = benchmarkFor(room.type);
     const subtotal = resolved.area * count;
     calculations.push({
       step: `room:${room.type}`,
@@ -134,6 +145,12 @@ export async function computeHousePlanning(input = {}) {
         `${benchmark.label}: luas ${resolved.area} m2 diambil dari titik tengah rentang `
         + `${resolved.min}-${resolved.max} m2 (asumsi perencanaan, bukan standar).`,
       );
+      if (!resolved.known) {
+        assumptions.push(
+          `Tipe ruang "${room.type}" tidak ada di benchmark internal; dipakai rentang generik `
+          + `${resolved.min}-${resolved.max} m2. Sebutkan luas sendiri agar lebih akurat.`,
+        );
+      }
     }
   }
 
@@ -200,13 +217,17 @@ export async function computeHousePlanning(input = {}) {
   }
 
   /* ---------------- zona & hubungan ruang ---------------- */
-  const publicTypes = ['living', 'dining', 'kitchen', 'garage'];
-  const privateTypes = ['master_bedroom', 'bedroom'];
-  const serviceTypes = ['bathroom', 'service'];
+  // Zona mengikuti tipe ruang yang dikenal; ruang kustom yang tidak masuk
+  // daftar mana pun tetap ditampilkan lewat "Zona lain" agar tidak hilang.
+  const publicTypes = ['living', 'dining', 'kitchen', 'garage', 'retail', 'reception', 'classroom', 'prayer', 'multipurpose', 'canteen'];
+  const privateTypes = ['master_bedroom', 'bedroom', 'rented_room', 'workspace', 'office', 'meeting', 'examination', 'library', 'laboratory'];
+  const serviceTypes = ['bathroom', 'service', 'storage', 'pantry', 'ablution', 'pharmacy', 'waiting', 'loading', 'bar'];
+  const classified = new Set([...publicTypes, ...privateTypes, ...serviceTypes]);
   const zones = [
     { id: 'zona-publik', name: 'Zona publik', rooms: rooms.filter((r) => publicTypes.includes(r.type)).map((r) => r.name) },
     { id: 'zona-privat', name: 'Zona privat', rooms: rooms.filter((r) => privateTypes.includes(r.type)).map((r) => r.name) },
     { id: 'zona-servis', name: 'Zona servis', rooms: rooms.filter((r) => serviceTypes.includes(r.type)).map((r) => r.name) },
+    { id: 'zona-lain', name: 'Zona lain', rooms: rooms.filter((r) => !classified.has(r.type)).map((r) => r.name) },
   ].filter((zone) => zone.rooms.length > 0);
 
   const relationships = [

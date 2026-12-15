@@ -138,6 +138,10 @@ function addDays(date, days) {
 }
 
 export function buildTimeline({ project, cost, house }) {
+  // Timeline bersifat opsional (Tahap 1). Fase tetap dihitung karena dipakai
+  // untuk progres, tetapi `enabled: false` menandai pengguna tidak meminta
+  // jadwal konstruksi sehingga UI tidak menampilkannya sebagai timeline resmi.
+  const enabled = project?.building_requirements?.timeline_enabled !== false;
   const total = Number(cost?.total_estimate) || 300000000;
   const totalWeeks = clamp(Math.round(total / 22000000) + 6, 8, 48);
   const start = new Date();
@@ -179,6 +183,7 @@ export function buildTimeline({ project, cost, house }) {
   });
 
   return {
+    enabled,
     start_date: addDays(start, 0),
     end_date: addDays(start, totalWeeks * 7),
     total_weeks: totalWeeks,
@@ -408,6 +413,8 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
     const optimization = ctx.facts.optimization || {};
     const qa = ctx.facts.qa || {};
 
+    // Timeline opsional: fase selalu dihitung (dipakai untuk progres), tetapi
+    // `enabled: false` menandai bahwa pengguna memilih tanpa jadwal konstruksi.
     const timeline = buildTimeline({ project, cost, house });
     const approvals = buildApprovals({ analysisId, project, cost, qa });
     const summary = buildSummary({ project, cost, optimization, qa, approvals });

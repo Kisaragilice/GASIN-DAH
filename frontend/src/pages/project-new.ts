@@ -1,183 +1,290 @@
 import { api } from '../api.js';
 import type { RouteInfo } from '../router.js';
 import { navigate } from '../router.js';
+import type { QualityLevel, RoomRequirement, WizardField, WizardForm } from '../types.js';
 import {
   escapeHtml, formatNumber, icon, qs, qsa, setBusy, toast,
 } from '../utils.js';
 import { pageHeader } from '../components/ui.js';
+import { onRouteCleanup } from '../lifecycle.js';
 
-interface WizardModel {
-  name: string;
-  location: string;
-  length: number;
-  width: number;
-  floors: number;
-  quality: 'hemat' | 'standar' | 'premium';
-  occupants: number;
-  bedrooms: number;
-  bathrooms: number;
-  style: string;
-  extraRoom: string;
-  priority: string;
-  notes: string;
-  budgetMillions: number;
-}
+/**
+ * Proyek baru: prompt bebas -> form dinamis dari backend -> buat proyek.
+ *
+ * Form tidak punya input anggaran (sistem yang menghitung RAB), tidak dibatasi
+ * kategori bangunan tetap, dan tidak memaksa pengguna mengisi ulang apa pun
+ * yang sudah disebut di prompt.
+ */
 
-let step = 0;
+type Step = 0 | 1 | 2;
 
-const DEFAULT_MODEL: WizardModel = {
-  name: 'Rumah Minimalis 2 Lantai',
-  location: 'Bogor, Jawa Barat',
-  length: 12,
-  width: 10,
-  floors: 2,
-  quality: 'standar',
-  occupants: 4,
-  bedrooms: 3,
-  bathrooms: 2,
-  style: 'Minimalis',
-  extraRoom: 'Musholla',
-  priority: 'Kualitas struktur',
-  notes: '',
-  budgetMillions: 450,
+const STEPS = ['Lahan & jenis', 'Kebutuhan ruang', 'Kualitas & prioritas'];
+
+const QUALITY_LABEL: Record<QualityLevel, string> = {
+  hemat: 'Hemat',
+  standar: 'Standar',
+  premium: 'Premium',
 };
 
-const STEPS = ['Data lahan', 'Kebutuhan ruang', 'Anggaran'];
+const GROUP_LABEL: Record<string, string> = {
+  struktur: 'Struktur', dinding: 'Dinding', atap: 'Atap', mep: 'MEP',
+};
+
+/** Kelompok field -> langkah wizard. Field tanpa pemetaan masuk langkah 0. */
+const FIELD_STEP: Record<string, Step> = {
+  occupants: 1,
+  rooms: 1,
+  quality_mix: 2,
+  style: 2,
+  priorities: 2,
+  timeline_enabled: 2,
+  notes: 2,
+};
+
+const EXAMPLE_PROMPTS = [
+  'Rumah 2 lantai 10x12 di Bandung, 3 kamar tidur, material premium untuk struktur',
+  'Ruko 3 lantai di Yogyakarta untuk usaha kuliner',
+  'Sekolah dasar 2 lantai, 6 ruang kelas, anggaran efisien',
+];
+
+let step: Step = 0;
+let form: WizardForm | null = null;
+
+const EMPTY_VALUES: WizardForm['values'] = {
+  name: '',
+  location: '',
+  building_type: '',
+  length: 0,
+  width: 0,
+  floors: 1,
+  occupants: 1,
+  rooms: [],
+  quality_mix: {},
+  style: '',
+  priorities: [],
+  timeline_enabled: false,
+  notes: '',
+};
 
 export async function renderProjectNew(container: HTMLElement, route: RouteInfo): Promise<void> {
   step = 0;
-  const model = parsePrefill(route.query.get('prefill'));
+  form = null;
+  const prefill = route.query.get('prefill') ?? '';
 
   container.className = 'view view-page';
   container.innerHTML = `
     ${pageHeader({
     eyebrow: 'Proyek baru',
-    title: 'Mulai dari lahanmu',
-    subtitle: 'Tiga langkah singkat sebelum agen mulai bekerja. Semua data disimpan ke proyek nyata.',
+    title: 'Ceritakan rencanamu',
+    subtitle: 'Tulis kebutuhan dalam bahasa bebas. Sistem menyusun form sesuai jenis bangunan; anggaran dihitung dari RAB.',
     actions: `<a class="btn btn-ghost" href="/projects">${icon('i-chev-left')} Kembali ke proyek</a>`,
   })}
+    <section class="card prompt-card" data-anim>
+      <form class="prompt-form" id="prompt-form">
+        <label class="prompt-input">
+          ${icon('i-sparkles')}
+          <textarea id="prompt-text" rows="2" maxlength="2000" placeholder="Contoh: rumah 2 lantai 10x12 di Bandung, 3 kamar tidur, dapur besar">${escapeHtml(prefill)}</textarea>
+        </label>
+        <button class="btn btn-primary" type="submit" id="prompt-submit">Susun form ${icon('i-arrow-right')}</button>
+      </form>
+      <div class="prompt-examples">
+        <span>Contoh:</span>
+        ${EXAMPLE_PROMPTS.map((text) => `<button type="button" class="prompt-example" data-example="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join('')}
+      </div>
+      <p class="field-note">${icon('i-info')} Form dibuat deterministik dari teksmu. Semua nilai bisa diubah sebelum proyek dibuat.</p>
+    </section>
+
+    <div id="wizard-host" aria-live="polite"></div>`;
+
+  qs<HTMLFormElement>('#prompt-form', container)?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void generate(container);
+  });
+  qsa<HTMLButtonElement>('[data-example]', container).forEach((button) => {
+    button.addEventListener('click', () => {
+      const textarea = qs<HTMLTextAreaElement>('#prompt-text', container);
+      if (textarea) textarea.value = button.dataset.example ?? '';
+      textarea?.focus();
+    });
+  });
+
+  onRouteCleanup(() => { step = 0; form = null; });
+
+  await generate(container, prefill);
+}
+
+/** Minta backend menyusun skema form dari teks prompt lalu render wizard. */
+async function generate(container: HTMLElement, fallbackPrompt = ''): Promise<void> {
+  const host = qs<HTMLElement>('#wizard-host', container);
+  const textarea = qs<HTMLTextAreaElement>('#prompt-text', container);
+  const button = qs<HTMLButtonElement>('#prompt-submit', container);
+  if (!host) return;
+
+  const prompt = (textarea?.value ?? fallbackPrompt).trim();
+  setBusy(button, true, 'Menyusun…');
+  try {
+    // Jenis bangunan yang sudah dipilih ikut dikirim agar regenerasi tidak
+    // menghapus penyesuaian pengguna.
+    const generated = await api.planningForm(prompt, form?.values.building_type);
+    form = generated;
+    step = 0;
+    renderWizard(container, generated);
+    toast(
+      generated.detected.length
+        ? `Form disesuaikan dari: ${generated.detected.join(', ')}.`
+        : 'Form default disiapkan. Sesuaikan sesuai kebutuhanmu.',
+      'success',
+    );
+  } catch (error) {
+    toast(error instanceof Error ? error.message : 'Gagal menyusun form.', 'error');
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+function renderWizard(container: HTMLElement, wizard: WizardForm): void {
+  const host = qs<HTMLElement>('#wizard-host', container);
+  if (!host) return;
+
+  host.innerHTML = `
     <div class="wizard-grid">
       <section class="card wizard-card" data-anim>
         <ol class="wizard-steps" id="wizard-steps">
-          ${STEPS.map((label, index) => `<li data-step-dot="${index}" class="${index === 0 ? 'active' : ''}"><i>${index + 1}</i><span>${label}</span></li>`).join('')}
+          ${STEPS.map((label, index) => `<li data-step-dot="${index}"><i>${index + 1}</i><span>${label}</span></li>`).join('')}
         </ol>
-
-        <form id="project-form" class="form-stack" novalidate>
-          <fieldset class="form-panel" data-step="0">
-            <legend>Data lahan</legend>
-            <div class="field-row">
-              <label class="field"><span>Nama proyek</span><input type="text" name="name" value="${escapeHtml(model.name)}" required minlength="2"></label>
-              <label class="field"><span>Lokasi</span><input type="text" name="location" value="${escapeHtml(model.location)}" required></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span>Panjang lahan (m)</span><input type="number" name="length" value="${model.length}" min="1" step="0.5" required></label>
-              <label class="field"><span>Lebar lahan (m)</span><input type="number" name="width" value="${model.width}" min="1" step="0.5" required></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span>Jumlah lantai</span>
-                <select name="floors">${[1, 2, 3].map((n) => `<option value="${n}" ${n === model.floors ? 'selected' : ''}>${n} lantai</option>`).join('')}</select>
-              </label>
-              <label class="field"><span>Kualitas material</span>
-                <select name="quality">
-                  <option value="hemat" ${model.quality === 'hemat' ? 'selected' : ''}>Hemat</option>
-                  <option value="standar" ${model.quality === 'standar' ? 'selected' : ''}>Standar</option>
-                  <option value="premium" ${model.quality === 'premium' ? 'selected' : ''}>Premium</option>
-                </select>
-              </label>
-            </div>
-            <p class="field-note">${icon('i-target')} Area lahan <strong id="area-preview">${formatNumber(model.length * model.width)} m²</strong> dihitung otomatis.</p>
-          </fieldset>
-
-          <fieldset class="form-panel" data-step="1" hidden>
-            <legend>Kebutuhan ruang</legend>
-            <div class="field-row">
-              <label class="field"><span>Jumlah penghuni</span><input type="number" name="occupants" value="${model.occupants}" min="1" max="20" required></label>
-              <label class="field"><span>Kamar tidur</span><input type="number" name="bedrooms" value="${model.bedrooms}" min="1" max="10"></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span>Kamar mandi</span><input type="number" name="bathrooms" value="${model.bathrooms}" min="1" max="10"></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span>Gaya</span>
-                <select name="style">${['Minimalis', 'Tropis modern', 'Skandinavia'].map((value) => `<option ${value === model.style ? 'selected' : ''}>${value}</option>`).join('')}</select>
-              </label>
-              <label class="field"><span>Ruang tambahan</span>
-                <select name="extraRoom">${['Musholla', 'Workspace', 'Rooftop'].map((value) => `<option ${value === model.extraRoom ? 'selected' : ''}>${value}</option>`).join('')}</select>
-              </label>
-            </div>
-            <p class="field-note">${icon('i-sparkles')} Agen akan menyusun 3+ alternatif zonasi dari data ini.</p>
-          </fieldset>
-
-          <fieldset class="form-panel" data-step="2" hidden>
-            <legend>Anggaran</legend>
-            <div class="field-row">
-              <label class="field"><span>Budget total (juta Rp)</span><input type="number" name="budgetMillions" value="${model.budgetMillions}" min="50" required></label>
-              <label class="field"><span>Prioritas</span>
-                <select name="priority">${['Kualitas struktur', 'Kecepatan', 'Biaya'].map((value) => `<option ${value === model.priority ? 'selected' : ''}>${value}</option>`).join('')}</select>
-              </label>
-            </div>
-            <label class="field"><span>Catatan untuk agen</span><textarea name="notes" rows="3" placeholder="Opsional…">${escapeHtml(model.notes)}</textarea></label>
-            <p class="field-note">${icon('i-check-circle')} Keputusan kritis akan meminta approval-mu setelah analisis.</p>
-          </fieldset>
-
-          <p class="form-error" id="wizard-error" role="alert"></p>
-
-          <footer class="wizard-foot">
-            <button class="btn btn-ghost" type="button" id="wizard-back" disabled>${icon('i-chev-left')} Kembali</button>
-            <span class="wizard-hint" id="wizard-hint">Langkah 1 dari 3</span>
-            <button class="btn btn-primary" type="button" id="wizard-next">Lanjut ${icon('i-chev-right')}</button>
-          </footer>
-        </form>
+        <form id="project-form" class="form-stack" novalidate>${renderFields(wizard)}</form>
+        <p class="form-error" id="wizard-error" role="alert"></p>
+        <footer class="wizard-foot">
+          <button class="btn btn-ghost" type="button" id="wizard-back">${icon('i-chev-left')} Kembali</button>
+          <span class="wizard-hint" id="wizard-hint"></span>
+          <button class="btn btn-primary" type="button" id="wizard-next"></button>
+        </footer>
       </section>
-
       <aside class="card wizard-summary" data-anim>
         <h2>Ringkasan</h2>
-        <dl class="fact-list">
-          <div><dt>Lahan</dt><dd id="sum-area">${formatNumber(model.length * model.width)} m²</dd></div>
-          <div><dt>Lantai</dt><dd id="sum-floors">${model.floors} lantai</dd></div>
-          <div><dt>Ruang</dt><dd id="sum-rooms">${model.bedrooms} KT · ${model.bathrooms} KM</dd></div>
-          <div><dt>Kualitas</dt><dd id="sum-quality">${escapeHtml(model.quality)}</dd></div>
-          <div><dt>Budget</dt><dd id="sum-budget">Rp${formatNumber(model.budgetMillions)} jt</dd></div>
-        </dl>
-        <div class="summary-note">${icon('i-bot')} Setelah dibuat, analisis 4 agen berjalan otomatis. Kamu bisa memantau progres di halaman detail proyek.</div>
+        <dl class="fact-list" id="wizard-summary"></dl>
+        <div class="summary-note">${icon('i-bot')} RAB dihitung sistem dari kebutuhan ruang dan kualitas material — kamu tidak perlu mengisi anggaran.</div>
       </aside>
     </div>`;
 
-  bindWizard(container, model);
+  bindWizard(container);
   paintStep(container);
+  updateSummary(container);
 }
 
-function parsePrefill(prompt: string | null): WizardModel {
-  const model = { ...DEFAULT_MODEL };
-  if (!prompt) return model;
-  const areaMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*m(?:2|²|eter)/i);
-  const budgetMatch = prompt.match(/budget[^\d]*(\d+(?:[.,]\d+)?)\s*(juta|jt|miliar|m)/i)
-    ?? prompt.match(/(\d+(?:[.,]\d+)?)\s*(juta|jt|miliar)/i);
-  const locationMatch = prompt.match(/\bdi\s+([A-Za-zÀ-ÿ.' ]+?)(?:,|\s+budget|\s+\d|$)/i);
-  const bedMatch = prompt.match(/(\d+)\s*kamar tidur/i);
-  const floorMatch = prompt.match(/(\d+)\s*lantai/i);
-  const styleMatch = prompt.match(/(minimalis|tropis modern|skandinavia)/i);
+/* ------------------------------ Fields ------------------------------ */
 
-  if (areaMatch) {
-    const area = Number(areaMatch[1].replace(',', '.'));
-    if (area > 0) {
-      const length = Math.max(6, Math.round(Math.sqrt(area * 1.2)));
-      model.length = length;
-      model.width = Math.max(4, Math.round(area / length));
-    }
-  }
-  if (budgetMatch) {
-    let value = Number(budgetMatch[1].replace(',', '.'));
-    if (/miliar/i.test(budgetMatch[2])) value *= 1000;
-    if (Number.isFinite(value) && value >= 50) model.budgetMillions = Math.round(value);
-  }
-  if (locationMatch) model.location = locationMatch[1].trim().replace(/[.,]$/, '');
-  if (bedMatch) model.bedrooms = Math.min(10, Math.max(1, Number(bedMatch[1])));
-  if (floorMatch) model.floors = Math.min(3, Math.max(1, Number(floorMatch[1])));
-  if (styleMatch) model.style = styleMatch[1].replace(/^./, (ch) => ch.toUpperCase());
-  model.name = `Rumah ${model.style} ${model.location.split(',')[0]}`.trim();
-  return model;
+function renderFields(wizard: WizardForm): string {
+  return wizard.fields.map((field) => `
+    <fieldset class="form-panel" data-step="${FIELD_STEP[field.key] ?? 0}">
+      ${renderField(field, wizard)}
+    </fieldset>`).join('');
 }
+
+function renderField(field: WizardField, wizard: WizardForm): string {
+  const value = (wizard.values as unknown as Record<string, unknown>)[field.key];
+
+  switch (field.type) {
+    case 'number':
+      return `<label class="field"><span>${escapeHtml(field.label)}</span>
+        <input type="number" name="${field.key}" value="${Number(value) || ''}"
+          ${field.min !== undefined ? `min="${field.min}"` : ''} ${field.max !== undefined ? `max="${field.max}"` : ''}
+          step="${field.step ?? 1}" ${field.required ? 'required' : ''}>
+        ${field.hint ? `<small class="field-note">${escapeHtml(field.hint)}</small>` : ''}
+      </label>`;
+
+    case 'textarea':
+      return `<label class="field"><span>${escapeHtml(field.label)}</span>
+        <textarea name="${field.key}" rows="3" maxlength="${field.max ?? 500}" placeholder="Opsional…">${escapeHtml(String(value ?? ''))}</textarea>
+      </label>`;
+
+    case 'toggle':
+      return `<label class="switch-field"><input type="checkbox" name="${field.key}" ${value !== false ? 'checked' : ''}>
+        <span><strong>${escapeHtml(field.label)}</strong>${field.hint ? `<small>${escapeHtml(field.hint)}</small>` : ''}</span>
+      </label>`;
+
+    case 'rooms':
+      return renderRoomsField(field, wizard);
+
+    case 'quality_mix':
+      return renderQualityField(field, wizard);
+
+    case 'multi':
+      return `<div class="field"><span>${escapeHtml(field.label)}</span>
+        <div class="chip-group">
+          ${(field.options ?? []).map((option) => {
+        const optionValue = typeof option === 'string' ? option : option.key;
+        const label = typeof option === 'string' ? option : option.label;
+        const checked = Array.isArray(value) && (value as string[]).includes(optionValue);
+        return `<label class="chip-check"><input type="checkbox" name="${field.key}" value="${escapeHtml(optionValue)}" ${checked ? 'checked' : ''}><span>${escapeHtml(label)}</span></label>`;
+      }).join('')}
+        </div>
+      </div>`;
+
+    default:
+      // Teks bebas + saran: jenis bangunan & gaya tidak dibatasi daftar tetap.
+      return `<label class="field"><span>${escapeHtml(field.label)}</span>
+        <input type="text" name="${field.key}" value="${escapeHtml(String(value ?? ''))}"
+          maxlength="${field.max ?? 120}" ${field.required ? 'required' : ''}
+          ${field.suggestions?.length ? `list="suggest-${field.key}"` : ''}>
+        ${field.suggestions?.length ? `<datalist id="suggest-${field.key}">${field.suggestions.map((option) => `<option value="${escapeHtml(option)}"></option>`).join('')}</datalist>` : ''}
+        ${field.hint ? `<small class="field-note">${escapeHtml(field.hint)}</small>` : ''}
+      </label>`;
+  }
+}
+
+function renderRoomsField(field: WizardField, wizard: WizardForm): string {
+  const rooms = wizard.values.rooms ?? [];
+  const options = (field.options ?? []).map((option) => (typeof option === 'string'
+    ? { key: option, label: option }
+    : option));
+
+  return `<div class="field rooms-field">
+    <span>${escapeHtml(field.label)}</span>
+    <div class="room-rows" id="room-rows">
+      ${rooms.map((room) => roomRow(room, options)).join('')}
+    </div>
+    <div class="room-add">
+      <select id="room-add-key" aria-label="Tambah jenis ruang">
+        ${options.map((option) => `<option value="${escapeHtml(option.key)}">${escapeHtml(option.label)}</option>`).join('')}
+        <option value="__custom">Ruang lain (tulis sendiri)…</option>
+      </select>
+      <input type="text" id="room-add-label" placeholder="Nama ruang" hidden maxlength="60" aria-label="Nama ruang baru">
+      <button class="btn btn-secondary btn-sm" type="button" id="room-add">${icon('i-plus')} Tambah</button>
+    </div>
+    <p class="field-note">${icon('i-info')} Ruang mengikuti jenis bangunan dan dapat ditambah, diubah, atau dihapus.</p>
+  </div>`;
+}
+
+function roomRow(room: RoomRequirement, options: Array<{ key: string; label: string }>): string {
+  const label = room.label || options.find((option) => option.key === room.key)?.label || room.key;
+  return `<div class="room-row" data-room="${escapeHtml(room.key)}">
+    <input type="text" name="room_label" value="${escapeHtml(label)}" maxlength="60" aria-label="Nama ruang">
+    <input type="number" name="room_count" value="${Number(room.count) || 1}" min="1" max="20" step="1" aria-label="Jumlah ${escapeHtml(label)}">
+    <input type="number" name="room_area" value="${Number(room.area) || ''}" min="1" max="500" step="0.5" placeholder="luas m²" aria-label="Luas ${escapeHtml(label)} per unit">
+    <button type="button" class="icon-btn" data-room-remove aria-label="Hapus ${escapeHtml(label)}">${icon('i-x')}</button>
+  </div>`;
+}
+
+function renderQualityField(field: WizardField, wizard: WizardForm): string {
+  const mix = wizard.values.quality_mix ?? {};
+  return `<div class="field"><span>${escapeHtml(field.label)}</span>
+    <div class="quality-grid">
+      ${(field.groups ?? []).map((group) => `<div class="quality-row">
+        <span>${escapeHtml(group.label)}</span>
+        <div class="segmented" role="group" aria-label="Kualitas ${escapeHtml(group.label)}">
+          ${['hemat', 'standar', 'premium'].map((level) => {
+    const active = (mix[group.key] ?? 'standar') === level;
+    return `<button type="button" class="seg ${active ? 'active' : ''}" data-quality="${escapeHtml(group.key)}" data-level="${level}" aria-pressed="${active}">${QUALITY_LABEL[level as QualityLevel]}</button>`;
+  }).join('')}
+        </div>
+      </div>`).join('')}
+    </div>
+    <p class="field-note">${icon('i-info')} Setiap kelompok pekerjaan boleh berbeda; kombinasi tersimpan apa adanya.</p>
+  </div>`;
+}
+
+/* ------------------------------ Behaviour ------------------------------ */
 
 function paintStep(container: HTMLElement): void {
   qsa<HTMLElement>('[data-step]', container).forEach((panel) => {
@@ -192,105 +299,183 @@ function paintStep(container: HTMLElement): void {
   const next = qs<HTMLButtonElement>('#wizard-next', container);
   const hint = qs('#wizard-hint', container);
   if (back) back.disabled = step === 0;
-  if (next) next.innerHTML = step === STEPS.length - 1
-    ? `Buat &amp; analisis ${icon('i-check')}`
-    : `Lanjut ${icon('i-chev-right')}`;
+  if (next) {
+    next.innerHTML = step === STEPS.length - 1
+      ? `Buat &amp; analisis ${icon('i-check')}`
+      : `Lanjut ${icon('i-chev-right')}`;
+  }
   if (hint) hint.textContent = `Langkah ${step + 1} dari ${STEPS.length}`;
 }
 
-function readForm(container: HTMLElement, model: WizardModel): WizardModel {
-  const form = qs<HTMLFormElement>('#project-form', container);
-  if (!form) return model;
-  const data = new FormData(form);
+function showError(container: HTMLElement, message: string): void {
+  const node = qs('#wizard-error', container);
+  if (!node) return;
+  node.textContent = message;
+  node.classList.toggle('show', Boolean(message));
+}
+
+/** Baca seluruh nilai form, termasuk ruang dinamis dan kombinasi kualitas. */
+function readValues(container: HTMLElement): WizardForm['values'] {
+  const node = qs<HTMLFormElement>('#project-form', container);
+  if (!node) return EMPTY_VALUES;
+  const data = new FormData(node);
+
+  const rooms: RoomRequirement[] = qsa<HTMLElement>('.room-row', container).map((row) => ({
+    key: row.dataset.room ?? 'custom',
+    label: (qs<HTMLInputElement>('input[name="room_label"]', row)?.value ?? '').trim(),
+    count: Math.max(1, Number(qs<HTMLInputElement>('input[name="room_count"]', row)?.value) || 1),
+    area: Number(qs<HTMLInputElement>('input[name="room_area"]', row)?.value) || undefined,
+  }));
+
+  const quality: Record<string, QualityLevel> = {};
+  qsa<HTMLButtonElement>('[data-quality].active', container).forEach((button) => {
+    const group = button.dataset.quality;
+    const level = button.dataset.level as QualityLevel | undefined;
+    if (group && level) quality[group] = level;
+  });
+
   return {
-    name: String(data.get('name') || '').trim(),
-    location: String(data.get('location') || '').trim(),
+    name: String(data.get('name') ?? '').trim(),
+    location: String(data.get('location') ?? '').trim(),
+    building_type: String(data.get('building_type') ?? '').trim(),
     length: Number(data.get('length')) || 0,
     width: Number(data.get('width')) || 0,
     floors: Number(data.get('floors')) || 1,
-    quality: String(data.get('quality') || 'standar') as WizardModel['quality'],
-    occupants: Number(data.get('occupants')) || 4,
-    bedrooms: Number(data.get('bedrooms')) || 3,
-    bathrooms: Number(data.get('bathrooms')) || 2,
-    style: String(data.get('style') || 'Minimalis'),
-    extraRoom: String(data.get('extraRoom') || ''),
-    priority: String(data.get('priority') || ''),
-    notes: String(data.get('notes') || '').trim(),
-    budgetMillions: Number(data.get('budgetMillions')) || 0,
+    occupants: Number(data.get('occupants')) || 1,
+    rooms,
+    quality_mix: quality,
+    style: String(data.get('style') ?? '').trim(),
+    priorities: data.getAll('priorities').map((entry) => String(entry)),
+    timeline_enabled: data.get('timeline_enabled') === 'on',
+    notes: String(data.get('notes') ?? '').trim(),
   };
 }
 
-function updateSummary(container: HTMLElement, model: WizardModel): void {
-  const area = model.length * model.width;
-  const set = (id: string, text: string): void => {
-    const node = qs(id, container);
-    if (node) node.textContent = text;
-  };
-  set('#area-preview', `${formatNumber(area)} m²`);
-  set('#sum-area', `${formatNumber(area)} m²`);
-  set('#sum-floors', `${model.floors} lantai`);
-  set('#sum-rooms', `${model.bedrooms} KT · ${model.bathrooms} KM`);
-  set('#sum-quality', model.quality);
-  set('#sum-budget', `Rp${formatNumber(model.budgetMillions)} jt`);
+function updateSummary(container: HTMLElement): void {
+  const values = readValues(container);
+  const summary = qs('#wizard-summary', container);
+  if (!summary) return;
+  if (form) form.values = { ...form.values, ...values };
+  const area = values.length * values.width;
+  const roomCount = values.rooms.reduce((sum, room) => sum + (room.count || 0), 0);
+  summary.innerHTML = `
+    <div><dt>Jenis</dt><dd>${escapeHtml(values.building_type || '—')}</dd></div>
+    <div><dt>Lahan</dt><dd>${area ? `${formatNumber(area)} m²` : '—'}</dd></div>
+    <div><dt>Lantai</dt><dd>${values.floors} lantai</dd></div>
+    <div><dt>Ruang</dt><dd>${roomCount} ruang</dd></div>
+    <div><dt>Kualitas</dt><dd>${Object.entries(values.quality_mix).map(([group, level]) => `${escapeHtml(GROUP_LABEL[group] ?? group)} ${QUALITY_LABEL[level]}`).join(' · ') || '—'}</dd></div>
+    <div><dt>Prioritas</dt><dd>${values.priorities.map((item) => escapeHtml(item)).join(', ') || '—'}</dd></div>
+    <div><dt>Timeline</dt><dd>${values.timeline_enabled ? 'Disertakan' : 'Tidak disertakan'}</dd></div>`;
 }
 
-function bindWizard(container: HTMLElement, model: WizardModel): void {
-  const form = qs<HTMLFormElement>('#project-form', container);
-  const error = qs('#wizard-error', container);
+function validateStep(container: HTMLElement): boolean {
+  const values = readValues(container);
+  if (step === 0) {
+    if (values.name.length < 2) { showError(container, 'Nama proyek minimal 2 karakter.'); return false; }
+    if (!values.location) { showError(container, 'Lokasi wajib diisi.'); return false; }
+    if (!values.length || !values.width) { showError(container, 'Panjang dan lebar lahan wajib diisi.'); return false; }
+    if (!values.floors || values.floors < 1) { showError(container, 'Jumlah lantai minimal 1.'); return false; }
+  }
+  if (step === 1 && values.rooms.length === 0) {
+    showError(container, 'Tambahkan minimal satu ruang agar RAB dapat dihitung.');
+    return false;
+  }
+  showError(container, '');
+  return true;
+}
 
-  const showError = (message: string): void => {
-    if (!error) return;
-    error.textContent = message;
-    error.classList.toggle('show', Boolean(message));
-  };
+function bindWizard(container: HTMLElement): void {
+  const formNode = qs<HTMLFormElement>('#project-form', container);
+  formNode?.addEventListener('input', () => updateSummary(container));
+  formNode?.addEventListener('change', () => updateSummary(container));
+  formNode?.addEventListener('submit', (event) => {
+    // Enter di field tidak boleh melewati validasi langkah.
+    event.preventDefault();
+    advance(container);
+  });
 
-  const validateStep = (): boolean => {
-    const current = readForm(container, model);
-    if (step === 0) {
-      if (current.name.length < 2) { showError('Nama proyek minimal 2 karakter.'); return false; }
-      if (!current.location) { showError('Lokasi wajib diisi.'); return false; }
-      if (!current.length || !current.width) { showError('Panjang dan lebar lahan wajib diisi.'); return false; }
+  // Kualitas: segmented per kelompok, kombinasi diperbolehkan.
+  qsa<HTMLButtonElement>('[data-quality]', container).forEach((button) => {
+    button.addEventListener('click', () => {
+      const group = button.dataset.quality ?? '';
+      qsa<HTMLButtonElement>(`[data-quality="${CSS.escape(group)}"]`, container).forEach((sibling) => {
+        const active = sibling === button;
+        sibling.classList.toggle('active', active);
+        sibling.setAttribute('aria-pressed', String(active));
+      });
+      updateSummary(container);
+    });
+  });
+
+  // Ruang dinamis.
+  const addKey = qs<HTMLSelectElement>('#room-add-key', container);
+  const addLabel = qs<HTMLInputElement>('#room-add-label', container);
+  addKey?.addEventListener('change', () => {
+    if (addLabel) {
+      addLabel.hidden = addKey.value !== '__custom';
+      if (addKey.value === '__custom') addLabel.focus();
     }
-    if (step === 2) {
-      if (!current.budgetMillions || current.budgetMillions < 50) { showError('Budget minimal Rp50 juta.'); return false; }
-    }
-    showError('');
-    return true;
-  };
-
-  qs('#wizard-next', container)?.addEventListener('click', () => {
-    if (!validateStep()) return;
-    if (step < STEPS.length - 1) {
-      step += 1;
-      paintStep(container);
-      updateSummary(container, readForm(container, model));
+  });
+  qs('#room-add', container)?.addEventListener('click', () => {
+    const rows = qs('#room-rows', container);
+    if (!rows || !addKey) return;
+    if (qsa('.room-row', container).length >= 30) {
+      showError(container, 'Maksimal 30 jenis ruang.');
       return;
     }
-    void submitProject(container, model);
+    const custom = addKey.value === '__custom';
+    const label = custom
+      ? (addLabel?.value.trim() || 'Ruang baru')
+      : (addKey.selectedOptions[0]?.textContent ?? addKey.value);
+    rows.insertAdjacentHTML('beforeend', roomRow({
+      key: custom ? `custom_${Date.now()}` : addKey.value,
+      label,
+      count: 1,
+    }, []));
+    if (addLabel) { addLabel.value = ''; addLabel.hidden = true; }
+    bindRoomRows(container);
+    updateSummary(container);
   });
 
+  bindRoomRows(container);
+
+  qs('#wizard-next', container)?.addEventListener('click', () => advance(container));
   qs('#wizard-back', container)?.addEventListener('click', () => {
     if (step === 0) return;
-    step -= 1;
+    step = (step - 1) as Step;
     paintStep(container);
-  });
-
-  form?.addEventListener('input', () => {
-    updateSummary(container, readForm(container, model));
-  });
-  form?.addEventListener('change', () => {
-    updateSummary(container, readForm(container, model));
-  });
-  form?.addEventListener('submit', (event) => {
-    event.preventDefault();
-    void submitProject(container, model);
+    showError(container, '');
   });
 }
 
-async function submitProject(container: HTMLElement, model: WizardModel): Promise<void> {
-  const data = readForm(container, model);
-  if (!data.name || !data.location || !data.length || !data.width || !data.budgetMillions) {
-    toast('Lengkapi data lahan dan anggaran.', 'warning');
+function advance(container: HTMLElement): void {
+  if (!validateStep(container)) return;
+  if (step < STEPS.length - 1) {
+    step = (step + 1) as Step;
+    paintStep(container);
+    updateSummary(container);
+    return;
+  }
+  void submitProject(container);
+}
+
+function bindRoomRows(container: HTMLElement): void {
+  qsa<HTMLButtonElement>('[data-room-remove]', container).forEach((button) => {
+    if (button.dataset.bound === '1') return;
+    button.dataset.bound = '1';
+    button.addEventListener('click', () => {
+      button.closest('.room-row')?.remove();
+      updateSummary(container);
+    });
+  });
+}
+
+async function submitProject(container: HTMLElement): Promise<void> {
+  const values = readValues(container);
+  if (form) form.values = { ...form.values, ...values };
+
+  if (!values.name || !values.location || !values.length || !values.width) {
+    toast('Lengkapi nama, lokasi, dan dimensi lahan.', 'warning');
     return;
   }
 
@@ -298,25 +483,26 @@ async function submitProject(container: HTMLElement, model: WizardModel): Promis
   setBusy(button, true, 'Membuat proyek…');
   try {
     const project = await api.createProject({
-      name: data.name,
-      location: data.location,
-      budget_limit: Math.round(data.budgetMillions * 1000000),
+      name: values.name,
+      location: values.location,
+      // Tanpa budget_limit: RAB dihitung sistem dari kebutuhan ruang.
       land_info: {
-        length: data.length,
-        width: data.width,
-        area: data.length * data.width,
-        location: data.location,
+        length: values.length,
+        width: values.width,
+        area: values.length * values.width,
+        location: values.location,
       },
       building_requirements: {
-        occupants: data.occupants,
-        floors: data.floors,
-        bedrooms: data.bedrooms,
-        bathrooms: data.bathrooms,
-        style: data.style,
-        quality: data.quality,
-        extra_room: data.extraRoom,
-        priority: data.priority,
-        notes: data.notes || undefined,
+        building_type: values.building_type || undefined,
+        floors: values.floors,
+        occupants: values.occupants,
+        rooms: values.rooms,
+        quality: dominantQuality(values.quality_mix),
+        quality_mix: values.quality_mix,
+        style: values.style || undefined,
+        priorities: values.priorities,
+        timeline_enabled: values.timeline_enabled,
+        notes: values.notes || undefined,
       },
     });
     toast(`Proyek “${project.name}” dibuat. Analisis dijadwalkan.`, 'success');
@@ -326,4 +512,12 @@ async function submitProject(container: HTMLElement, model: WizardModel): Promis
     toast(error instanceof Error ? error.message : 'Gagal membuat proyek.', 'error');
     setBusy(button, false);
   }
+}
+
+/** Tingkat dominan untuk pembaca lama yang hanya mengenal satu nilai kualitas. */
+function dominantQuality(mix: Record<string, QualityLevel>): QualityLevel {
+  const counts: Record<QualityLevel, number> = { hemat: 0, standar: 0, premium: 0 };
+  Object.values(mix).forEach((level) => { counts[level] = (counts[level] ?? 0) + 1; });
+  const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  return (ranked[0]?.[0] ?? 'standar') as QualityLevel;
 }

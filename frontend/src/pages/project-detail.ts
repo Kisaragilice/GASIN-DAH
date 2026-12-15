@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import type { RouteInfo } from '../router.js';
 import { buildUrl, navigate } from '../router.js';
 import type {
-  Analysis, Approval, ProjectDetail, ProjectFile, Timeline,
+  Analysis, Approval, BuildingRequirements, ProjectDetail, ProjectFile, Timeline,
 } from '../types.js';
 import {
   emptyState, escapeHtml, formatBytes, formatNumber, icon, money, moneyShort, openDialog,
@@ -105,7 +105,8 @@ function render(container: HTMLElement, project: ProjectDetail, analysis: Analys
         <a class="btn btn-ghost" href="/projects">${icon('i-chev-left')} Semua proyek</a>
         ${pending.length ? `<button class="btn btn-secondary" type="button" id="btn-approval">${icon('i-check-circle')} Approval (${pending.length})</button>` : ''}
         <button class="btn btn-secondary" type="button" id="btn-edit-project">${icon('i-settings')} Edit data</button>
-        <button class="btn btn-primary" type="button" id="btn-run-analysis">${icon('i-play')} ${analysis ? 'Analisis ulang' : 'Jalankan analisis'}</button>`,
+        <button class="btn btn-primary" type="button" id="btn-run-analysis">${icon('i-play')} ${analysis ? 'Analisis ulang' : 'Jalankan analisis'}</button>
+        <button class="btn btn-ghost btn-danger-text" type="button" id="btn-delete-project">${icon('i-x')} Hapus proyek</button>`,
   })}
 
     <section class="detail-facts" data-anim>
@@ -138,6 +139,7 @@ function render(container: HTMLElement, project: ProjectDetail, analysis: Analys
   qs('#btn-run-analysis', container)?.addEventListener('click', (event) => {
     void runAnalysis(container, project, event.currentTarget as HTMLButtonElement);
   });
+  qs('#btn-delete-project', container)?.addEventListener('click', () => openDeleteProject(project));
   qs('#btn-edit-project', container)?.addEventListener('click', () => openEditProject(project, () => {
     navigate(buildUrl(`/projects/${project.id}`, { tab }), { replace: true });
   }));
@@ -173,9 +175,12 @@ function overviewTab(project: ProjectDetail, analysis: Analysis | null): string 
         <div><dt>Lokasi</dt><dd>${escapeHtml(project.location || '—')}</dd></div>
         <div><dt>Luas lahan</dt><dd>${land.area ? `${formatNumber(Number(land.area))} m²` : '—'}</dd></div>
         <div><dt>Dimensi</dt><dd>${land.length && land.width ? `${formatNumber(Number(land.length))} × ${formatNumber(Number(land.width))} m` : '—'}</dd></div>
+        <div><dt>Jenis</dt><dd>${escapeHtml(building.building_type || '—')}</dd></div>
         <div><dt>Lantai</dt><dd>${building.floors ?? '—'}</dd></div>
-        <div><dt>Kamar</dt><dd>${building.bedrooms ?? '—'} KT · ${building.bathrooms ?? '—'} KM</dd></div>
-        <div><dt>Kualitas</dt><dd>${escapeHtml(building.quality || '—')}</dd></div>
+        <div><dt>Ruang</dt><dd>${roomSummary(building.rooms)}</dd></div>
+        <div><dt>Kualitas</dt><dd>${qualitySummary(building)}</dd></div>
+        <div><dt>Prioritas</dt><dd>${Array.isArray(building.priorities) && building.priorities.length ? escapeHtml(building.priorities.join(', ')) : '—'}</dd></div>
+        <div><dt>Timeline</dt><dd>${building.timeline_enabled === false ? 'Tidak disertakan' : 'Disertakan'}</dd></div>
       </dl>
       ${analysis?.summary ? `<p class="insight-line">${icon('i-sparkles')} ${escapeHtml(analysis.summary)}</p>` : `<p class="muted">Belum ada ringkasan analisis.</p>`}
     </section>
@@ -314,6 +319,15 @@ function timelineTab(project: ProjectDetail, analysis: Analysis | null): string 
   const timeline: Timeline | null = analysis?.timeline ?? null;
   if (!timeline) {
     return `<div class="card">${emptyState('Belum ada timeline', 'Timeline dibentuk setelah analisis. Kamu juga dapat memperbarui progres setelah fase tersedia.', `<button class="btn btn-primary" type="button" data-run-analysis>${icon('i-play')} Jalankan analisis</button>`)}</div>`;
+  }
+  // Timeline opsional: fase tetap ada untuk progres, tetapi tidak ditampilkan
+  // sebagai jadwal konstruksi bila pengguna mematikannya saat membuat proyek.
+  if (timeline.enabled === false) {
+    return `<div class="card">${emptyState(
+      'Timeline opsional dimatikan',
+      'Proyek ini dibuat tanpa jadwal konstruksi. Aktifkan timeline lewat “Edit data” bila jadwal sudah dibutuhkan.',
+      `<button class="btn btn-secondary" type="button" id="btn-enable-timeline">${icon('i-calendar')} Aktifkan timeline</button>`,
+    )}</div>`;
   }
   return `<div class="tab-grid">
     <section class="card panel span-2" data-anim>
@@ -478,6 +492,11 @@ function bindTab(
     });
   });
 
+  // Aktifkan kembali timeline opsional langsung dari tab Timeline.
+  qs('#btn-enable-timeline', panel)?.addEventListener('click', (event) => {
+    void enableTimeline(project, event.currentTarget as HTMLButtonElement, tab);
+  });
+
   if (tab === 'orkestrasi') {
     const host = qs('#orch-host', panel);
     // Tanpa callback render ulang: halaman tidak boleh di-render ulang setelah
@@ -614,6 +633,78 @@ async function runAnalysis(container: HTMLElement, project: ProjectDetail, butto
   }
 }
 
+const GROUP_LABEL: Record<string, string> = {
+  struktur: 'Struktur', dinding: 'Dinding', atap: 'Atap', mep: 'MEP',
+};
+
+/** Ringkasan ruang dari form dinamis; jatuh ke jumlah kamar untuk data lama. */
+function roomSummary(rooms: BuildingRequirements['rooms']): string {
+  if (!Array.isArray(rooms) || !rooms.length) return 'Belum dirinci';
+  const total = rooms.reduce((sum, room) => sum + (Number(room.count) || 1), 0);
+  return `${total} ruang · ${escapeHtml(rooms.slice(0, 3).map((room) => room.label || room.key).join(', '))}${rooms.length > 3 ? '…' : ''}`;
+}
+
+/** Kombinasi kualitas per kelompok, atau nilai tunggal untuk data lama. */
+function qualitySummary(building: BuildingRequirements): string {
+  const mix = building.quality_mix ?? {};
+  const entries = Object.entries(mix);
+  if (entries.length) {
+    return entries.map(([group, level]) => `${escapeHtml(GROUP_LABEL[group] ?? group)} ${escapeHtml(level)}`).join(' · ');
+  }
+  return escapeHtml(String(building.quality ?? '—'));
+}
+
+function openDeleteProject(project: ProjectDetail): void {
+  openDialog({
+    title: 'Hapus proyek?',
+    subtitle: 'Tindakan ini tidak dapat dibatalkan.',
+    size: 'sm',
+    body: `<p>Proyek <strong>${escapeHtml(project.name)}</strong> beserta analisis, approval, timeline,
+      dan dokumen terunggahnya akan dihapus permanen.</p>
+      <label class="field"><span>Ketik nama proyek untuk konfirmasi</span>
+        <input type="text" id="delete-confirm-input" autocomplete="off" placeholder="${escapeHtml(project.name)}">
+      </label>`,
+    footer: `<button type="button" class="btn btn-ghost" data-dialog-close>Batal</button>
+      <button type="button" class="btn btn-danger" id="confirm-delete-project" disabled>${icon('i-x')} Hapus permanen</button>`,
+    onMount: (dialog, close) => {
+      dialog.querySelectorAll('[data-dialog-close]').forEach((node) => node.addEventListener('click', close));
+      const input = qs<HTMLInputElement>('#delete-confirm-input', dialog);
+      const confirm = qs<HTMLButtonElement>('#confirm-delete-project', dialog);
+      input?.addEventListener('input', () => {
+        if (confirm) confirm.disabled = input.value.trim() !== project.name.trim();
+      });
+      confirm?.addEventListener('click', async () => {
+        setBusy(confirm, true, 'Menghapus…');
+        try {
+          await api.deleteProject(project.id);
+          close();
+          setBreadcrumb('Proyek');
+          toast(`Proyek “${project.name}” dihapus.`, 'success');
+          navigate('/projects', { replace: true });
+        } catch (error) {
+          setBusy(confirm, false);
+          toast(error instanceof Error ? error.message : 'Gagal menghapus proyek.', 'error');
+        }
+      });
+      input?.focus();
+    },
+  });
+}
+
+async function enableTimeline(project: ProjectDetail, button: HTMLButtonElement, tab: Tab): Promise<void> {
+  setBusy(button, true, 'Mengaktifkan…');
+  try {
+    await api.updateProject(project.id, {
+      building_requirements: { ...project.building_requirements, timeline_enabled: true },
+    });
+    toast('Timeline diaktifkan. Jalankan analisis ulang untuk menyusun jadwal.', 'success');
+    navigate(buildUrl(`/projects/${project.id}`, { tab }), { replace: true });
+  } catch (error) {
+    toast(error instanceof Error ? error.message : 'Gagal mengaktifkan timeline.', 'error');
+    setBusy(button, false);
+  }
+}
+
 function openEditProject(project: ProjectDetail, onDone: () => void): void {
   const land = project.land_info;
   openDialog({
@@ -627,7 +718,9 @@ function openEditProject(project: ProjectDetail, onDone: () => void): void {
         <label class="field"><span>Panjang lahan (m)</span><input type="number" name="length" min="1" step="0.5" value="${Number(land.length) || ''}"></label>
         <label class="field"><span>Lebar lahan (m)</span><input type="number" name="width" min="1" step="0.5" value="${Number(land.width) || ''}"></label>
       </div>
-      <label class="field"><span>Batas anggaran (Rp)</span><input type="number" name="budget_limit" min="1000000" step="1000000" value="${Number(project.budget_limit) || ''}"></label>
+      <label class="field"><span>Batas anggaran (opsional)</span><input type="number" name="budget_limit" min="1000000" step="1000000" value="${Number(project.budget_limit) || ''}">
+        <small class="field-note">Kosongkan bila tidak ingin memakai batas; RAB tetap dihitung sistem.</small>
+      </label>
     </form>`,
     footer: `<button type="button" class="btn btn-ghost" data-dialog-close>Batal</button>
       <button type="button" class="btn btn-primary" id="save-project">${icon('i-check')} Simpan</button>`,

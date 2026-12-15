@@ -18,6 +18,7 @@ import { runBudgetOptimization, computeBudgetOptimization } from './budget-optim
 import { runQualityAssurance, computeQualityAssurance } from './quality-assurance.js';
 import { SPECIALIST_STATUS } from './runtime.js';
 import { listWorkCatalog, findWorkByWbs, resolveCostParameters } from './knowledge.js';
+import { toPlanningRooms } from '../../planning/prompt-to-form.js';
 
 const round = (value, digits = 2) => {
   const factor = 10 ** digits;
@@ -36,6 +37,11 @@ function projectInputs(project) {
     floors,
     bedrooms: Math.max(1, Number(building.bedrooms) || 3),
     bathrooms: Math.max(1, Number(building.bathrooms) || 2),
+    occupants: Math.max(1, Number(building.occupants) || 4),
+    buildingType: building.building_type || null,
+    priorities: Array.isArray(building.priorities) ? building.priorities : [],
+    qualityMix: building.quality_mix || null,
+    timelineEnabled: building.timeline_enabled !== false,
     style: building.style || 'Minimalis',
     quality: building.quality || 'standar',
     location: project.location || land.location || 'lokasi proyek',
@@ -155,12 +161,14 @@ async function housePlanningAgent(ctx) {
   const db = await getKnowledgeDb();
   const envelope = await runHousePlanning({
     input: {
-      occupants: inputs.bedrooms + inputs.bathrooms > 0 ? 4 : 4,
+      occupants: inputs.occupants,
       land: inputs.land.length || inputs.land.width
         ? { length: inputs.land.length, width: inputs.land.width }
         : (inputs.land.area ? { area: inputs.land.area } : undefined),
       floors: inputs.floors,
-      rooms: undefined,
+      // Ruang dari form pengguna dipakai apa adanya; bila kosong, specialist
+      // menurunkan program ruang sendiri dan menandainya sebagai asumsi.
+      rooms: toPlanningRooms(inputs.building.rooms),
     },
     db,
     narrate: false,

@@ -110,6 +110,22 @@ disebut di bagian “Baca Dulu”.
   `tests/specialists.test.js`, memakai Knowledge Engine nyata). QA menemukan 2
   baris data sumber salah skala seribu kali (1.2.5, 1.3.5) dan melaporkannya
   sebagai Critical tanpa mengubah data. Dokumentasi `docs/SPECIALISTS.md`.
+- **Tahap 1 selesai (15 Des 2026) — Core planning & UX**: prompt dashboard
+  dipertahankan dan kini mengisi `/projects/new?prefill=…`; wizard mengganti
+  form statis dengan form dinamis dari `POST /api/planning/form`
+  (`backend/src/planning/prompt-to-form.js`, deterministik, tanpa LLM). Jenis
+  bangunan bebas (tanpa enum), ruang dinamis mengikuti jenis bangunan (tambah/
+  ubah/hapus), jumlah lantai bebas 1–8, `quality_mix` per kelompok
+  struktur/dinding/atap/mep, gaya bebas, `priorities[]` kombinasi, dan
+  `timeline_enabled`. Input anggaran dihapus dari pembuatan proyek (RAB
+  dihitung sistem); `budget_limit` tetap ada di DB demi kompatibilitas dan
+  hanya opsional saat edit. Bug sesi: `ensureUser()` kini memvalidasi token
+  walau cache profil kosong, `visibilitychange` merender ulang rute (bukan
+  mengusir ke `/login`), dan rute privat memakai `next=`. Hapus proyek
+  (`DELETE /api/projects/:id`) membersihkan baris turunan dan berkas fisik,
+  dengan dialog konfirmasi ketik-nama di UI. Test backend **179/179**;
+  Playwright `frontend/e2e/planning.e2e.mjs` 4/4 + `orchestrator.e2e.mjs` 3/3
+  lulus di 1440/768/390 px tanpa error console dan tanpa overflow.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan
@@ -246,6 +262,8 @@ backend/src/ai/specialists/        Fase 4: runtime + 4 specialist + legacy adapt
 backend/src/routes/specialists.js  API empat specialist
 backend/src/ai/pipeline.js         Fase 5: pipeline + deteksi tahap + ringkasan
 backend/src/routes/orchestrator.js API orchestrator + riwayat percakapan
+backend/src/planning/            Tahap 1: prompt-to-form (skema form dinamis)
+backend/src/routes/planning.js   API POST /api/planning/form
 backend/src/ai/tools.js            registry 15 tool deterministik
 backend/src/ai/llm.js              klien OpenAI-compatible + timeout
 backend/src/knowledge/             Construction Knowledge Engine (embedder,
@@ -498,10 +516,22 @@ tidak memanggil LLM asli.
     sebagai konvensi data proyek (`SATUAN_UPAH_SETARA`); rekonsiliasi RAB
     butuh `wbs_code` karena namespace kode WBS ≠ kode AHSP; modul ini belum
     terhubung ke 15 tool agen lama (`ai/tools.js`, pekerjaan Fase 4).
-13. **Test browser belum otomatis** di repo. Verifikasi terakhir memakai
-    Playwright manual (1440 & 390 px, tanpa error console/overflow). Jika
-    menambah fitur UI, ulangi uji tersebut atau tambahkan Playwright ke repo.
-14. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
+13. **Test browser ada di `frontend/e2e/`** (paket terpisah): `planning.e2e.mjs`
+    (Tahap 1) dan `orchestrator.e2e.mjs` (Fase 6). Jalankan dengan server hidup
+    (`BASE_URL=http://localhost:8235 npm test`). Di host tanpa `libasound2`
+    Chromium gagal start — jalankan lewat image
+    `mcr.microsoft.com/playwright:v1.66.0-jammy` (lihat `frontend/e2e/README.md`).
+14. **Form dinamis deterministik, bukan LLM**: `prompt-to-form.js` memakai
+    pencocokan kata kunci dan katalog template. Prompt dengan bahasa kiasan
+    bisa tidak terdeteksi (field kosong + `detected: []`), jadi semua nilai
+    tetap dapat diubah pengguna. Ruang tipe kustom memakai rentang generik
+    9–16 m² bila luas tidak diberikan — dilaporkan sebagai asumsi, bukan
+    standar.
+15. **`timeline_enabled=false`** menyimpan fase tetap (untuk progres) tetapi
+    UI menyembunyikan jadwal dan menampilkan state "opsional dimatikan";
+    aktivasi ulang lewat tombol di tab Timeline atau Edit data, lalu analisis
+    ulang.
+16. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
     lebar inline; jangan menambah inline script tanpa memperbarui CSP.
 
 ## Prioritas Pengembangan Berikutnya
