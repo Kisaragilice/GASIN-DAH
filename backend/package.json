@@ -16,6 +16,7 @@
     "knowledge:build": "node scripts/knowledge-build.mjs",
     "knowledge:snapshot": "node scripts/knowledge-snapshot-project.mjs",
     "knowledge:eval": "node scripts/knowledge-eval.mjs",
+    "ai:eval": "node scripts/ai-eval.mjs",
     "knowledge:eval:project": "node scripts/knowledge-eval-project.mjs"
   },
   "dependencies": {

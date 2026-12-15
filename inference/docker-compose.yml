@@ -1,0 +1,61 @@
+name: gasin-dah-inference
+
+services:
+  inference:
+    build:
+      # Compose file ada di inference/, jadi konteks build adalah direktori ini.
+      context: .
+    image: gasin-dah/inference:latest
+    container_name: gasin-dah-inference
+    restart: unless-stopped
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      # GID host untuk akses renderD128/card0 (getent group render video).
+      - "987"   # render
+      - "983"   # video
+    security_opt:
+      - seccomp=unconfined   # ROCm butuh syscall di luar profil default Docker
+    ipc: host
+    shm_size: 4g
+    mem_limit: 12g
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    environment:
+      MODEL_PATH: /work/models/Qwen3.5-4B-Base
+      ADAPTER_PATH: /work/output/qwen35-4b-qlora-pupr-school/adapter
+      MODEL_ID: qwen3.5-4b-pupr-lora
+      HOST: "0.0.0.0"
+      PORT: "5000"
+      MAX_NEW_TOKENS: "768"
+      MAX_PROMPT_TOKENS: "6144"
+      TEMPERATURE: "0.2"
+      # Optional: bila diisi, endpoint /v1/* butuh header Authorization: Bearer <token>.
+      API_TOKEN: ${INFERENCE_API_TOKEN:-}
+      # Kurangi fragmentasi alokator di VRAM 8 GB.
+      PYTORCH_HIP_ALLOC_CONF: expandable_segments:True
+    volumes:
+      # Model dan adapter di-mount read-only: direktori training tidak diubah.
+      - ${QWEN_TRAINING_DIR:-/home/server/qwen-training}/models:/work/models:ro
+      - ${QWEN_TRAINING_DIR:-/home/server/qwen-training}/output:/work/output:ro
+    ports:
+      # Terikat loopback: tidak terekspos ke jaringan publik. Untuk backend
+      # compose yang sama, cukup pakai network "gasin-inference" dan panggil
+      # http://inference:5000/v1 dari AI_BASE_URL backend/.env.
+      - "127.0.0.1:5000:5000"
+    networks:
+      - gasin-inference
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,json,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:5000/health')); sys.exit(0 if d.get('status')=='ready' else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s   # load 4-bit + LoRA butuh waktu di CPU/VRAM
+
+# Compose ini berdiri sendiri. Network "gasin-inference" dibuat otomatis oleh
+# compose ini; compose backend memakai external dengan nama yang sama.
+networks:
+  gasin-inference:
+    name: gasin-inference

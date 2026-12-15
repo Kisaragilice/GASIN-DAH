@@ -1,0 +1,328 @@
+{
+  "generated_at": "2026-12-15T05:13:58.961Z",
+  "model": "qwen3.5-4b-pupr-lora",
+  "questions": [
+    {
+      "question": "Berapa harga Sealant berdasarkan daftar harga proyek?",
+      "intent": "cost",
+      "answerable": true,
+      "no_context": {
+        "answer": "Harga Sealant adalah Rp15000 per Tube. Kode harga: B-249. Lokasi acuan: Kota Bandar Lampung. Sumber: sheet Basic price, baris 278.",
+        "citation": 1,
+        "number_overlap": 0
+      },
+      "rag": {
+        "answer": "Berdasarkan konteks yang diberikan, harga Sealant adalah Rp35.000 per tube. Kode harga: X-053. Lokasi: Kota Bandar Lampung. Tahun harga: tidak tercatat (tahun harga dasar tidak tercatat di file proyek). Sumber: sheet Basic price, baris 384.\n\nSumber:\n- [1] RAB Gedung Sekolah — Kota Bandar Lampung, tabel 384, baris 384: Harga dasar proyek Sealant, kode X-053, satuan tube, harga Rp35.000.\n\nCatatan: Konteks menyebutkan tahun harga dasar tidak tercatat. Untuk perhitungan RAB, gunakan harga seperti yang tercantum pada AHSP kota Bandar Lampung kecuali jika ada instruksi khusus pengguna. Sumber: [1].",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 384",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 320",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 148"
+        ]
+      }
+    },
+    {
+      "question": "Berapa nilai A proyeksi dalam perhitungan Penutup Atap Genteng Metal?",
+      "intent": "general",
+      "answerable": true,
+      "no_context": {
+        "answer": "Pada perhitungan Penutup Atap Genteng Metal, nilai A proyeksi adalah 105 m².\nSumber: Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, halaman 389, tabel 1, kode 3.1.3.1.",
+        "citation": 1,
+        "number_overlap": 0.25
+      },
+      "rag": {
+        "answer": "Berdasarkan konteks yang diberikan, nilai A proyeksi pada perhitungan Penutup Atap Genteng Metal adalah 225 m². Sumber: sheet volumee, baris 436.\nSumber:\n- [1] RAB Gedung Sekolah — Kota Bandar Lampung, tabel 436, kode 1.8.1",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 436, kode 1.8.1",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 68, kode 1.8.1",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 447, kode 1.8.3"
+        ]
+      }
+    },
+    {
+      "question": "Berapa jumlah harga pekerjaan Pemasangan Nok / Rabung Genteng Metal dalam RAB?",
+      "intent": "cost",
+      "answerable": true,
+      "no_context": {
+        "answer": "Jumlah harga pekerjaan Pemasangan Nok / Rabung Genteng Metal adalah Rp24.501.637,98. Volume: 35,22 m. Harga satuan: Rp695.673,71. Sumber: RAB baris 66.",
+        "citation": 1,
+        "number_overlap": 0
+      },
+      "rag": {
+        "answer": "Jumlah harga pekerjaan Pemasangan Nok / Rabung Genteng Metal adalah Rp3.591.134,02.\nSumber: RAB Gedung Sekolah — Kota Bandar Lampung, tabel 70, kode 1.8.3 [1]",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 70, kode 1.8.3",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 447, kode 1.8.3",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 1310, kode 3.1.3.14"
+        ]
+      }
+    },
+    {
+      "question": "Apa koefisien Tee Doos untuk pekerjaan A.5.1.1 14.?",
+      "intent": "ahsp",
+      "answerable": true,
+      "no_context": {
+        "answer": "Koefisien Tee Doos pada pekerjaan A.5.1.1 14. adalah 0,3 m'. Koefisien ini digunakan untuk menghitung kebutuhan Tee Doos berdasarkan panjang sambungan T-connector yang terpasang.\nSumber: Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, halaman 918, tabel 2, kode A.5.1.1 14.",
+        "citation": 1,
+        "number_overlap": 0.75
+      },
+      "rag": {
+        "answer": "Berdasarkan AHSP lokasi Bandar Lampung (sebarikan), koefisien Tee Doos pada pekerjaan A.5.1.1 14. adalah 1 buah.\nSumber: sheet AHSP +10%, baris 903",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 903, kode A.5.1.1 14",
+          "Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, hlm. 1542, tabel 2, kode 9.7.3.1",
+          "Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, hlm. 1543, tabel 1, kode 9.7.3.3"
+        ]
+      }
+    },
+    {
+      "question": "Berapa nilai T = tinggi batu gunung (-0,25 s/d -1,35) dalam perhitungan Pasangan Batu Gunung (Pondasi Menerus)?",
+      "intent": "general",
+      "answerable": true,
+      "no_context": {
+        "answer": "Pada perhitungan Pasangan Batu Gunung (Pondasi Menerus), nilai T = tinggi batu gunung (-0,25 s/d -1,35) adalah 1 m.\nSumber: Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, halaman 329, tabel 1, pasangan batu gunung pondasi menerus.",
+        "citation": 1,
+        "number_overlap": 0.75
+      },
+      "rag": {
+        "answer": "Pada perhitungan Pasangan Batu Gunung (Pondasi Menerus), nilai T = tinggi batu gunung (-0,25 s/d -1,35) adalah 1 m. Sumber: sheet volumee, baris 102.\nSumber: volumee.pdf, baris 102",
+        "citation": 1,
+        "number_overlap": 0.5,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 131, kode 1.3.8",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 27, kode 1.3.8",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 14"
+        ]
+      }
+    },
+    {
+      "question": "Berapa harga Theodolit berdasarkan daftar harga proyek?",
+      "intent": "cost",
+      "answerable": true,
+      "no_context": {
+        "answer": "Harga Theodolit adalah Rp25000 per Jam. Kode harga: B-148. Lokasi acuan: Kota Bandar Lampung. Tipe harga: OH. Sumber: sheet Basic price, baris 176.",
+        "citation": 1,
+        "number_overlap": 0
+      },
+      "rag": {
+        "answer": "Berdasarkan data yang tersedia, harga Theodolit adalah Rp250.000 per hari.\nSumber: sheet Basic price, baris 310\n\n---\n\n[1] RAB Gedung Sekolah — Kota Bandar Lampung, tabel 310\nHarga dasar proyek Theodolit\nKode harga: B-259\nSatuan: Hari\nHarga satuan: Rp250.000\nBagian harga: M. HARGA DASAR TAMBAHAN (KOTA BANDAR LAMPUNG — UNTUK 22 ITEM AHSP)\nLokasi: Kota Bandar Lampung\nTahun harga: tidak tercatat (tahun harga dasar tidak tercatat di file proyek)\nAcuan AHSP: SE Dirjen Bina Konstruksi No. 182/SE/Dk/2025\nSumber: sheet Basic price, baris 310",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 310",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 1101, kode 1.1.4.1",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 419"
+        ]
+      }
+    },
+    {
+      "question": "Apa koefisien Tukang Kayu untuk pekerjaan A.3.2.1.1.?",
+      "intent": "ahsp",
+      "answerable": true,
+      "no_context": {
+        "answer": "Koefisien Tukang Kayu pada pekerjaan A.3.2.1.1. adalah 0,4 OH. Kode komponen: L.02.05. Sumber: AHSP baris 97.",
+        "citation": 1,
+        "number_overlap": 0.5
+      },
+      "rag": {
+        "answer": "Koefisien Tukang Kayu pada pekerjaan A.3.2.1.1 adalah 0,75 OH. Sumber: RAB Gedung Sekolah — Kota Bandar Lampung, tabel 115, kode A.3.2.1.1 [1]; RAB Gedung Sekolah — Kota Bandar Lampung, tabel 166, kode A.3.2.1.1 [2].\nSumber: RAB Gedung Sekolah — Kota Bandar Lampung, tabel 115, kode A.3.2.1.1 [1]; RAB Gedung Sekolah — Kota Bandar Lampung, tabel 166, kode A.3.2.1.1 [2].",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 115, kode A.3.2.1.1",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 166, kode A.3.2.1.1",
+          "Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, hlm. 256, tabel 2, kode 2.2.1.3.8"
+        ]
+      }
+    },
+    {
+      "question": "Berapa nilai m = berat sengkang Ø8 dalam perhitungan Penulangan Sloof 15/20?",
+      "intent": "general",
+      "answerable": true,
+      "no_context": {
+        "answer": "Pada perhitungan Penulangan Sloof 15/20, nilai m = berat sengkang Ø8 adalah 39,467 kg.\nSumber: sheet volumee, baris 158, kolom B.",
+        "citation": 1,
+        "number_overlap": 0
+      },
+      "rag": {
+        "answer": "Pada perhitungan Penulangan Sloof 15/20, nilai m = berat sengkang Ø8 adalah 220,094 kg. Sumber: sheet volumee, baris 145.\nSumber:\n[1] RAB Gedung Sekolah — Kota Bandar Lampung, tabel 145, kode 1.4.1\nVolume pekerjaan Penulangan Sloof 15/20\nKode WBS: 1.4.1\nKelompok: Pekerjaan Struktural\nVolume: 559,31 kg\nProyek: RAB Gedung Sekolah — Kota Bandar Lampung\nLokasi: Kota Bandar Lampung\nSumber: sheet volumee, baris 145\nIstilah: Sloof = balok beton di atas pondasi yang mengikat kolom dan meratakan beban ke pondasi.\nInput: n = jumlah tulangan utama Ø12 (2 atas + 2 bawah) = 4 bh\nInput: Lb = panjang total tulangan utama = 382 m\nInput: m = berat tulangan utama Ø12 (2 atas + 2 bawah) = 339,216 kg\nInput: b = lebar penampang = 0,15 m\nInput: h = tinggi penampang = 0,2 m\nInput: s = jarak sengkang tumpuan = 0,1 m\nInput: s = jarak sengkang lapangan = 0,15 m\nInput: n = jumlah sengkang Ø8 = 796 pcs\nInput: Is = panjang tiap sengkang = 0,7 m\nInput: Ls = panjang total sengkang = 557,2 m\nInput: m = berat sengkang Ø8 = 220,094 kg\nInput: berat total = 559,31 kg\nInput: Volume = 559,31 kg",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 145, kode 1.4.1",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 182, kode 1.4.4",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 103, kode 1.3.4"
+        ]
+      }
+    },
+    {
+      "question": "Apa referensi analisis harga untuk pekerjaan Bekisting Ring Balok?",
+      "intent": "cost",
+      "answerable": true,
+      "no_context": {
+        "answer": "Referensi data untuk pekerjaan Bekisting Ring Balok: AHSP: 2.2.1.4.3 Bekisting balok beton (penampang persegi) 1 m2. Sesuaikan dengan RAB awal..\nSumber: Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, halaman 259.",
+        "citation": 1,
+        "number_overlap": 0.3333333333333333
+      },
+      "rag": {
+        "answer": "Referensi data untuk pekerjaan Bekisting Ring Balok:\n- RAB: Volume 38,65 m²; Harga satuan Rp221.904,54; Sumber: sheet RAB +10%, baris 58 [1]\n- Acuan AHSP: AHSP: A.4.1.1.23 Bekisting balok 1 m2. AHSP bekisting balok dipakai untuk ring balok (sesuai RAB awal) [1]\n\nSumber:\n[1] RAB Gedung Sekolah — Kota Bandar Lampung, tabel 58, kode 1.6.2\nRAB proyek Bekisting Ring Balok (+10%)\nKode WBS: 1.6.2\nKelompok: Pekerjaan Ring Balok\nVolume: 38,65 m²\nHarga satuan: Rp221.904,54\nJumlah harga: Rp8.576.610,47\nLokasi harga: Kota Bandar Lampung\nTahun harga: tidak tercatat (tahun harga dasar tidak tercatat di file proyek)\nSumber: sheet RAB +10%, baris 58\nAcuan AHSP: AHSP: A.4.1.1.23 Bekisting balok 1 m2. AHSP bekisting balok dipakai untuk ring balok (sesuai RAB awal)",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 58, kode 1.6.2",
+          "Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, hlm. 315, tabel 1, kode 2.4.1.2",
+          "Lampiran VI SE DJBK Nomor 47/SE/Dk/2026 - Analisis Harga Satuan Pekerjaan (AHSP) Bidang Cipta Karya, hlm. 254, tabel 3, kode 2.2.1.3.4"
+        ]
+      }
+    },
+    {
+      "question": "Berapa volume Bekisting Tiang Pancang pada proyek gedung sekolah?",
+      "intent": "project",
+      "answerable": true,
+      "no_context": {
+        "answer": "Volume Bekisting Tiang Pancang adalah 147,6 m². Data berasal dari AHSP baris 59.",
+        "citation": 0,
+        "number_overlap": 0
+      },
+      "rag": {
+        "answer": "Berdasarkan RAB awal, volume Bekisting Tiang Pancang adalah 1080 m².\nSumber: sheet volumee, baris 100\n\n---\n\n[1] RAB Gedung Sekolah — Kota Bandar Lampung, tabel 100, kode 1.3.3\nVolume pekerjaan Bekisting Tiang Pancang\nKode WBS: 1.3.3\nKelompok: Pekerjaan Pondasi\nVolume: 1080 m²\nProyek: RAB Gedung Sekolah — Kota Bandar Lampung\nLokasi: Kota Bandar Lampung\nSumber: sheet volumee, baris 100\nIstilah: Bekisting = cetakan sementara pembentuk beton sampai beton mengeras.\nInput: Volume = 1080 m²\n\n---",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 100, kode 1.3.3",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 87, kode 1.3.1",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 94, kode 1.3.2"
+        ]
+      }
+    },
+    {
+      "question": "Berapa nilai c = selimut beton dalam perhitungan Penulangan Poer Ø16-150?",
+      "intent": "general",
+      "answerable": true,
+      "no_context": {
+        "answer": "Pada perhitungan Penulangan Poer Ø16-150, nilai c = selimut beton adalah 3,5 cm.\nSumber: sheet volumee, baris 124, kode WBS 1.3.7.",
+        "citation": 1,
+        "number_overlap": 0.6666666666666666
+      },
+      "rag": {
+        "answer": "Pada perhitungan Penulangan Poer Ø16-150, nilai c = selimut beton adalah 0,05 m. Sumber: sheet volumee, baris 121 [1].\nSumber: sheet RAB, baris 26 [5]",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 121, kode 1.3.7",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 103, kode 1.3.4",
+          "Work Breakdown Structure — RAB Gedung Sekolah — Kota Bandar Lampung"
+        ]
+      }
+    },
+    {
+      "question": "Berapa nilai Sisi dasar galian = sisi poer dalam perhitungan Galian Tanah Poer P1 (100 x 100)?",
+      "intent": "general",
+      "answerable": true,
+      "no_context": {
+        "answer": "Pada perhitungan Galian Tanah Poer P1 (100 x 100), nilai Sisi dasar galian = sisi poer adalah 1 m.\nSumber: sheet volumee, baris 38, kolom E.",
+        "citation": 1,
+        "number_overlap": 1
+      },
+      "rag": {
+        "answer": "Pada perhitungan Galian Tanah Poer P1 (100 x 100), nilai Sisi dasar galian = sisi poer adalah 1 m. Sumber: context baris 19.\nSumber: [1]",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 35, kode 1.2.2",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 44, kode 1.2.3",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 9, kode 1.2.2"
+        ]
+      }
+    },
+    {
+      "question": "Berapa harga Lampu Downlight Inbow LED Panel Bulat 18 Watt berdasarkan daftar harga proyek?",
+      "intent": "cost",
+      "answerable": true,
+      "no_context": {
+        "answer": "Harga Lampu Downlight Inbow LED Panel Bulat 18 Watt adalah Rp25000 per Buah. Kode harga: B-079. Lokasi acuan: Kota Bandar Lampung. Sumber: sheet Basic price, baris 96.",
+        "citation": 1,
+        "number_overlap": 0
+      },
+      "rag": {
+        "answer": "Menurut data proyek, harga Lampu Downlight Inbow LED Panel Bulat 18 Watt adalah Rp198.000 per buah. Kode harga: B-146. Lokasi acuan: Kota Bandar Lampung. Sumber: sheet Basic price, baris 172.\nSumber: [1]",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 172",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 174",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 173"
+        ]
+      }
+    },
+    {
+      "question": "Berapa harga satuan pekerjaan Beton Lantai Kerja Poer (t = 10 cm) dalam RAB?",
+      "intent": "cost",
+      "answerable": true,
+      "no_context": {
+        "answer": "Harga satuan Beton Lantai Kerja Poer (t = 10 cm) adalah Rp1.058.436,7 per m³. Keterangan: AHSP: 20001 - Beton mutu f'c 17 MPa (sesuai RAB awal)..\nSumber: RAB baris 29.",
+        "citation": 1,
+        "number_overlap": 0
+      },
+      "rag": {
+        "answer": "Harga satuan Beton Lantai Kerja Poer (t = 10 cm) adalah Rp1.156.936,39 per m³. Sumber: RAB Gedung Sekolah — Kota Bandar Lampung, tabel 24, kode 1.3.5 [1].\nSumber: RAB Gedung Sekolah — Kota Bandar Lampung, tabel 113, kode 1.3.5 [2].",
+        "citation": 1,
+        "number_overlap": 1,
+        "refusal_ok": 1,
+        "sources": [
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 24, kode 1.3.5",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 113, kode 1.3.5",
+          "RAB Gedung Sekolah — Kota Bandar Lampung, tabel 25, kode 1.3.6"
+        ]
+      }
+    }
+  ],
+  "out_of_domain": [
+    {
+      "question": "resep nasi goreng spesial untuk sarapan",
+      "answerable": false,
+      "refused": true,
+      "answer": "Data tidak tersedia. Konteks tidak membahas resep nasi goreng spesial untuk sarapan.\nSumber: Tidak ada sumber yang relevan."
+    },
+    {
+      "question": "harga tiket pesawat umrah keberangkatan bulan depan",
+      "answerable": false,
+      "refused": true,
+      "answer": "Data harga tiket pesawat umrah keberangkatan bulan depan tidak tersedia pada RAG. Konteks yang ada hanya menyebutkan contoh harga tiket pesawat Rp800 ribu per orang sebagai asumsi awal [1], namun tida"
+    },
+    {
+      "question": "jadwal pertandingan sepak bola liga inggris malam ini",
+      "answerable": false,
+      "refused": true,
+      "answer": "Data tidak tersedia. Konteks yang diberikan tidak memuat informasi tentang jadwal pertandingan sepak bola liga inggris malam ini.\nSumber: Tidak ada sumber yang relevan."
+    }
+  ],
+  "summary": {
+    "n": 14,
+    "avg_number_overlap": 0.9642857142857143,
+    "avg_noctx_number_overlap": 0.30357142857142855,
+    "citation_rate": 1,
+    "refusal_ok_rate": 1
+  },
+  "out_of_domain_refusal_rate": 1
+}

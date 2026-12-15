@@ -184,6 +184,7 @@ npm run knowledge:build     # bangun backend/data/knowledge.db
 npm run knowledge:eval      # evaluasi retrieval -> knowledge/eval-report.json
 npm run knowledge:eval -- --all --strip-code  # -> eval-report-semantic.json
 npm run knowledge:eval:project                # -> eval-report-project.json
+npm run ai:eval                               # evaluasi RAG vs no-RAG (butuh inference service)
 ```
 
 Detail: [`docs/KNOWLEDGE_ENGINE.md`](../docs/KNOWLEDGE_ENGINE.md).

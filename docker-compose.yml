@@ -19,6 +19,9 @@ services:
     volumes:
       - backend-data:/app/data
       - backend-uploads:/app/uploads
+    networks:
+      - default
+      - gasin-inference
     expose:
       - "4000"
     healthcheck:
@@ -51,3 +54,12 @@ volumes:
     name: rumah-tumbuh-data
   backend-uploads:
     name: rumah-tumbuh-uploads
+
+# Inference service (Fase 2) berjalan sebagai compose terpisah
+# (inference/docker-compose.yml) dan membuat network "gasin-inference".
+# Backend terhubung ke network yang sama; aksesnya lewat
+# AI_BASE_URL=http://inference:5000/v1 di backend/.env.
+networks:
+  gasin-inference:
+    name: gasin-inference
+    external: true

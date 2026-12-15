@@ -6,8 +6,34 @@ import {
   INTENTS, KnowledgeNotReadyError, getKnowledgeEngine, resetKnowledgeEngine,
 } from '../knowledge/retrieve.js';
 import { listCategories, searchItems } from '../knowledge/store.js';
+import { LLMError } from '../ai/llm.js';
+import { RagChatService, resolveCategories } from '../ai/rag.js';
 
 const router = Router();
+
+/** Retrieval saja, untuk respons saat inference service mati. */
+async function retrieveContextOnly(req, input) {
+  try {
+    const engine = await getKnowledgeEngine();
+    const categories = resolveCategories(input.query, input.intent);
+    const result = await engine.search(input.query, {
+      intent: input.intent,
+      categories: categories.length > 0 ? categories : undefined,
+      limit: input.limit || undefined,
+    });
+    return {
+      intent: result.resolvedIntent ?? input.intent ?? null,
+      categories,
+      answerable: result.answerable ?? null,
+      sources: (result.results || []).slice(0, 5).map((hit) => ({
+        id: hit.id, citation: hit.citation, category: hit.category,
+        work_code: hit.work_code || null, score: hit.score,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
 
 const itemsSchema = z.object({
   category: z.enum([
@@ -116,6 +142,43 @@ router.get('/items', wrap(async (req, res) => {
     limit: input.limit,
   });
   return ok(res, { count: items.length, items }, 'Butir terstruktur data proyek');
+}));
+
+// RAG Fase 2: pertanyaan -> retrieval -> inference service.
+// answerable/data_currency deterministik dari backend; mulut model tidak
+// bisa mengubahnya.
+router.post('/ask', wrap(async (req, res) => {
+  const input = validate(z.object({
+    query: z.string().trim().min(3).max(500),
+    intent: z.enum(INTENTS).optional(),
+    limit: z.coerce.number().int().min(1).max(20).optional(),
+    max_tokens: z.coerce.number().int().min(1).max(2048).optional(),
+    history: z.array(z.object({
+      role: z.enum(['user', 'assistant']),
+      content: z.string().min(1).max(4000),
+    })).max(6).optional(),
+  }), req.body);
+
+  const engine = await engineOrThrow(); // 503 bila indeks belum siap
+  const service = new RagChatService({});
+  try {
+    const completion = await service.ask(input);
+    return ok(res, completion, 'Jawaban RAG');
+  } catch (error) {
+    if (!(error instanceof LLMError)) throw error;
+    // Inference service mati/tolak: jangan 500 buta. Coba jalankan retrieval
+    // sendiri supaya konteks tetap bisa dikembalikan ke pemanggil.
+    const retrieval = await retrieveContextOnly(req, input);
+    return res.status(503).json({
+      success: false,
+      error: {
+        code: 'LLM_UNAVAILABLE',
+        message: 'Inference service tidak tersedia; jawaban model tidak dihasilkan',
+        details: { llm_error: error.message, retrieval },
+      },
+      timestamp: new Date().toISOString(),
+    });
+  }
 }));
 
 router.get('/categories', wrap(async (req, res) => {

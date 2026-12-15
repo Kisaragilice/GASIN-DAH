@@ -1,0 +1,221 @@
+# Local AI Inference Service (Fase 2)
+
+Service inference lokal untuk Qwen3.5-4B Base + adapter LoRA hasil training
+PUPR (`~/qwen-training/output/qwen35-4b-qlora-pupr-school/adapter`), dengan
+integrasi Construction Knowledge Engine Fase 1.
+
+```text
+User / GASIN-DAH
+  │ POST /api/knowledge/ask
+  ▼
+Backend API (Express, backend/src/routes/knowledge.js)
+  │ 1. retrieve: getKnowledgeEngine().search() + kategori per intent
+  │ 2. cek answerable + data_currency
+  │ 3. susun prompt (system + konteks + metadata sumber)
+  ▼
+Inference Service (inference/server.py, FastAPI, port 5000 loopback)
+  │ Qwen3.5-4B Base 4-bit NF4 + LoRA, ROCm/HIP di RX 6600 XT
+  ▼
+Jawaban + referensi sumber (citation, sheet/baris, work_code, data_currency)
+```
+
+## Runtime yang dipilih dan alasannya
+
+| Opsi | Status di mesin ini |
+| --- | --- |
+| **ROCm PyTorch + Transformers + PEFT** (dipakai) | Base image `rocm/pytorch` sudah terbukti dipakai untuk training 15 jam; `torch 2.15.0+rocm10.2.0` mendeteksi RX 6600 XT (gfx1032); arsitektur `qwen3_5` didukung `transformers 5.27.1`; adapter LoRA termuat tanpa konversi |
+| llama.cpp / GGUF | Butuh konversi model + GGUF LoRA; arsitektur hybrid linear-attention (mamba-like) `qwen3_5` sangat baru untuk jalur konversi; tambahan titik gagal tanpa keuntungan terukur |
+| vLLM ROCm | Image besar, mendukung ROCm resmi terbatas; gfx1032 tidak dijamin |
+| Ollama | Bundel GGUF-nya sendiri; tidak ada keuntungan di atas ROCm langsung untuk adapter PEFT |
+
+Keputusan: pakai stack yang **sama dengan training** (image di-pin ke digest
+yang sama), sehingga tidak ada konversi model sama sekali. Direktori training
+di-mount **read-only**; model, adapter, dan dataset tidak diubah.
+
+## Cara model dimuat
+
+- Base: `AutoModelForCausalLM.from_pretrained(MODEL_PATH, quantization_config=4bit NF4,
+  dtype=bfloat16, device_map={"":0}, use_kernels=False)`.
+- Adapter: `PeftModel.from_pretrained(base, ADAPTER_PATH)`; fallback
+  `base.load_adapter()` bila dari_pretrained bermasalah.
+- `use_kernels=False` **wajib**: kernel mamba-ssm prebuilt tidak mendukung
+  gfx1032 dan crash saat load (terverifikasi di audit).
+- Tokenizer memakai `apply_chat_template(..., enable_thinking=False)`.
+- Load total ±40 detik; VRAM peak ±3,3 GB dari 8 GB tersedia.
+
+## Menjalankan
+
+```bash
+# sekali: build image (base image training, ~6 GB layer pip)
+docker network create gasin-inference   # bila belum ada
+cd inference
+docker compose up -d --build
+
+# cek
+curl http://127.0.0.1:5000/health
+curl http://127.0.0.1:5000/v1/models
+```
+
+Arahkan backend ke service (backend/.env):
+
+```env
+AI_BASE_URL=http://127.0.0.1:5000/v1
+AI_MODEL=qwen3.5-4b-pupr-lora
+```
+
+Compose backend (`docker-compose.yml`) sudah terhubung ke network
+`gasin-inference` yang sama, sehingga di dalam Docker backend dapat memakai
+`AI_BASE_URL=http://inference:5000/v1`.
+
+Port hanya terikat `127.0.0.1:5000` — tidak terekspos ke publik. Bila akses
+LAN dibutuhkan, isi `INFERENCE_API_TOKEN` agar `/v1/*` menuntut
+`Authorization: Bearer <token>`.
+
+## Kontrak API
+
+### `GET /health`
+
+Selalu 200; status internal di body (`loading | ready | error`). Tidak pernah
+mengklaim `ready` sebelum model benar-benar termuat.
+
+```json
+{ "status": "ready", "model": "qwen3.5-4b-pupr-lora",
+  "adapter_path": "/work/output/qwen35-4b-qlora-pupr-school/adapter",
+  "load_seconds": 39.9, "cuda": true, "device": "AMD Radeon RX 6600 XT" }
+```
+
+### `GET /v1/models`
+
+Daftar model OpenAI-compatible dengan field `ready`/`status`.
+
+### `POST /v1/chat/completions`
+
+Setara OpenAI. Batas: `MAX_NEW_TOKENS=768` (override per request ≤ 4096
+tetap dipotong), `MAX_PROMPT_TOKENS=6144` (400 → 400 error eksplisit, bukan
+truncate diam-diam). Tidak mendukung streaming (`stream=true` → 400).
+Respons menyertakan `usage` dan `timings.seconds`.
+
+Saat model belum siap: `503` dengan pesan status yang jelas ("Model masih
+dimuat" / "Model gagal dimuat: ..."). Service tidak pernah mengembalikan
+jawaban pura-pura.
+
+## Konfigurasi (environment)
+
+| Variabel | Default | Fungsi |
+| --- | --- | --- |
+| `MODEL_PATH` | `/work/models/Qwen3.5-4B-Base` | direktori base model |
+| `ADAPTER_PATH` | `/work/output/qwen35-4b-qlora-pupr-school/adapter` | direktori adapter LoRA |
+| `MODEL_ID` | `qwen3.5-4b-pupr-lora` | id model di API |
+| `MAX_NEW_TOKENS` | `768` | batas token generasi |
+| `MAX_PROMPT_TOKENS` | `6144` | batas panjang prompt |
+| `TEMPERATURE` | `0.2` | sampling default |
+| `API_TOKEN` | kosong | bila diisi, `/v1/*` wajib Bearer |
+| `HOST`/`PORT` | `0.0.0.0`/`5000` | bind (port publik diatur compose) |
+| `QWEN_TRAINING_DIR` | `/home/server/qwen-training` | mount models+output (read-only) |
+
+## Integrasi dengan Knowledge Engine
+
+Modul `backend/src/ai/rag.js` — tidak ada RAG kedua; memakai `getKnowledgeEngine()`,
+`formatContext()`, `answerable`, dan `data_currency` dari Fase 1.
+
+Alur `POST /api/knowledge/ask` (butuh JWT):
+
+1. `detectIntent()` + `resolveCategories()`:
+   - pertanyaan menyebut proyek/RAB/WBS → kategori `project_*`;
+   - intent `ahsp` → `ahsp_coefficient` + `project_ahsp`;
+   - intent `cost` → `price` + `project_price` + AHSP + RAB;
+   - intent `technical` → regulasi + tabel + OCR.
+2. `engine.search()` → hasil + `answerable` + `data_currency`.
+3. System prompt disusun: identitas Rumah Tumbuh AI, aturan anti-karang,
+   kewajiban sitasi `[n]`, pemisahan fakta/asumsi/tidak tersedia.
+   - `answerable=false` → model **dilarang** menyusun angka; backend
+     mempertahankan `answerable:false` di respons apa pun kata-kata model.
+   - `price_status=unknown` → model dilarang menyebut harga sebagai terkini.
+4. Prompt dikirim ke inference service; jawaban + `sources` (citation,
+   kategori, work_code, score, data_currency) dikembalikan.
+
+### `POST /api/knowledge/ask`
+
+Request:
+
+```json
+{ "query": "volume Pemancangan Tiang Pancang di proyek sekolah",
+  "intent": "project", "limit": 8, "max_tokens": 500 }
+```
+
+Respons:
+
+```json
+{ "success": true, "data": {
+  "answer": "...", "answerable": true, "confidence": "high",
+  "usage": { "...": "..." },
+  "retrieval": { "intent": "project", "categories": ["project_volume", "..."], "hits": 8 },
+  "sources": [ { "id": "...", "citation": "RAB Gedung Sekolah — ..., tabel 264",
+                 "category": "project_ahsp", "work_code": "A.4.6.1.6",
+                 "score": 0.61, "data_currency": { "...": "..." } } ],
+  "model": "qwen3.5-4b-pupr-lora"
+} }
+```
+
+Inference service mati → `503` dengan `error.code=LLM_UNAVAILABLE` dan
+`details.retrieval` tetap terisi (retrieval hidup tanpa model).
+
+## Aturan angka (WAJIB dibaca Fase 3+)
+
+- Angka untuk **perhitungan** hanya boleh dari `knowledge_items`
+  (`GET /api/knowledge/items`), bukan dari parsing teks jawaban model.
+- Model hanya menghasilkan **narasi**; angka dan perhitungan tetap milik
+  engine deterministik.
+- Jawaban model menyertakan angka dari konteks; itu boleh untuk penjelasan,
+  tapi tidak menjadi sumber input kalkulasi.
+
+## Pengujian dan evaluasi
+
+```bash
+cd backend
+npm test                                   # termasuk 13 test RAG (tests/rag.test.js)
+node scripts/ai-eval.mjs --limit 14        # butuh inference service hidup
+```
+
+`ai-eval.mjs` membandingkan **tanpa konteks vs dengan konteks RAG** pada QA
+validasi proyek (dataset asli hanya dibaca), plus 3 pertanyaan di luar domain
+sebagai uji penolakan. Metrik: `number_overlap` (proporsi angka jawaban yang
+ada di konteks), `citation_rate`, `refusal_ok_rate`,
+`out_of_domain_refusal_rate`.
+
+Hasil 15 Des 2026 (n=14 QA proyek + 3 di luar domain, laporan
+`backend/knowledge/ai-eval-report.json`):
+
+| Metrik | RAG | Tanpa konteks |
+| --- | --- | --- |
+| number_overlap (rerata) | **0,964** | 0,304 |
+| citation_rate | 1,000 | — |
+| refusal_ok_rate | 1,000 | — |
+| out_of_domain_refusal_rate | 3/3 menolak | — |
+
+Contoh nyata: "harga Sealant" dijawab `Rp35.000 per tube, tabel Basic price,
+baris 320` dengan RAG (cocok dengan sumber), sedangkan tanpa konteks model
+mengarang angka lain (`Rp15000`). Pertanyaan di luar domain ("resep nasi
+goreng") dijawab "Data tidak tersedia" karena `answerable=false`.
+
+Smoke test end-to-end (backend → service nyata, 15 Des 2026): "Berapa harga
+Keramik 60/60 Warna Polished pada proyek?" dijawab `Rp244.750 per m2, kode
+B-130, sheet Basic price +10%, baris 155, tahun berlaku tidak tercatat` —
+angka cocok dengan `knowledge_items` (varian `increase`), penanda tahun
+dipatuhi, dan 4 sumber tersitasi. Total 16 s termasuk retrieval.
+
+## Keterbatasan
+
+1. Generasi lambat: ±20–40 s per jawaban di RX 6600 XT (gfx1032) karena
+   `causal_conv1d`/`flash-linear-attention` falling back ke implementasi
+   referensi PyTorch. Cukup untuk demo dan pertanyaan satuan; tidak untuk
+   throughput tinggi.
+2. Satu generasi berjalan serentak (lock); request paralelit akan saling
+   memperlambat dan berisiko VRAM.
+3. Konteks 6.144 token batas prompt; dataset besar dipecah per retrieval.
+4. Model 4B tetap bisa keliru menafsirkan konteks; `number_overlap` 0,964
+   bukan 1,000. Angka untuk kalkulasi tetap dari `knowledge_items`.
+5. Healthcheck Docker `start_period` 180 s; load model ±40 s tapi cold start
+   image baru bisa lebih lama.
+6. Belum ada autentikasi default (`API_TOKEN` kosong); aman karena port hanya
+   loopback. Isi token bila dibuka ke jaringan.

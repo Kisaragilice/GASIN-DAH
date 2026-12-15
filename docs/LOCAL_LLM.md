@@ -1,5 +1,12 @@
 # Analisis & Setup LLM Lokal
 
+> **Status 15 Des 2026:** analisis LM Studio di bawah ini sudah menggantung —
+> server itu tidak ada di mesin ini dan `AI_BASE_URL` lama tidak terjangkau.
+> Implementasi nyata Fase 2 adalah **inference service ROCm sendiri** di
+> `inference/` (docker compose, port loopback 5000). Detail arsitektur,
+> kontrak API, dan hasil evaluasi ada di [`docs/INFERENCE_SERVICE.md`](INFERENCE_SERVICE.md).
+> Bagian LM Studio di file ini disimpan sebagai catatan historis alternatif.
+
 ## Verdict
 
 **Bisa dipakai.** Qwen 3.5 4B dengan context 64k di LM Studio
