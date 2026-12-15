@@ -196,6 +196,7 @@ Masih tersisa:
 | --- | --- |
 | [`README.md`](README.md) | Gambaran produk, cara jalan, deployment, port |
 | [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md) | Alur 4 agen & orkestrator |
+| [`docs/ORCHESTRATOR.md`](docs/ORCHESTRATOR.md) | Fase 5: pipeline, penerusan konteks, batasan |
 | [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) | Fase 4: runtime specialist, kontrak 4 agen, batasan |
 | [`docs/DETERMINISTIC_TOOLS.md`](docs/DETERMINISTIC_TOOLS.md) | Calculator Fase 3: rumus, satuan, harga, status |
 | [`docs/TOOL_SPECS.md`](docs/TOOL_SPECS.md) | 15 tool agen (Fase 0, belum terhubung ke calculator Fase 3) |
@@ -222,6 +223,8 @@ backend/src/ai/orchestrator.js     lifecycle analisis + narasi LLM + fallback
 backend/src/ai/agents.js           re-export kompatibilitas -> specialists/legacy.js
 backend/src/ai/specialists/        Fase 4: runtime + 4 specialist + legacy adapter
 backend/src/routes/specialists.js  API empat specialist
+backend/src/ai/pipeline.js         Fase 5: pipeline + deteksi tahap + ringkasan
+backend/src/routes/orchestrator.js API orchestrator + riwayat percakapan
 backend/src/ai/tools.js            registry 15 tool deterministik
 backend/src/ai/llm.js              klien OpenAI-compatible + timeout
 backend/src/knowledge/             Construction Knowledge Engine (embedder,

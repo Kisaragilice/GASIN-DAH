@@ -215,6 +215,37 @@ export const openapi = {
     },
 
     '/api/meta/agents': { get: { tags: ['Meta'], summary: 'Daftar agen & tools', security: [], responses: { 200: { description: 'OK' } } } },
+    '/api/orchestrator': {
+      get: {
+        tags: ['Orchestrator'],
+        summary: 'Info pipeline orchestrator Fase 5',
+        security: [],
+        responses: { 200: { description: 'pipeline[] dan dependensi tahap' } },
+      },
+    },
+    '/api/orchestrator/{projectId}': {
+      post: {
+        tags: ['Orchestrator'],
+        summary: 'Jalankan orchestrator untuk satu proyek',
+        description: 'Memilih specialist dari pesan/perintah, meneruskan hasil antar tahap, menyimpan konteks percakapan. Angka tetap dari construction tools.',
+        parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'conversation_id, status, summary, stages_run, timeline, results per specialist' },
+          401: { description: 'Perlu login' },
+          404: { description: 'Proyek atau percakapan tidak ditemukan' },
+          422: { description: 'Input tidak valid / tidak ada tahap' },
+          503: { description: 'Indeks pengetahuan belum dibangun' },
+        },
+      },
+    },
+    '/api/orchestrator/{projectId}/history': {
+      get: {
+        tags: ['Orchestrator'],
+        summary: 'Riwayat percakapan orchestrator',
+        parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Daftar run beserta status dan specialist' }, 401: { description: 'Perlu login' } },
+      },
+    },
     '/api/specialists': {
       get: {
         tags: ['Specialists'],

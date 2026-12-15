@@ -176,16 +176,22 @@ Detail kontrak, alur, dan batasan: `docs/SPECIALISTS.md`.
 
 ## FASE 5 — AI Orchestrator
 
-**Status: BELUM SELESAI**
+**Status: SELESAI (15 Des 2026)**
 
-- [ ] Mengatur alur kerja antaragen.
-- [ ] Mengarahkan permintaan ke agen yang tepat.
-- [ ] Mengelola konteks dan riwayat proyek.
-- [ ] Mengatur pemanggilan deterministic tools.
-- [ ] Mengelola hasil dan validasi antaragen.
-- [ ] Menangani kegagalan agen dan mekanisme fallback.
+Implementasi: `backend/src/ai/pipeline.js`, `backend/src/routes/orchestrator.js`,
+`backend/tests/orchestrator.test.js` (16 test). Dokumentasi `docs/ORCHESTRATOR.md`.
+
+- [x] Mengatur alur kerja antaragen (`PIPELINE` + urutan dependensi).
+- [x] Mengarahkan permintaan ke agen yang tepat (`detectStages`, deterministik).
+- [x] Mengelola konteks dan riwayat proyek (tabel `orchestrator_runs`).
+- [x] Mengatur pemanggilan deterministic tools (via specialist, bukan di sini).
+- [x] Mengelola hasil dan validasi antaragen (konteks chaining + `claims` QA).
+- [x] Menangani kegagalan agen dan mekanisme fallback (isolasi per tahap).
 
 Hasil: Satu sistem AI terpadu yang mengoordinasikan empat agen.
+
+Batasan: deteksi intent berbasis kata kunci; belum ada UI orchestrator; satu
+permintaan = satu pipeline sinkron; tidak mengulang otomatis saat `partial`.
 
 ## FASE 6 — Integrasi GASIN-DAH
 

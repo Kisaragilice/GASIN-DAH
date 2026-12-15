@@ -133,6 +133,9 @@ Lihat [`KNOWLEDGE_ENGINE.md`](KNOWLEDGE_ENGINE.md) untuk arsitektur dan dataset.
 | POST | `/api/tools/calculations/:name` | Jalankan kalkulasi (geometri/AHSP/kebutuhan/biaya/RAB) — tidak memanggil LLM |
 | POST | `/api/tools/calculations/:name/summary` | Hasil kalkulasi + ringkasan teks untuk LLM |
 | GET | `/api/specialists` | Publik: daftar empat specialist Fase 4 |
+| GET | `/api/orchestrator` | Publik: info pipeline Fase 5 |
+| POST | `/api/orchestrator/:projectId` | Jalankan orchestrator (pilih & koordinasikan specialist) — angka dari tools |
+| GET | `/api/orchestrator/:projectId/history` | Riwayat percakapan orchestrator |
 | POST | `/api/specialists/:name` | Jalankan satu specialist (`house_planning`, `cost_estimation`, `budget_optimization`, `quality_assurance`) — angka dari tools, LLM hanya narasi |
 
 `intent` menerima `general`, `planning`, `ahsp`, `cost`, `technical`, atau
