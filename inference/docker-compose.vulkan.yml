@@ -1,0 +1,80 @@
+# Inference llama.cpp Vulkan (Q5_K_M + adapter LoRA GGUF).
+#
+# Service ini BERDIRI SENDIRI dan tidak menggantikan inference PyTorch
+# (docker-compose.yml di direktori yang sama). Jangan jalankan keduanya
+# bersamaan: VRAM RX 6600 XT (8 GB) tidak cukup.
+#
+#   docker compose -f inference/docker-compose.vulkan.yml up -d
+#   curl http://127.0.0.1:5001/health
+#
+# Model tidak disimpan di repo: arahkan GGUF_MODEL_DIR ke direktori model.
+name: gasin-dah-vulkan
+
+services:
+  inference-vulkan:
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    # Image upstream memakai entrypoint wrapper; panggil binary server langsung.
+    entrypoint: ["/app/llama-server"]
+    container_name: gasin-dah-inference-vulkan
+    restart: unless-stopped
+    devices:
+      - /dev/dri
+    group_add:
+      # GID host untuk akses renderD128/card0 (getent group render video).
+      - "987"   # render
+      - "983"   # video
+    environment:
+      # Batas token mengikuti MAX_NEW_TOKENS service PyTorch.
+      LLAMA_ARG_N_PREDICT: "768"
+      LLAMA_ARG_HOST: "0.0.0.0"
+      LLAMA_ARG_PORT: "5000"
+      LLAMA_ARG_JINJA: "1"
+    command:
+      - --model
+      - /models/qwen35-4b-base-b12342-Q5_K_M.gguf
+      - --lora
+      - /models/qwen35-4b-pupr-lora.gguf
+      # Nama model yang dilaporkan /v1/models. Tanpa alias, llama.cpp memakai
+      # path file sehingga LLMClient.health() melaporkan model_available: false
+      # (ia mencocokkan data[].id dengan AI_MODEL).
+      - --alias
+      - qwen3.5-4b-pupr-lora
+      # Seluruh layer di GPU. Terbukti ~29x lebih cepat dari CPU (2,0 -> 57,5 t/s).
+      - --n-gpu-layers
+      - "99"
+      - --ctx-size
+      - "8192"
+      - --batch-size
+      - "2048"
+      - --ubatch-size
+      - "512"
+      # Backend hanya membaca choices[0].message.content. Tanpa ini model menulis
+      # penalaran ke reasoning_content dan content menjadi kosong. Budget 0
+      # membuat thinking langsung berakhir: payload backend tetap kompatibel.
+      - --reasoning-budget
+      - "0"
+      # Satu slot: satu generasi serentak, sama seperti service PyTorch.
+      - --parallel
+      - "1"
+    volumes:
+      # Model read-only: file tidak dimodifikasi oleh service.
+      - ${GGUF_MODEL_DIR:-/home/server/models/gasin-dah}:/models:ro
+    ports:
+      # Loopback saja, disamakan dengan service PyTorch. Port 5001 agar tidak
+      # bentrok bila PyTorch masih hidup saat perbandingan.
+      - "127.0.0.1:5001:5000"
+    networks:
+      - gasin-inference
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+# Network yang sama dipakai backend (external: true di docker-compose.yml
+# root). Dibuat otomatis bila belum ada.
+networks:
+  gasin-inference:
+    name: gasin-inference
+    external: true

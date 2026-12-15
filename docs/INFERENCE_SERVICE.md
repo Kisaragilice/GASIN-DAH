@@ -312,3 +312,89 @@ Dua orkestrasi paralel dengan `narrate:true` masing-masing butuh ~63–85 detik
    image baru bisa lebih lama.
 6. Belum ada autentikasi default (`API_TOKEN` kosong); aman karena port hanya
    loopback. Isi token bila dibuka ke jaringan.
+
+## Alternatif: llama.cpp Vulkan (Q5_K_M + adapter LoRA GGUF)
+
+Service kedua berbasis llama.cpp, berdiri sendiri, dan **tidak menggantikan**
+service PyTorch di atas. Compose: `inference/docker-compose.vulkan.yml`.
+
+```bash
+# Hentikan PyTorch dulu: VRAM 8 GB tidak cukup untuk keduanya.
+docker stop gasin-dah-inference
+docker compose -f inference/docker-compose.vulkan.yml up -d
+curl http://127.0.0.1:5001/health
+```
+
+### Mengapa base dibuat dengan konverter lama
+
+Konverter base llama.cpp menyatukan tensor Qwen3.5 sejak commit `3ba1ce0e2`
+("qwen3.5: merge tensors on convert also", #32102) menjadi `attn_qkv_gate` dan
+`ssm_beta_alpha`. `convert_lora_to_gguf.py` tidak punya pemetaan `qwen3_5`,
+sehingga adapter selalu menghasilkan nama terpisah (`attn_qkv`+`attn_gate`,
+`ssm_beta`+`ssm_alpha`). Hasilnya: 496 tensor LoRA gagal diaplikasikan.
+
+Runtime master **menerima kedua varian** (`src/models/qwen35.cpp` memakai
+`TENSOR_NOT_REQUIRED`), jadi yang perlu diselaraskan hanya konverternya:
+
+| Komponen | Versi |
+| --- | --- |
+| Konverter base | tag `b12342` (`0fb8f1577`) — belum menyatukan tensor |
+| Konverter LoRA | master (tetap) |
+| Runtime | master Vulkan (`server-vulkan`) |
+
+Base `b12342` menghasilkan 441 tensor (vs 393 di master) dan **nol** nama LoRA
+tanpa pasangan. Q5_K_M mempertahankan nama terpisah, jadi hasil quantize tetap
+kompatibel.
+
+### Ukuran dan performa terukur
+
+RX 6600 XT 8 GB, konteks 8192, semua layer di GPU:
+
+| Metrik | PyTorch (Fase 2) | llama.cpp Vulkan |
+| --- | --- | --- |
+| Ukuran model | ±4,2 GB (4-bit NF4) | 3,0 GB (Q5_K_M) |
+| VRAM terpakai | 3,92 GB | 3,53 GB |
+| Generation | ±2–4 t/s (warm 8 s/jawaban) | **57,5 t/s** |
+| Prompt | ±30 t/s | **41,1 t/s** |
+| Latency (RAG, 4 pertanyaan) | 9,6–18,0 s | **2,6–6,8 s** |
+| CPU (`-ngl 0`) pembanding | — | 2,0 t/s |
+
+Keduanya tidak boleh berjalan bersamaan: total VRAM 7,45 GB dari 8,57 GB.
+
+### Thinking harus dimatikan
+
+Backend hanya membaca `choices[0].message.content` (`backend/src/ai/rag.js`).
+Bila thinking aktif, model menulis penalaran ke `reasoning_content` dan
+`content` menjadi **string kosong**. Service PyTorch memaksa
+`enable_thinking=False`; llama.cpp perlu `--reasoning-budget 0` (atau
+`--chat-template-kwargs '{"enable_thinking":false}'`). Dengan budget 0, payload
+OpenAI standar dari backend tetap menghasilkan `content` terisi.
+
+### Kontrak yang harus tetap terpenuhi
+
+- `POST /v1/chat/completions` — dipakai `LLMClient.chat()`.
+- `GET /v1/models` harus memuat `AI_MODEL` sebagai `data[].id`. llama.cpp
+  memakai path file sebagai id, jadi wajib `--alias qwen3.5-4b-pupr-lora`.
+  Tanpa alias, `/api/health` melaporkan `model_available: false`.
+- `GET /health` mengembalikan `{"status":"ok"}` untuk healthcheck.
+
+### Hasil uji end-to-end (kode produksi asli)
+
+`RagChatService.ask()` + `LLMClient` terhadap service Vulkan:
+
+| Pertanyaan | Ground truth | Jawaban | Latency |
+| --- | --- | --- | --- |
+| Koefisien pekerja 3.6.4.1 | 0,1667 OH | 0,1667 OH ✓ | 6,8 s |
+| Mortar perekat 3.6.4.1 | 2,571 kg | 2,571 kg ✓ | 3,9 s |
+| Kode AHSP bata ringan 10 cm | 3.6.4.2 | 3.6.4.2 ✓ | 3,9 s |
+| Harga semen Palu "bulan ini" | tidak tersedia | `answerable: false` ✓ | 2,6 s |
+
+Sumber, `work_code`, `citation`, dan `answerable` terbawa sampai hasil akhir.
+Paritas akurasi dengan PyTorch saat konteks tersedia; pada pertanyaan harga
+PyTorch justru mengarang nomor, Vulkan menolak.
+
+### Rollback
+
+Service Vulkan berjalan di port 5001 dan tidak mengubah konfigurasi backend.
+Rollback = `docker compose -f inference/docker-compose.vulkan.yml down` lalu
+`docker start gasin-dah-inference`. `AI_BASE_URL` tidak perlu diubah.
