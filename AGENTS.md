@@ -561,8 +561,11 @@ tidak memanggil LLM asli.
 17. **Take-off RAB memakai rasio untuk pekerjaan tanpa rumus geometri.**
     Galian, poer, sloof, kolom, dan balok diskalakan dari volume RAB referensi
     (184,5 m2) ke luas proyek; jenis pondasi mengikuti referensi karena data
-    proyek tidak memuat desain pondasi. `quality_mix` (hemat/standar/premium)
-    **belum** mengubah harga satuan — belum ada pemetaan ke kode AHSP lain.
+    proyek tidak memuat desain pondasi. `quality_mix`
+    (hemat/standar/premium per kelompok) **diterima dan dilaporkan tetapi belum
+    mengubah harga** — tidak ada katalog harga per spesifikasi; hasil menandai
+    `quality_pricing: "not_applied"` + asumsi, dan faktor 0,88/1,25 di
+    `ai/tools.js` sengaja tidak dipakai.
 18. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
     lebar inline; jangan menambah inline script tanpa memperbarui CSP.
 

@@ -82,6 +82,9 @@ export function projectTakeoffInput(project, buildingAreaOverride = null) {
     ...(Number(inputs.building.ceiling_height_m) > 0
       ? { ceiling_height: Number(inputs.building.ceiling_height_m) }
       : {}),
+    ...(inputs.qualityMix && typeof inputs.qualityMix === 'object'
+      ? { quality_mix: inputs.qualityMix }
+      : {}),
   };
 }
 

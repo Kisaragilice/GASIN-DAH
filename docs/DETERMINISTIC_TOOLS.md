@@ -234,9 +234,13 @@ peringatan eksplisit. UI menampilkan peringatan itu di tab RAB.
 3. Jenis pondasi (termasuk tiang pancang) mengikuti proyek referensi; data
    proyek tidak memuat desain pondasi.
 4. Rasio skala di luar 0,3x–4x dari luas referensi memunculkan peringatan.
-5. `quality_mix` **belum** mengubah harga satuan: kualitas memilih pekerjaan
-   lain di katalog hanya bila kode AHSP alternatifnya tersedia (belum ada
-   pemetaan hemat/standar/premium).
+5. `quality_mix` (hemat/standar/premium per kelompok struktur/dinding/atap/
+   mep) **diterima dan dilaporkan, tetapi belum mengubah harga satuan**.
+   Sumber hanya punya satu harga dasar per AHSP (varian `base` dan `increase`
+   +10%, bukan tingkat kualitas) dan tidak ada katalog harga per spesifikasi.
+   Faktor pengali seperti 0,88/1,25 pada kalkulator seed lama **tidak dipakai**
+   karena tidak ada sumbernya. Hasil menandai `quality_pricing: "not_applied"`
+   dan menulis asumsi eksplisit. Nilai di luar tiga tingkat itu ditolak Zod.
 
 ## Aturan satuan
 
@@ -400,5 +404,6 @@ Angka uji sintetis dibedakan dari data sumber. Dataset sumber tidak diubah.
 8. **Take-off tetap memakai rasio referensi untuk pekerjaan tanpa rumus
    geometri.** Rasio ini asumsi, bukan desain struktur: volume galian/poer
    proyek nyata hanya akurat setelah desain pondasi tersedia.
-9. **`quality_mix` belum memetakan ke kode AHSP berbeda.** Kualitas
-   hemat/standar/premium belum mengubah harga satuan di RAB.
+9. **`quality_mix` belum memengaruhi harga RAB.** Lihat butir 5 di atas
+   bagian take-off: nilai diterima, ditandai `not_applied`, dan dinyatakan di
+   asumsi sampai ada katalog harga per spesifikasi.

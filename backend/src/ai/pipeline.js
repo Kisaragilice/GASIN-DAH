@@ -184,6 +184,9 @@ function buildTakeoffProject(context) {
       }
       : {}),
     ...(Number(building.ceiling_height_m) > 0 ? { ceiling_height: Number(building.ceiling_height_m) } : {}),
+    ...(building.quality_mix && typeof building.quality_mix === 'object'
+      ? { quality_mix: building.quality_mix }
+      : {}),
   };
 }
 

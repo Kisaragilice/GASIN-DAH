@@ -502,6 +502,7 @@ export function deriveTakeoff({
   ceiling_height: ceilingHeight = null,
   doors = null,
   windows = null,
+  quality_mix: qualityMix = null,
 } = {}) {
   const area = Number(buildingArea);
   if (!Number.isFinite(area) || area <= 0) {
@@ -560,6 +561,12 @@ export function deriveTakeoff({
     );
   }
 
+  // Kualitas material per kelompok diterima, tetapi tidak mengubah harga:
+  // sumber hanya punya satu harga dasar per AHSP. Dinyatakan terbuka supaya
+  // pengguna tidak menyimpulkan RAB sudah memperhitungkan spesifikasi premium.
+  const qualityNote = describeQualityMix(qualityMix);
+  if (qualityNote) assumptions.push(qualityNote);
+
   for (const [wbsCode, definition] of Object.entries(TAKEOFF_DEFINITIONS)) {
     const derived = definition.derive(context);
     if (derived.skip) {
@@ -583,7 +590,41 @@ export function deriveTakeoff({
     });
   }
 
-  return { items, skipped, assumptions, scale: context.scale, context };
+  return {
+    items,
+    skipped,
+    assumptions,
+    scale: context.scale,
+    context,
+    quality_mix: normalizeQualityMix(qualityMix),
+  };
+}
+
+/** Kualitas per kelompok yang dikenal; selain ini diabaikan (bukan ditebak). */
+export const QUALITY_GROUPS = Object.freeze(['struktur', 'dinding', 'atap', 'mep']);
+const QUALITY_LEVELS = Object.freeze(['hemat', 'standar', 'premium']);
+
+/** Ambil hanya pasangan kelompok/nilai yang dikenal. */
+function normalizeQualityMix(value) {
+  if (!value || typeof value !== 'object') return null;
+  const out = {};
+  for (const group of QUALITY_GROUPS) {
+    const level = value[group];
+    if (typeof level === 'string' && QUALITY_LEVELS.includes(level)) out[group] = level;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** Kalimat asumsi untuk kualitas campuran, atau null bila tidak diisi. */
+function describeQualityMix(value) {
+  const mix = normalizeQualityMix(value);
+  if (!mix) return null;
+  const parts = QUALITY_GROUPS
+    .filter((group) => mix[group])
+    .map((group) => `${group}: ${mix[group]}`);
+  return `Kualitas material per kelompok (${parts.join(', ')}) diterima, tetapi BELUM mengubah `
+    + 'harga satuan: sumber hanya menyediakan satu harga dasar per AHSP dan tidak memuat '
+    + 'katalog harga per spesifikasi. Spesifikasi hemat/premium belum diperhitungkan.';
 }
 
 /**

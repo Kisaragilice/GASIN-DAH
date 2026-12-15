@@ -183,6 +183,33 @@ test('cost estimation: luas bangunan mengubah RAB pada lantai yang sama', async 
     'dua kali luas bangunan harus menaikkan RAB secara proporsional');
 });
 
+test('cost estimation: kualitas campuran diterima dan batasnya dilaporkan', async () => {
+  const result = await runCostEstimation({
+    input: { project: { building_area: 120, floors: 2, quality_mix: { struktur: 'premium', dinding: 'hemat' } } },
+    narrate: false,
+    db,
+  });
+
+  assert.deepEqual(result.result.quality_mix, { struktur: 'premium', dinding: 'hemat' });
+  // Sumber tidak punya katalog harga per spesifikasi: harga TIDAK boleh
+  // dikalikan faktor karangan. Yang wajib ada adalah pernyataan terbuka.
+  assert.equal(result.result.quality_pricing, 'not_applied');
+  assert.ok(
+    result.assumptions.some((item) => /BELUM mengubah harga satuan/i.test(item)),
+    'kualitas yang tidak diterapkan wajib dinyatakan, bukan diabaikan diam-diam',
+  );
+  // Nilai kualitas di luar hemat/standar/premium ditolak di batas input,
+  // bukan ditebak menjadi salah satu tingkat.
+  await assert.rejects(
+    () => runCostEstimation({
+      input: { project: { building_area: 120, floors: 2, quality_mix: { struktur: 'megah' } } },
+      narrate: false,
+      db,
+    }),
+    (error) => error.name === 'ZodError' || Array.isArray(error.issues),
+  );
+});
+
 test('cost estimation: tanpa luas bangunan, RAB referensi dinyatakan terbuka', async () => {
   const result = await runCostEstimation({ input: {}, narrate: false, db });
   assert.equal(result.result.volume_source, 'reference_catalog');

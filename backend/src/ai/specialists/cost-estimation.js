@@ -57,6 +57,17 @@ export const costEstimationInputSchema = z.object({
     ceiling_height: z.number().positive().max(10).optional(),
     doors: z.number().int().min(0).max(100).optional(),
     windows: z.number().int().min(0).max(200).optional(),
+    /**
+     * Kualitas material per kelompok pekerjaan (hemat/standar/premium).
+     *
+     * Diterima dan dilaporkan, tetapi BELUM mengubah harga: sumber hanya
+     * punya satu harga dasar per AHSP, tanpa katalog harga per spesifikasi.
+     * Faktor pengali (mis. 0,88/1,25) tidak dipakai karena tidak ada sumbernya.
+     */
+    quality_mix: z.record(
+      z.string().max(40),
+      z.enum(['hemat', 'standar', 'premium']),
+    ).optional(),
   }).strict().optional(),
 }).strict();
 
@@ -90,6 +101,7 @@ function buildProjectItems(project, catalog) {
     ceiling_height: project.ceiling_height ?? null,
     doors: project.doors ?? null,
     windows: project.windows ?? null,
+    quality_mix: project.quality_mix ?? null,
   });
 
   const byWbs = new Map(catalog.map((row) => [row.wbs_code, row]));
@@ -479,6 +491,9 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
     // `reference_catalog` berarti RAB proyek referensi (jangan disamakan
     // dengan proyek pengguna).
     volume_source: projectTakeoff ? 'project_takeoff' : 'reference_catalog',
+    // Kualitas diminta tetapi belum mengubah harga (lihat asumsi).
+    quality_mix: projectTakeoff?.quality_mix ?? null,
+    quality_pricing: projectTakeoff?.quality_mix ? 'not_applied' : null,
     takeoff: projectTakeoff
       ? {
         building_area: input.project.building_area,
