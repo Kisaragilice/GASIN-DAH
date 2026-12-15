@@ -48,7 +48,7 @@ router.get('/meta/agents', (req, res) => ok(res, AGENTS.map((agent) => ({
   name: agent.name,
   label: agent.label,
   tools: agent.tools,
-  description: agent.systemPrompt.split('\n')[0],
+  description: agent.description || agent.systemPrompt.split('\n')[0],
 })), 'Daftar agen'));
 
 router.get('/meta/tools', (req, res) => ok(res, Object.entries(TOOLS).map(([name, tool]) => ({

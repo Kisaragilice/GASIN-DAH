@@ -1,10 +1,9 @@
 import { config } from '../config.js';
 import { getDb } from '../db.js';
-import {
-  AGENTS, agentTools, buildAgentUserPrompt,
-} from './agents.js';
-import { defaultLLM, extractJSON, estimateCost } from './llm.js';
+import { AGENTS } from './agents.js';
+import { defaultLLM, estimateCost } from './llm.js';
 import { executeTool } from './tools.js';
+import { narrate, verifyNarrationNumbers } from './specialists/runtime.js';
 
 const FACT_KEY = {
   house_planning: 'house',
@@ -62,94 +61,71 @@ export function createAnalysis(projectId, mode = config.ai.mode) {
 /* LLM agent loop                                                      */
 /* ------------------------------------------------------------------ */
 
-const OUTPUT_VALIDATORS = {
-  house_planning: (output) => (Array.isArray(output.zonations) && output.zonations.length > 0)
-    || Number(output.building_area) > 0,
-  cost_estimation: (output) => Number(output.total_estimate) > 0
-    && output.breakdown && typeof output.breakdown === 'object',
-  budget_optimization: (output) => Number.isFinite(Number(output.potential_savings))
-    || Array.isArray(output.suggestions),
-  quality_assurance: (output) => typeof output.compliance_status === 'string'
-    || Array.isArray(output.issues),
-};
-
-function validateAgentOutput(agentName, output) {
-  const validator = OUTPUT_VALIDATORS[agentName];
-  if (!validator) return true;
-  try { return Boolean(validator(output)); } catch { return false; }
+/**
+ * Fase 4 — agen TIDAK lagi menyusun angka.
+ *
+ * Sebelumnya `runLlmAgent()` memberi model loop tool-calling dan menerima
+ * `total_estimate` / `potential_savings` / `zonations` karangan model sebagai
+ * hasil. Jalur itu dihapus: angka selalu dari `agents.js` (yang meneruskan ke
+ * `construction/`), dan LLM hanya diminta narasi atas fakta yang sudah jadi.
+ *
+ * `mode: llm` kini berarti "narasi dihasilkan model", bukan "model menghitung".
+ */
+/** Catat satu langkah deterministik ke `tool_calls` agar jejak tetap terlihat di UI. */
+function recordCalculation(ctx, { step, kind, value, unit, status }) {
+  try {
+    const insert = ctx.db.prepare(
+      `INSERT INTO tool_calls (analysis_id, execution_id, agent_name, tool_name, arguments, status, duration_ms)
+       VALUES (?, ?, ?, ?, ?, 'ok', 0)`
+    ).run(ctx.analysisId, ctx.currentExecutionId, ctx.agentName, step, safeJson({ kind }));
+    ctx.db.prepare(`UPDATE tool_calls SET result = ? WHERE id = ?`)
+      .run(safeJson({ value, unit, status }), Number(insert.lastInsertRowid));
+    ctx.toolTrace.push({ agent: ctx.agentName, tool: step, arguments: { kind }, status: 'ok', duration_ms: 0 });
+  } catch {
+    // Jejak gagal dicatat bukan alasan menggagalkan analisis.
+  }
 }
 
-async function runLlmAgent(agent, ctx, llm, deadline) {
-  const tools = agentTools(agent);
-  const messages = [
-    { role: 'system', content: agent.systemPrompt },
-    { role: 'user', content: buildAgentUserPrompt(agent, ctx) },
-  ];
+async function runAgentWithNarration(agent, ctx, llm, deadline) {
+  const output = await agent.fallback(ctx);
+  for (const entry of output.specialist?.calculations || []) recordCalculation(ctx, entry);
+  const narration = await narrate({ specialist: agent.name, envelope: {
+    agent: agent.name,
+    status: output.status || 'complete',
+    summary: output.specialist?.summary || '',
+    result: output,
+    assumptions: output.assumptions || [],
+    missing_information: output.missing_information || [],
+    warnings: output.warnings || [],
+  }, llm });
 
-  const usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
-  let reasoning = '';
-
-  for (let step = 1; step <= config.ai.maxSteps; step += 1) {
-    if (Date.now() > deadline) throw new Error('Batas waktu analisis LLM tercapai');
-
-    const response = await llm.chat({ messages, tools });
-    usage.prompt_tokens += response.usage.prompt_tokens;
-    usage.completion_tokens += response.usage.completion_tokens;
-    usage.total_tokens += response.usage.total_tokens;
-
-    const { message, toolCalls } = response;
-
-    if (toolCalls.length > 0) {
-      messages.push({
-        role: 'assistant',
-        content: message.content ?? null,
-        tool_calls: toolCalls,
-      });
-
-      for (const call of toolCalls) {
-        const name = call.function?.name;
-        let args = {};
-        try {
-          args = typeof call.function?.arguments === 'string'
-            ? JSON.parse(call.function.arguments || '{}')
-            : (call.function?.arguments || {});
-        } catch {
-          args = {};
-        }
-
-        let content;
-        try {
-          const result = await ctx.callTool(name, args);
-          content = safeJson(result);
-        } catch (error) {
-          content = safeJson({ error: error.message });
-        }
-
-        messages.push({
-          role: 'tool',
-          tool_call_id: call.id || `call_${step}_${name}`,
-          name,
-          content,
-        });
-      }
-      reasoning = message.content || `Memanggil ${toolCalls.length} tool pada langkah ${step}.`;
-      continue;
+  let mode = 'deterministic';
+  let warning = null;
+  if (narration.narration) {
+    mode = 'llm';
+    if (!narration.ok) {
+      warning = `Narasi memuat angka tanpa sumber (${narration.unverified_numbers.join(', ')}); tidak dipakai sebagai sumber angka.`;
     }
-
-    const parsed = extractJSON(message.content);
-    if (parsed && typeof parsed === 'object') {
-      return {
-        output: parsed,
-        reasoning: message.content,
-        usage,
-        steps: step,
-      };
-    }
-
-    throw new Error('LLM tidak mengembalikan JSON yang valid');
+  } else if (narration.error) {
+    // Kegagalan LLM selalu dilaporkan, bukan didiamkan: hasil tetap lengkap
+    // tetapi penyebab narasi tidak ada harus terlihat.
+    warning = `Narasi LLM gagal: ${narration.error}`;
+  } else if (Date.now() > deadline) {
+    warning = 'Batas waktu analisis tercapai; narasi dilewati.';
   }
 
-  throw new Error(`LLM melebihi batas ${config.ai.maxSteps} langkah tool`);
+  // `failed` = LLM tidak bisa dipakai (koneksi/timeout/config). Hanya kondisi
+  // ini yang menghentikan panggilan berikutnya. Narasi yang memuat angka asing
+  // tetap disimpan sebagai penjelasan, tetapi ditandai dan tidak dipercaya.
+  const failed = Boolean(narration.error) && !narration.skipped;
+  return {
+    output,
+    narration,
+    mode,
+    warning,
+    failed,
+    usage: narration.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -361,38 +337,44 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
       let errorMessage = null;
       const traceStart = ctx.toolTrace.length;
 
-      if (runMode !== 'deterministic' && !llmDisabled) {
-        try {
-          const result = await runLlmAgent(agent, ctx, llm, deadline);
-          if (!validateAgentOutput(agent.name, result.output)) {
-            throw new Error('Output LLM tidak memenuhi skema minimum');
+      // Angka dihitung lebih dulu, selalu. LLM hanya menarasikan hasilnya.
+      let narrationResult = null;
+      try {
+        if (runMode !== 'deterministic' && !llmDisabled) {
+          const attempt = await runAgentWithNarration(agent, ctx, llm, deadline);
+          output = attempt.output;
+          narrationResult = attempt.narration;
+          usage = attempt.usage;
+          agentMode = attempt.mode;
+          errorMessage = attempt.warning;
+          // Circuit breaker hanya untuk kegagalan LLM, bukan narasi bertanda.
+          if (attempt.failed) llmDisabled = true;
+          if (agentMode === 'llm') {
+            db.prepare(`UPDATE agent_executions SET mode = 'llm' WHERE id = ?`).run(executionId);
           }
-          output = result.output;
-          reasoning = result.reasoning;
-          usage = result.usage;
-          agentMode = 'llm';
-          db.prepare(`UPDATE agent_executions SET mode = 'llm' WHERE id = ?`).run(executionId);
-        } catch (error) {
-          errorMessage = error.message;
-          llmDisabled = true; // circuit breaker: satu gagal, sisanya deterministik
-          reasoning = `Fallback deterministik: ${error.message}`;
+        } else {
+          output = await agent.fallback(ctx);
+          for (const entry of output.specialist?.calculations || []) recordCalculation(ctx, entry);
         }
+      } catch (fallbackError) {
+        db.prepare(`UPDATE agent_executions SET status = 'failed', error = ?, executed_at = datetime('now') WHERE id = ?`)
+          .run(fallbackError.message, executionId);
+        throw fallbackError;
       }
 
-      if (!output) {
-        try {
-          output = await agent.fallback(ctx);
-          if (agentMode !== 'llm') agentMode = 'deterministic';
-          if (!reasoning) {
-            const trace = ctx.toolTrace.slice(traceStart);
-            reasoning = trace
-              .map((item, i) => `${i + 1}. ${item.tool}(${Object.keys(item.arguments || {}).map((key) => `${key}=${safeJson(item.arguments[key])}`).join(', ')}) → ${item.status}`)
-              .join('\n');
-          }
-        } catch (fallbackError) {
-          db.prepare(`UPDATE agent_executions SET status = 'failed', error = ?, executed_at = datetime('now') WHERE id = ?`)
-            .run(fallbackError.message, executionId);
-          throw fallbackError;
+      // `reasoning` = jejak tool + narasi model (bila ada) + peringatan.
+      const trace = ctx.toolTrace.slice(traceStart);
+      reasoning = trace.length > 0
+        ? trace.map((item, i) => `${i + 1}. ${item.tool}(${Object.keys(item.arguments || {}).map((key) => `${key}=${safeJson(item.arguments[key])}`).join(', ')}) → ${item.status}`).join('\n')
+        : 'Tidak ada tool yang dipanggil.';
+      if (narrationResult?.narration) reasoning += `\n\nNarasi: ${narrationResult.narration}`;
+      if (errorMessage) reasoning += `\n\nCatatan: ${errorMessage}`;
+
+      // Angka pada output tidak boleh berasal dari LLM. Periksa narasi bila ada.
+      if (narrationResult?.narration) {
+        const verdict = verifyNarrationNumbers(narrationResult.narration, output);
+        if (!verdict.ok) {
+          errorMessage = errorMessage || `Narasi memuat angka tanpa sumber: ${verdict.unverified.join(', ')}`;
         }
       }
 

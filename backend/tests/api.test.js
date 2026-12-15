@@ -102,7 +102,9 @@ test('alur lengkap: login, proyek, wizard, analisis deterministik, approval, bud
 
   const analysis = analysisResponse.body.data;
   assert.equal(analysis.agents.length, 4);
-  assert.ok(analysis.tool_calls.length >= 20, 'tool calls harus tercatat');
+  // Fase 4: jejak berisi langkah deterministik sungguhan (geometry, RAB, QA),
+  // bukan tool-calling LLM. Tiap agen menyumbang beberapa langkah.
+  assert.ok(analysis.tool_calls.length >= 8, 'langkah deterministik harus tercatat');
   assert.ok(analysis.rab_estimate.total_estimate > 0);
   assert.ok(analysis.timeline.phases.length >= 4);
   assert.equal(analysis.status, 'waiting_approval');
@@ -163,70 +165,35 @@ test('validasi input mengembalikan 422', async () => {
   assert.ok(Array.isArray(result.body.error.details));
 });
 
-test('loop tool calling LLM teruji dengan mock client', async () => {
+// Teks narasi "nakal": berisi angka yang sengaja berbeda dari hasil tools.
+const FINALS_NUMBERS = {
+  total_estimate: 300000000,
+  potential_savings: 10000000,
+};
+
+const FINALS = {
+  'House Planning Agent': 'Zonasi tersusun; luas bangunan 132 m2 menurut model.',
+  'Cost Estimation Agent': `Total estimasi Rp${FINALS_NUMBERS.total_estimate} menurut model.`,
+  'Budget Optimization Agent': `Potensi penghematan Rp${FINALS_NUMBERS.potential_savings} menurut model.`,
+  'Quality Assurance Agent': 'Status QA PASSED dengan skor 0.9.',
+};
+
+test('Fase 4: LLM hanya menarasikan, tidak pernah menjadi sumber angka', async () => {
   const token = await loginDemo();
   const project = await createProject(token);
   const created = createAnalysis(project.id, 'auto');
 
-  const finals = {
-    'House Planning Agent': {
-      zonations: [{ id: 'zone-1', name: 'Kompak Vertikal', area: '132 m2', suitability: 0.9 }],
-      recommended_zone_id: 'zone-1', building_area: 132,
-      feasibility: { status: 'FEASIBLE', kdb: 0.55 },
-      recommendations: ['Zonasi memenuhi KDB'], phases: ['persiapan', 'struktur', 'fasing', 'finishing'], confidence: 0.9,
-    },
-    'Cost Estimation Agent': {
-      total_estimate: 300000000,
-      breakdown: { struktur: 100000000, finishing: 120000000, atap: 30000000, mep: 20000000, kontingensi: 30000000 },
-      items: [], assumptions: ['mock'], confidence: 0.88, building_area: 132,
-    },
-    'Budget Optimization Agent': {
-      potential_savings: 10000000, savings_pct: 3.3, suggestions: [],
-      supplier_comparison: [], roi: { roi_percent: 100 }, confidence: 0.8,
-    },
-    'Quality Assurance Agent': {
-      compliance_status: 'PASSED', quality_score: 0.9, issues: [], checks: [], risks: [],
-      recommendations: ['QA lolos'], confidence: 0.9,
-    },
-  };
-  const toolArgs = {
-    calculateArea: { length: 12, width: 10 },
-    calculateMaterialQuantity: { building_area: 100 },
-    compareSupplierPrices: { material: 'Semen Portland 50 kg' },
-    validateSpecifications: { building_area: 100 },
-  };
-
+  // Model "nakal": mengembalikan angka palsu yang tidak ada di fakta tool.
   const fakeLlm = {
     calls: 0,
+    lastBody: null,
     async chat({ messages, tools }) {
       this.calls += 1;
+      this.lastBody = { messages, tools };
       const system = messages[0]?.content || '';
-      const agent = Object.keys(finals).find((name) => system.includes(name)) || 'House Planning Agent';
-      const hasToolResult = messages.some((message) => message.role === 'tool');
-
-      if (!hasToolResult && tools?.length) {
-        const name = tools[0].function.name;
-        return {
-          message: {
-            role: 'assistant',
-            content: null,
-            tool_calls: [{
-              id: `call_${this.calls}`,
-              type: 'function',
-              function: { name, arguments: JSON.stringify(toolArgs[name] || {}) },
-            }],
-          },
-          toolCalls: [{
-            id: `call_${this.calls}`,
-            type: 'function',
-            function: { name, arguments: JSON.stringify(toolArgs[name] || {}) },
-          }],
-          usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
-        };
-      }
-
+      const agent = Object.keys(FINALS).find((name) => system.includes(name)) || 'House Planning Agent';
       return {
-        message: { role: 'assistant', content: JSON.stringify(finals[agent]) },
+        message: { role: 'assistant', content: FINALS[agent] },
         toolCalls: [],
         usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
       };
@@ -234,16 +201,30 @@ test('loop tool calling LLM teruji dengan mock client', async () => {
   };
 
   const detail = await runAnalysis({ analysisId: created.id, mode: 'auto', llm: fakeLlm });
-  assert.equal(detail.status, 'completed');
+
+  // 1. LLM dipanggil sekali per agen, TANPA tool: model tidak bisa memicu kalkulasi.
+  assert.equal(fakeLlm.calls, 4, 'satu panggilan narasi per agen');
+  assert.equal(fakeLlm.lastBody.tools, undefined, 'LLM tidak boleh menerima daftar tool');
+
+  // 2. Angka tetap dari deterministic tools, bukan dari teks model.
+  assert.ok(detail.rab_estimate.total_estimate > 0);
+  assert.notEqual(
+    detail.rab_estimate.total_estimate,
+    FINALS_NUMBERS.total_estimate,
+    'total_estimate karangan model tidak boleh dipakai'
+  );
+  assert.notEqual(detail.optimization.potential_savings, FINALS_NUMBERS.potential_savings);
   assert.equal(detail.agents.length, 4);
-  assert.ok(detail.agents.every((agent) => agent.mode === 'llm'));
-  assert.equal(detail.tool_calls.length, 4);
-  assert.equal(detail.cost_tracking.total_prompt_tokens, 800);
-  assert.equal(detail.cost_tracking.total_completion_tokens, 400);
-  assert.equal(fakeLlm.calls, 8); // 4 agen x (tool call + jawaban final)
+
+  // 3. Narasi yang memuat angka asing ditandai, tidak dipercaya.
+  const offending = detail.agents.filter((agent) => /tanpa sumber|tidak terverifikasi/i.test(agent.reasoning || ''));
+  assert.ok(offending.length > 0, 'narasi berangka palsu harus ditandai');
+
+  // 4. Token tetap dihitung karena narasi memang dijalankan.
+  assert.equal(detail.cost_tracking.total_prompt_tokens, 400);
 });
 
-test('output LLM tidak valid jatuh ke fallback deterministik', async () => {
+test('inference service gagal: hasil deterministik tetap lengkap', async () => {
   const token = await loginDemo();
   const project = await createProject(token);
   const created = createAnalysis(project.id, 'auto');
@@ -252,19 +233,25 @@ test('output LLM tidak valid jatuh ke fallback deterministik', async () => {
     calls: 0,
     async chat() {
       this.calls += 1;
-      return {
-        message: { role: 'assistant', content: '{"unexpected": true}' },
-        toolCalls: [],
-        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
-      };
+      throw new Error('inference service mati');
     },
   };
 
   const detail = await runAnalysis({ analysisId: created.id, mode: 'auto', llm: brokenLlm });
-  assert.equal(detail.status !== 'failed', true);
+
+  // 1. Analisis tidak gagal hanya karena LLM mati.
+  assert.notEqual(detail.status, 'failed');
   assert.equal(detail.agents.length, 4);
-  assert.ok(detail.agents.every((agent) => agent.mode === 'deterministic'));
-  assert.ok(detail.agents[0].error.includes('skema minimum'));
   assert.equal(brokenLlm.calls, 1, 'circuit breaker menghentikan panggilan LLM berikutnya');
+
+  // 2. Angka dari tool tetap utuh.
   assert.ok(detail.rab_estimate.total_estimate > 0);
+  assert.ok(detail.qa_report.issues.length >= 0);
+  assert.ok(Array.isArray(detail.zonations));
+
+  // 3. Kegagalan dicatat, bukan disembunyikan.
+  assert.ok(detail.agents[0].reasoning.includes('inference service mati')
+    || String(detail.agents[0].error || '').includes('inference service mati'));
+  assert.equal(detail.cost_tracking.llm_disabled_after_error, true);
 });
+

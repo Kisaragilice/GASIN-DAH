@@ -56,6 +56,40 @@ disebut di bagian “Baca Dulu”.
   batasan di `docs/KNOWLEDGE_ENGINE.md`.
 - Integrasi model AI lokal **ditunda** sesuai arahan; alur deterministik tetap
   berfungsi dan menjadi jalur uji utama.
+- **Fase 2 selesai (15 Des 2026)**: inference service FastAPI/ROCm di
+  `inference/` (Qwen3.5-4B Base 4-bit NF4 + adapter LoRA PUPR, RX 6600 XT
+  gfx1032, `use_kernels=False` wajib), compose `inference/docker-compose.yml`
+  port loopback 5000, network `gasin-inference`. Backend: `src/ai/rag.js` +
+  `POST /api/knowledge/ask` (kategori `project_*` untuk pertanyaan proyek,
+  `answerable`/`data_currency` deterministik, `LLM_UNAVAILABLE` 503 +
+  retrieval saat service mati). Test 39/39; evaluasi `scripts/ai-eval.mjs`
+  (number_overlap RAG 0,96 vs tanpa konteks 0,30; penolakan di luar domain
+  3/3). Dokumentasi `docs/INFERENCE_SERVICE.md`. Direktori `~/qwen-training`
+  hanya dibaca (mount read-only).
+- **Fase 3 selesai (15 Des 2026)**: `backend/src/construction/` (result,
+  units, geometry, ahsp-source, requirements, cost, rab, index) + route
+  `/api/tools/calculations/:name`. LLM tidak pernah menghitung: semua angka
+  dari fungsi deterministik yang membaca `knowledge_items`. Test backend
+  **126/126** (72 test Fase 3). RAB dua baris nyata direkonstruksi persis
+  (Rp10.419.184,83) dengan rekonsiliasi per `wbs_code`. Dokumentasi
+  `docs/DETERMINISTIC_TOOLS.md`. Temuan data penting: 8,9% komponen AHSP
+  punya `jumlah_harga` tidak konsisten → calculator selalu menghitung ulang;
+  466 komponen tanpa `kode`; `work_unit` AHSP selalu null (satuan dibaca dari
+  judul); tahun harga tidak tercatat; 31,8% baris AHSP sumber harga
+  satuannya tidak konsisten dengan komponen (dilaporkan sebagai
+  `SOURCE_PRICE_INCONSISTENT`, bukan diperbaiki).
+- **Fase 4 selesai (15 Des 2026)**: `backend/src/ai/specialists/` (runtime
+  bersama + empat specialist + `legacy.js`) dan route
+  `POST /api/specialists/:name`. Alur **tools-first**: `construction/`
+  menghitung lebih dulu, LLM hanya menarasikan tanpa menerima daftar tool;
+  setiap angka di narasi yang tidak ada di hasil tool ditandai
+  `unverified_numbers` dan tidak dipercaya. `agents.js` kini hanya re-export ke
+  `specialists/legacy.js`; `runLlmAgent()`/`validateAgentOutput()` dihapus dan
+  kalkulator seed (`lookupMaterialPrice`, `identifyCostSavings`) tidak lagi
+  menjadi sumber angka. Test backend **148/148** (22 test Fase 4 di
+  `tests/specialists.test.js`, memakai Knowledge Engine nyata). QA menemukan 2
+  baris data sumber salah skala seribu kali (1.2.5, 1.3.5) dan melaporkannya
+  sebagai Critical tanpa mengubah data. Dokumentasi `docs/SPECIALISTS.md`.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan
@@ -162,7 +196,10 @@ Masih tersisa:
 | --- | --- |
 | [`README.md`](README.md) | Gambaran produk, cara jalan, deployment, port |
 | [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md) | Alur 4 agen & orkestrator |
-| [`docs/TOOL_SPECS.md`](docs/TOOL_SPECS.md) | 15 tool deterministik |
+| [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) | Fase 4: runtime specialist, kontrak 4 agen, batasan |
+| [`docs/DETERMINISTIC_TOOLS.md`](docs/DETERMINISTIC_TOOLS.md) | Calculator Fase 3: rumus, satuan, harga, status |
+| [`docs/TOOL_SPECS.md`](docs/TOOL_SPECS.md) | 15 tool agen (Fase 0, belum terhubung ke calculator Fase 3) |
+| [`docs/DETERMINISTIC_TOOLS.md`](docs/DETERMINISTIC_TOOLS.md) | Calculator konstruksi Fase 3: rumus, satuan, harga, status |
 | [`docs/HUMAN_IN_THE_LOOP.md`](docs/HUMAN_IN_THE_LOOP.md) | Approval & keputusan manusia |
 | [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) | Endpoint dan format respons |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Deployment, backup, HTTPS, troubleshooting |
@@ -181,15 +218,23 @@ backend/src/middleware/auth.js     verifikasi JWT
 backend/src/routes/projects.js     proyek, wizard, analyze, budget, timeline
 backend/src/routes/analyses.js     detail analisis, tool trace, approval
 backend/src/routes/misc.js         health, live, dashboard, notifications, meta
-backend/src/ai/orchestrator.js     lifecycle analisis + loop LLM + fallback
-backend/src/ai/agents.js           4 agen: prompt, tools, fallback
+backend/src/ai/orchestrator.js     lifecycle analisis + narasi LLM + fallback
+backend/src/ai/agents.js           re-export kompatibilitas -> specialists/legacy.js
+backend/src/ai/specialists/        Fase 4: runtime + 4 specialist + legacy adapter
+backend/src/routes/specialists.js  API empat specialist
 backend/src/ai/tools.js            registry 15 tool deterministik
 backend/src/ai/llm.js              klien OpenAI-compatible + timeout
 backend/src/knowledge/             Construction Knowledge Engine (embedder,
                                    dataset, project, xlsx, SQLite store,
                                    retrieval, build)
-backend/src/routes/knowledge.js    API status/search/works/documents
+backend/src/routes/knowledge.js    API status/search/works/documents/ask
+backend/src/routes/tools.js        API /api/tools/calculations (Fase 3)
+backend/src/construction/          Deterministic Construction Tools (Fase 3):
+                                   result (kontrak+status), units, geometry,
+                                   ahsp-source (baca koefisien/harga),
+                                   requirements, cost, rab, index (facade)
 backend/scripts/knowledge-*.mjs    CLI model/snapshot/build/eval/eval-project
+backend/scripts/ai-eval.mjs        evaluasi RAG vs no-RAG (Fase 2)
 backend/knowledge/                 snapshot rag_knowledge + project_knowledge
                                    + eval + manifest
 backend/src/docs/openapi.js        spesifikasi Swagger
@@ -220,6 +265,9 @@ docker-compose.yml                 web (nginx) + backend + volume
 frontend/nginx.conf                serve statis + proxy /api → backend:4000
 backend/Dockerfile                 image Node 24
 frontend/Dockerfile                image nginx
+inference/server.py                inference service FastAPI (Fase 2)
+inference/Dockerfile               image ROCm + Qwen3.5-4B + LoRA
+inference/docker-compose.yml       compose inference (port 127.0.0.1:5000)
 ```
 
 ## Menjalankan
@@ -327,7 +375,13 @@ tidak memanggil LLM asli.
   `{ success, data, message, timestamp }`; error:
   `{ success: false, error: { code, message, details? } }`.
 - Route backend memakai `wrap()`, validasi Zod, dan prepared statement SQLite.
-- Tool baru: daftarkan di `backend/src/ai/tools.js`, tambahkan ke agen di
+- **Calculator baru (Fase 3)**: tambahkan fungsi murni di
+  `backend/src/construction/`, daftarkan di `CALCULATIONS` (`index.js`),
+  tambahkan schema Zod di `routes/tools.js`, tulis test rumus (angka sintetis)
+  + test data nyata, dan dokumentasikan di `docs/DETERMINISTIC_TOOLS.md`.
+  Jangan pernah mengarang koefisien/harga; `null` ≠ 0; parameter pengurang
+  (bukaan, overhead, pajak, faktor) wajib eksplisit.
+- Tool agen lama: daftarkan di `backend/src/ai/tools.js`, tambahkan ke agen di
   `agents.js`, dokumentasikan di `docs/TOOL_SPECS.md`, dan tambahkan test.
 - Perubahan endpoint wajib memperbarui `backend/src/docs/openapi.js`.
 - Bahasa UI dan dokumentasi: Indonesia. Kode/identifier: Inggris.
@@ -403,23 +457,43 @@ tidak memanggil LLM asli.
     data, jangan mengarang teks. Bila model tidak tersedia saat runtime, provider
     hash 512 dim membuat dense search dimatikan (status melaporkan
     `vector_index.compatible: false`).
-11. **Test browser belum otomatis** di repo. Verifikasi terakhir memakai
+11. **Inference service (Fase 2)**: butuh GPU AMD + ROCm; di mesin ini hanya
+    berguna dengan `inference/docker-compose.yml` (port 127.0.0.1:5000).
+    Backend tanpa service tetap jalan (mode deterministik / 503 LLM_UNAVAILABLE
+    pada /ask). `use_kernels=False` wajib untuk gfx1032. Generasi ±20–40 s
+    per jawaban dan satu generasi serentak; jangan integrasikan ke UI polling
+    tanpa timeout panjang (`AI_TIMEOUT_MS`). Direktori `~/qwen-training` hanya
+    dibaca (mount read-only); jangan training ulang atau mengubah adapter.
+12. **Deterministic tools (Fase 3)**: AHSP nasional (`ahsp_coefficient`) belum
+    punya harga sehingga harga satuan nasional `unavailable` sampai ada harga
+    input; satuan pekerjaan dibaca dari judul AHSP (judul tanpa pola `1 m3`
+    hanya memberi peringatan); konversi satuan terbatas pada panjang
+    (mm/cm/m) dan massa (kg/ton); `OH` dipasangkan dengan harga per Hari
+    sebagai konvensi data proyek (`SATUAN_UPAH_SETARA`); rekonsiliasi RAB
+    butuh `wbs_code` karena namespace kode WBS ≠ kode AHSP; modul ini belum
+    terhubung ke 15 tool agen lama (`ai/tools.js`, pekerjaan Fase 4).
+13. **Test browser belum otomatis** di repo. Verifikasi terakhir memakai
     Playwright manual (1440 & 390 px, tanpa error console/overflow). Jika
     menambah fitur UI, ulangi uji tersebut atau tambahkan Playwright ke repo.
-12. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
+14. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
     lebar inline; jangan menambah inline script tanpa memperbarui CSP.
 
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:
 
-1. **Fase 2 Local AI Inference Service**: jalankan Qwen + adapter LoRA, lalu
-   hubungkan `getKnowledgeEngine().search()` / `formatContext()` ke prompt agen.
-   Wajib meneruskan `answerable` agar agen menolak saat data tidak ada, dan
-   membaca angka dari `knowledge_items` (bukan teks) untuk perhitungan.
+1. **Fase 2 SELESAI (15 Des 2026)**: inference service ROCm (Qwen3.5-4B +
+   LoRA, `inference/`, port loopback 5000) + route `POST /api/knowledge/ask`.
+   Lanjutan berikutnya: pakai service ini di orkestrator/agen Fase 4 — wajib
+   meneruskan `answerable` dan membaca angka dari `knowledge_items`.
 2. **Stabilitas LLM**: timeout per agen, retry terkontrol, dan opsi streaming
-   (SSE) agar UI tidak perlu polling.
-3. **Ekspor PDF** RAB/denah/laporan QA untuk kebutuhan demo dan pengguna.
+   (SSE) agar UI tidak perlu polling. Inference service saat ini non-streaming
+   dan satu generasi serentak (lihat docs/INFERENCE_SERVICE.md).
+3. **Fase 4 — specialist agents**: hubungkan 4 agen ke `construction/index.js`
+   (`runCalculation`) dan `RagChatService` Fase 2. WAJIB: agen tidak boleh
+   menghitung sendiri, hanya memanggil tool dan menjelaskan hasil; angka untuk
+   perhitungan dari `/api/tools/calculations`, bukan teks LLM.
+4. **Ekspor PDF** RAB/denah/laporan QA untuk kebutuhan demo dan pengguna.
 4. **Harga material nyata** per kota + riwayat harga; ganti katalog seed.
 5. **Test end-to-end** (Playwright) di repo untuk login → wizard → analisis →
    approval → dokumen.

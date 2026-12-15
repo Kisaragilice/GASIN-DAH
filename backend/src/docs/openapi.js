@@ -184,8 +184,189 @@ export const openapi = {
     },
     '/api/knowledge/categories': { get: { tags: ['Knowledge'], summary: 'Jumlah dokumen per kategori', responses: { 200: { description: 'OK' } } } },
     '/api/knowledge/reload': { post: { tags: ['Knowledge'], summary: 'Muat ulang indeks (admin)', responses: { 200: { description: 'OK' }, 403: { description: 'Bukan admin' } } } },
+    '/api/knowledge/ask': {
+      post: {
+        tags: ['Knowledge'], summary: 'RAG: pertanyaan + retrieval + inference service',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['query'],
+                properties: {
+                  query: { type: 'string', maxLength: 500 },
+                  intent: { type: 'string', enum: ['general', 'planning', 'ahsp', 'cost', 'technical', 'project'] },
+                  limit: { type: 'integer', minimum: 1, maximum: 20 },
+                  max_tokens: { type: 'integer', minimum: 1, maximum: 2048 },
+                  history: { type: 'array', maxItems: 6, items: { type: 'object', properties: { role: { type: 'string', enum: ['user', 'assistant'] }, content: { type: 'string', maxLength: 4000 } } } },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Jawaban model + sources + answerable (dari engine, bukan model)' },
+          401: { description: 'Perlu login' },
+          422: { description: 'Input tidak valid' },
+          503: { description: 'Indeks belum siap atau inference service mati (LLM_UNAVAILABLE; retrieval tetap dikembalikan)' },
+        },
+      },
+    },
 
     '/api/meta/agents': { get: { tags: ['Meta'], summary: 'Daftar agen & tools', security: [], responses: { 200: { description: 'OK' } } } },
+    '/api/specialists': {
+      get: {
+        tags: ['Specialists'],
+        summary: 'Daftar empat specialist Fase 4',
+        security: [],
+        responses: { 200: { description: 'specialists[] beserta status yang mungkin' } },
+      },
+    },
+    '/api/specialists/{name}': {
+      post: {
+        tags: ['Specialists'],
+        summary: 'Jalankan satu specialist (tools-first)',
+        description: 'Angka selalu dihitung construction tools; LLM hanya menarasikan hasil dan tidak menerima daftar tool. Body: { input: {...}, narrate?: boolean }. Status: complete|partial|unavailable.',
+        parameters: [{
+          name: 'name',
+          in: 'path',
+          required: true,
+          schema: {
+            type: 'string',
+            enum: ['house_planning', 'cost_estimation', 'budget_optimization', 'quality_assurance'],
+          },
+        }],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  input: { type: 'object', description: 'Input sesuai schema specialist' },
+                  narrate: { type: 'boolean', description: 'false = lewati LLM, hanya hasil deterministik' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Envelope specialist: agent, status, summary, result, assumptions, missing_information, warnings, sources, next_actions, calculations, narration, llm' },
+          401: { description: 'Perlu login' },
+          404: { description: 'Specialist tidak dikenal' },
+          422: { description: 'Input tidak valid' },
+          503: { description: 'Indeks pengetahuan belum dibangun' },
+        },
+      },
+    },
+
+    '/api/tools': {
+      get: {
+        tags: ['Tools'],
+        summary: 'Daftar kalkulasi deterministik Fase 3',
+        security: [],
+        responses: { 200: { description: 'calculations[] dan requires_knowledge[]' } },
+      },
+    },
+    '/api/tools/calculations/{name}': {
+      post: {
+        tags: ['Tools'],
+        summary: 'Jalankan kalkulasi konstruksi deterministik',
+        description: 'Tidak pernah memanggil LLM. Hasil membawa value, unit, komponen, sumber, status (complete|partial|unavailable), warnings, assumptions, dan extra.',
+        parameters: [{
+          name: 'name',
+          in: 'path',
+          required: true,
+          schema: {
+            type: 'string',
+            enum: [
+              'geometry.area.rectangle', 'geometry.area.square', 'geometry.area.triangle',
+              'geometry.area.wall', 'geometry.area.floor', 'geometry.area.ceiling',
+              'geometry.length.work', 'geometry.perimeter.rectangle',
+              'geometry.volume.block', 'geometry.volume.concrete', 'geometry.volume.excavation',
+              'geometry.volume.fill', 'geometry.volume.backfill',
+              'ahsp.lookup', 'ahsp.unit_price',
+              'requirements.work', 'requirements.material', 'requirements.labor',
+              'cost.total', 'rab.total',
+            ],
+          },
+        }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                description: 'Bergantung pada nama kalkulasi. Validasi .strict(): field tak dikenal ditolak.',
+                properties: {
+                  length: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
+                  depth: { type: 'number' }, side: { type: 'number' }, base: { type: 'number' },
+                  unit: { type: 'string', enum: ['m', 'cm', 'mm'] },
+                  openings: { type: 'array', items: { type: 'number' } },
+                  floors: { type: 'integer', minimum: 1 }, rooms: { type: 'integer', minimum: 1 },
+                  sides: { type: 'integer', minimum: 1 }, count: { type: 'integer', minimum: 1 },
+                  wasteFactor: { type: 'number', minimum: 1 }, compactionFactor: { type: 'number' },
+                  slopeFactor: { type: 'number', minimum: 1 },
+                  excavation: { type: 'number' }, occupied: { type: 'number' },
+                  work_code: { type: 'string', example: 'A.2.2.1.9' },
+                  variant: { type: 'string', enum: ['base', 'increase'] },
+                  volume: { type: 'number' },
+                  overhead_rate: { type: 'number' },
+                  use_source_overhead: { type: 'boolean' },
+                  materialCost: { type: 'number', nullable: true },
+                  laborCost: { type: 'number', nullable: true },
+                  equipmentCost: { type: 'number', nullable: true },
+                  otherCost: { type: 'number', nullable: true },
+                  overheadRate: { type: 'number', nullable: true },
+                  overheadBase: { type: 'string', enum: ['direct', 'material', 'labor'] },
+                  taxRate: { type: 'number', nullable: true },
+                  taxBase: { type: 'string', enum: ['direct', 'after_overhead', 'before_overhead'] },
+                  additionalCosts: { type: 'array', items: { type: 'object' } },
+                  priceMetadata: { type: 'object', nullable: true },
+                  items: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        work_code: { type: 'string', example: 'A.2.2.1.9' },
+                        wbs_code: { type: 'string', example: '1.1.1' },
+                        name: { type: 'string' }, volume: { type: 'number' },
+                        unit: { type: 'string', example: 'm2' }, note: { type: 'string' },
+                      },
+                    },
+                  },
+                  pricing: { type: 'object' },
+                  rounding: { type: 'object', nullable: true },
+                  reconcile: { type: 'boolean' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Hasil kalkulasi deterministik + sumber + status' },
+          401: { description: 'Perlu login' },
+          404: { description: 'Nama kalkulasi tidak dikenal' },
+          422: { description: 'Input tidak valid / satuan tidak kompatibel (INCOMPATIBLE_UNIT, NEGATIVE_INPUT, …)' },
+          503: { description: 'Indeks pengetahuan belum dibangun' },
+        },
+      },
+    },
+    '/api/tools/calculations/{name}/summary': {
+      post: {
+        tags: ['Tools'],
+        summary: 'Hasil kalkulasi + ringkasan teks untuk LLM',
+        description: 'LLM hanya menjelaskan ringkasan ini; angka asli tetap dari calculator.',
+        parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object' } } } },
+        responses: {
+          200: { description: '{ result, summary }' },
+          401: { description: 'Perlu login' },
+          404: { description: 'Nama kalkulasi tidak dikenal' },
+        },
+      },
+    },
     '/api/meta/tools': { get: { tags: ['Meta'], summary: 'Daftar tool', security: [], responses: { 200: { description: 'OK' } } } },
     '/api/meta/materials': { get: { tags: ['Meta'], summary: 'Katalog material', security: [], responses: { 200: { description: 'OK' } } } },
     '/api/meta/llm': { get: { tags: ['Meta'], summary: 'Status konfigurasi LLM lokal', security: [], responses: { 200: { description: 'OK' } } } },

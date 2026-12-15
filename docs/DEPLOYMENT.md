@@ -183,14 +183,24 @@ rumah-tumbuh.example.com {
 
 | Variabel | Development laptop | Deployment server |
 | --- | --- | --- |
-| `AI_BASE_URL` | `http://192.168.100.67:1234/v1` | IP/host LLM dari container |
-| `AI_API_KEY` | `LLAMA_API_KEY` server | sama |
-| `AI_MODEL` | `qwen3.5-4b` | sama (harus cocok `/v1/models`) |
+| `AI_BASE_URL` | `http://127.0.0.1:5000/v1` | `http://inference:5000/v1` (network `gasin-inference`) |
+| `AI_API_KEY` | kosong (atau token bila `INFERENCE_API_TOKEN` diisi) | sama |
+| `AI_MODEL` | `qwen3.5-4b-pupr-lora` | sama (harus cocok `/v1/models`) |
 | `AGENT_MODE` | `auto` | `auto` (fallback aman) |
 | `ANALYSIS_BUDGET_MS` | `90000` | `90000` atau `30000` untuk demo cepat |
 
 Mode `deterministic` melewati LLM dan menyelesaikan analisis dalam hitungan
-detik; berguna saat jaringan ke server LLM sedang bermasalah.
+detik; berguna saat inference service sedang mati.
+
+Inference service Fase 2 dijalankan terpisah (butuh GPU AMD + ROCm):
+
+```bash
+docker network create gasin-inference    # sekali
+cd inference && docker compose up -d --build
+curl http://127.0.0.1:5000/health        # tunggu status: ready
+```
+
+Port terikat `127.0.0.1:5000` saja. Detail: `docs/INFERENCE_SERVICE.md`.
 
 ## 4. Catatan keamanan produksi
 
@@ -198,7 +208,8 @@ detik; berguna saat jaringan ke server LLM sedang bermasalah.
 - Jangan commit `backend/.env` maupun `.env` root.
 - Untuk publik, pertimbangkan menonaktifkan akun demo atau mengganti kata
   sandinya setelah seeding.
-- Batasi akses port LLM (`1234`) hanya ke jaringan internal.
+- Inference service hanya listen loopback (`127.0.0.1:5000`); jangan
+  diekspos publik. Bila diakses LAN, isi `INFERENCE_API_TOKEN`.
 - Backup volume SQLite secara berkala.
 - Gunakan HTTPS di depan nginx.
 

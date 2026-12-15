@@ -80,6 +80,8 @@ Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 [`docs/TOOL_SPECS.md`](docs/TOOL_SPECS.md),
 [`docs/HUMAN_IN_THE_LOOP.md`](docs/HUMAN_IN_THE_LOOP.md),
 [`docs/KNOWLEDGE_ENGINE.md`](docs/KNOWLEDGE_ENGINE.md),
+[`docs/DETERMINISTIC_TOOLS.md`](docs/DETERMINISTIC_TOOLS.md),
+[`docs/SPECIALISTS.md`](docs/SPECIALISTS.md),
 [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).
 
 ## Tech Stack

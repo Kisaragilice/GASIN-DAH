@@ -12,8 +12,8 @@
 
 - [x] Fase 0 — Fondasi AI Lokal
 - [x] Fase 1 — Construction Knowledge Engine (RAG)
-- [ ] Fase 2 — Local AI Inference Service
-- [ ] Fase 3 — Deterministic Construction Tools
+- [x] Fase 2 — Local AI Inference Service
+- [x] Fase 3 — Deterministic Construction Tools
 - [ ] Fase 4 — AI Agent Development
 - [ ] Fase 5 — AI Orchestrator
 - [ ] Fase 6 — Integrasi GASIN-DAH
@@ -78,62 +78,101 @@ lihat `docs/KNOWLEDGE_ENGINE.md` bagian kekurangan.
 
 ## FASE 2 — Local AI Inference Service
 
-**Status: BELUM SELESAI**
+**Status: SELESAI (15 Des 2026)**
 
-- [ ] Menjalankan Qwen3.5-4B dengan adapter LoRA.
-- [ ] Membuat layanan API inference.
-- [ ] Mengintegrasikan RAG dengan inference.
-- [ ] Mendukung percakapan dan konteks proyek.
-- [ ] Mengatur batas token dan penggunaan VRAM.
-- [ ] Menangani timeout, error, dan pemulihan layanan.
-- [ ] Menyediakan health check.
+- [x] Menjalankan Qwen3.5-4B dengan adapter LoRA.
+- [x] Membuat layanan API inference.
+- [x] Mengintegrasikan RAG dengan inference.
+- [x] Mendukung percakapan dan konteks proyek.
+- [x] Mengatur batas token dan penggunaan VRAM.
+- [x] Menangani timeout, error, dan pemulihan layanan.
+- [x] Menyediakan health check.
 
 Hasil: AI lokal dapat digunakan GASIN-DAH melalui API.
 
+Verifikasi (15 Des 2026): inference service FastAPI di atas ROCm (image
+`rocm/pytorch` yang sama dengan training), model 4-bit NF4 + adapter LoRA
+`qwen35-4b-qlora-pupr-school`, load 40 s, VRAM peak ~3,3 GB pada RX 6600 XT
+(gfx1032); generasi ~21–40 s per jawaban. Endpoint `GET /health`,
+`GET /v1/models`, `POST /v1/chat/completions` (OpenAI-compatible, port
+loopback 5000). Integrasi RAG lewat `backend/src/ai/rag.js` + route
+`POST /api/knowledge/ask`: pertanyaan proyek difilter `project_*`, harga
+tanpa tahun tidak boleh disebut terkini, `answerable:false` memaksa model
+menyatakan data tidak tersedia. Test backend 39/39 (13 test RAG baru).
+Evaluasi `scripts/ai-eval.mjs` (14 QA proyek + 3 di luar domain): number
+overlap RAG 0,96 vs tanpa konteks 0,30, sitasi 1,00, penolakan di luar
+domain 3/3. Laporan: `backend/knowledge/ai-eval-report.json`.
+
 ## FASE 3 — Deterministic Construction Tools
 
-**Status: BELUM SELESAI**
+**Status: SELESAI (15 Des 2026)**
 
-- [ ] Kalkulasi luas dan volume bangunan.
-- [ ] Kalkulasi kebutuhan material.
-- [ ] Kalkulasi tenaga kerja.
-- [ ] Kalkulasi koefisien AHSP.
-- [ ] Kalkulasi harga satuan pekerjaan.
-- [ ] Kalkulasi total RAB.
-- [ ] Kalkulasi pajak dan overhead.
-- [ ] Validasi satuan, pembulatan, dan konsistensi perhitungan.
+- [x] Kalkulasi luas dan volume bangunan.
+- [x] Kalkulasi kebutuhan material.
+- [x] Kalkulasi tenaga kerja.
+- [x] Kalkulasi koefisien AHSP.
+- [x] Kalkulasi harga satuan pekerjaan.
+- [x] Kalkulasi total RAB.
+- [x] Kalkulasi pajak dan overhead.
+- [x] Validasi satuan, pembulatan, dan konsistensi perhitungan.
 
 Hasil: Mesin perhitungan konstruksi yang akurat, konsisten, dan dapat diuji.
 
+Verifikasi (15 Des 2026): modul `backend/src/construction/` (result, units,
+geometry, ahsp-source, requirements, cost, rab, index) + route
+`/api/tools/calculations/:name`. 72 test baru (30 rumus murni, 42 berbasis
+data nyata, 15 API) → total backend **126/126**. RAB dua baris nyata
+(Pembersihan Lahan 397,5 m² dan Bowplank 67 m) direkonstruksi **persis**
+dari `knowledge_items`: Rp8.603.887,5 + Rp1.815.297,33 = Rp10.419.184,83,
+sama dengan sel RAB sumber, dengan rekonsiliasi otomatis per kode WBS.
+Detail rumus, aturan satuan/harga, dan batasan di
+`docs/DETERMINISTIC_TOOLS.md`.
+
 ## FASE 4 — AI Agent Development
 
-**Status: BELUM SELESAI**
+**Status: SELESAI (15 Des 2026)**
+
+Implementasi: `backend/src/ai/specialists/` (runtime + empat specialist +
+`legacy.js`), route `POST /api/specialists/:name`, dan `backend/tests/specialists.test.js`.
+
+Arsitektur: satu shared runtime, empat implementasi terpisah. Alur **tools-first**
+— angka dihitung `construction/` lebih dulu, LLM hanya menarasikan. LLM tidak
+menerima daftar tool, sehingga tidak ada jalur tool-calling untuk menghitung.
 
 ### 4.1 House Planning Agent
-- [ ] Menggali kebutuhan pengguna.
-- [ ] Menentukan kebutuhan ruang.
-- [ ] Menyusun konsep dan spesifikasi rumah.
-- [ ] Menyusun kebutuhan luas dan tata letak.
+- [x] Menggali kebutuhan pengguna (input: penghuni, lahan, ruang, lantai).
+- [x] Menentukan kebutuhan ruang (program ruang + benchmark perencanaan terbuka).
+- [x] Menyusun konsep dan spesifikasi rumah (zona, hubungan antar-ruang).
+- [x] Menyusun kebutuhan luas dan tata letak (luas via `geometry.js`).
 
 ### 4.2 Cost Estimation Agent
-- [ ] Mengidentifikasi pekerjaan konstruksi.
-- [ ] Mengambil referensi AHSP.
-- [ ] Menghitung volume dan biaya.
-- [ ] Menyusun RAB.
+- [x] Mengidentifikasi pekerjaan konstruksi (katalog WBS dari `knowledge_items`).
+- [x] Mengambil referensi AHSP (kode AHSP per baris, 46/72 baris tertaut).
+- [x] Menghitung volume dan biaya (RAB calculator; volume sumber atau input).
+- [x] Menyusun RAB (status `complete`/`partial`/`unavailable` per baris).
 
 ### 4.3 Budget Optimization Agent
-- [ ] Membandingkan alternatif material.
-- [ ] Mengoptimalkan spesifikasi.
-- [ ] Menyesuaikan perencanaan dengan anggaran.
-- [ ] Menghitung dampak perubahan terhadap biaya.
+- [x] Membandingkan alternatif material (skenario eksplisit, dihitung ulang).
+- [x] Mengoptimalkan spesifikasi (ubah volume/kode AHSP atas permintaan).
+- [x] Menyesuaikan perencanaan dengan anggaran (budget limit + utilisasi).
+- [x] Menghitung dampak perubahan terhadap biaya (selisih nominal & persen).
 
 ### 4.4 Quality Assurance Agent
-- [ ] Memeriksa konsistensi perencanaan.
-- [ ] Memeriksa spesifikasi teknis.
-- [ ] Mengidentifikasi risiko.
-- [ ] Memeriksa kelengkapan dan kesesuaian dokumen.
+- [x] Memeriksa konsistensi perencanaan (bangunan vs lahan).
+- [x] Memeriksa spesifikasi teknis (konsistensi volume x harga, skala).
+- [x] Mengidentifikasi risiko (severity Critical..Informational + bukti).
+- [x] Memeriksa kelengkapan dan kesesuaian dokumen (analisis & keterlacakan).
 
 Hasil: Empat agen spesialis dengan tanggung jawab dan batasan yang jelas.
+
+Batasan yang dinyatakan terbuka (bukan cacat tersembunyi):
+- QA **tidak** menilai keamanan struktur dan **tidak** menyatakan kepatuhan
+  regulasi (tidak ada referensi wilayah di Knowledge Engine).
+- Kesetaraan teknis material tidak dapat diverifikasi; penghematan selalu
+  bertanda "belum tervalidasi".
+- Harga memakai harga proyek referensi; tahun berlaku tidak tercatat.
+
+Detail kontrak, alur, dan batasan: `docs/SPECIALISTS.md`.
 
 ## FASE 5 — AI Orchestrator
 

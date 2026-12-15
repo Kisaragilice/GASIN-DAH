@@ -394,7 +394,9 @@ export function listCategories(db) {
  * Pencarian tetap memakai `knowledge_documents`; tabel ini hanya menyimpan
  * nilai yang siap dipakai ulang.
  */
-export function searchItems(db, { category, sheet, workCode, priceCode, name, limit = 20 } = {}) {
+export function searchItems(db, {
+  category, sheet, workCode, priceCode, name, limit = 20, offset = 0,
+} = {}) {
   const clauses = [];
   const params = [];
   if (category) { clauses.push('category = ?'); params.push(category); }
@@ -406,8 +408,8 @@ export function searchItems(db, { category, sheet, workCode, priceCode, name, li
   const rows = db.prepare(`
     SELECT * FROM knowledge_items ${where}
     ORDER BY sheet, sheet_row
-    LIMIT ?
-  `).all(...params, Math.min(Math.max(Number(limit) || 20, 1), 500));
+    LIMIT ? OFFSET ?
+  `).all(...params, Math.min(Math.max(Number(limit) || 20, 1), 500), Math.max(Number(offset) || 0, 0));
   return rows.map((row) => ({
     id: row.id,
     category: row.category,

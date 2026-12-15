@@ -128,6 +128,12 @@ Lihat [`KNOWLEDGE_ENGINE.md`](KNOWLEDGE_ENGINE.md) untuk arsitektur dan dataset.
 | GET | `/api/knowledge/documents/:id` | Teks lengkap + metadata (halaman, tahun, lokasi, sumber) |
 | GET | `/api/knowledge/categories` | Jumlah dokumen per kategori |
 | POST | `/api/knowledge/reload` | Admin: muat ulang indeks dari disk |
+| POST | `/api/knowledge/ask` | RAG Fase 2: pertanyaan → retrieval → inference service; jawaban + `sources` + `answerable` |
+| GET | `/api/tools` | Publik: daftar kalkulasi deterministik Fase 3 |
+| POST | `/api/tools/calculations/:name` | Jalankan kalkulasi (geometri/AHSP/kebutuhan/biaya/RAB) — tidak memanggil LLM |
+| POST | `/api/tools/calculations/:name/summary` | Hasil kalkulasi + ringkasan teks untuk LLM |
+| GET | `/api/specialists` | Publik: daftar empat specialist Fase 4 |
+| POST | `/api/specialists/:name` | Jalankan satu specialist (`house_planning`, `cost_estimation`, `budget_optimization`, `quality_assurance`) — angka dari tools, LLM hanya narasi |
 
 `intent` menerima `general`, `planning`, `ahsp`, `cost`, `technical`, atau
 `project`. `categories` menerima daftar dipisah koma, mis.
@@ -157,6 +163,24 @@ apakah harga itu katalog atau harga proyek dan apakah tahunnya diketahui:
   "location": "Kota Bandar Lampung", "currency": "IDR",
   "note": "tahun harga tidak tercatat; jangan dianggap harga terkini" }
 ```
+
+`POST /api/knowledge/ask` (butuh JWT) menjalankan alur RAG Fase 2:
+retrieval dari Knowledge Engine, prompt dengan aturan anti-karang, lalu
+inference service (lihat `docs/INFERENCE_SERVICE.md`). Field `answerable` dan
+`confidence` ditentukan backend dari sinyal engine, bukan dari model. Saat
+inference service mati, endpoint mengembalikan `503 LLM_UNAVAILABLE` dengan
+`details.retrieval` tetap terisi.
+
+Request:
+
+```json
+{ "query": "volume Pemancangan Tiang Pancang di proyek sekolah",
+  "intent": "project", "limit": 8, "max_tokens": 500,
+  "history": [ { "role": "user", "content": "..." } ] }
+```
+
+`intent` opsional (`general|planning|ahsp|cost|technical|project`); pertanyaan
+yang menyebut proyek/RAB/WBS otomatis difilter ke kategori `project_*`.
 
 `GET /api/knowledge/items` wajib diberi minimal satu filter. Contoh:
 
