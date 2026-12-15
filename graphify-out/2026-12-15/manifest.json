@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "backend/src/docs/openapi.js": {
-    "mtime": 1797317541.0512574,
-    "seen": 1797317621.1605823,
-    "ast_hash": "a35602be38bb6ef86c42026449ceb33d",
+    "mtime": 1797318435.9564793,
+    "seen": 1797319172.0361674,
+    "ast_hash": "5d64cee674eff72717a8c28565e2458d",
     "semantic_hash": ""
   },
   "backend/src/http.js": {
@@ -90,9 +90,9 @@
     "semantic_hash": "0dd84cc5ad28c60548760cb7620d83d3"
   },
   "backend/src/server.js": {
-    "mtime": 1797317072.0809228,
-    "seen": 1797317621.1606143,
-    "ast_hash": "507cd4644f4f5cd2bf96de740cbd82a2",
+    "mtime": 1797318379.7009215,
+    "seen": 1797319172.0362022,
+    "ast_hash": "860b01de17a0f78d256b168c5f9e9b1b",
     "semantic_hash": ""
   },
   "backend/tests/api.test.js": {
@@ -134,15 +134,15 @@
     "ast_empty": true
   },
   "AGENTS.md": {
-    "mtime": 1797317603.113914,
-    "seen": 1797317621.1606922,
-    "ast_hash": "edfd4e327dcf7376aa83832aeb20243f",
+    "mtime": 1797318485.628528,
+    "seen": 1797319172.0362847,
+    "ast_hash": "e88f0c31a0004382538906781aefbb28",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797317603.1133423,
-    "seen": 1797317621.1606956,
-    "ast_hash": "d4471c6cdcca5da1f405ecc4a83d37e9",
+    "mtime": 1797318485.6275153,
+    "seen": 1797319172.0362883,
+    "ast_hash": "b914961a5dd17c790cc3de542b24143c",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -158,9 +158,9 @@
     "semantic_hash": "93694813d0379c15ea4dfc8d4ef276ee"
   },
   "docs/API_REFERENCE.md": {
-    "mtime": 1797317511.2594821,
-    "seen": 1797317621.1607018,
-    "ast_hash": "09e48ddbfa7d1ed969e115ff445c0f83",
+    "mtime": 1797318489.7617598,
+    "seen": 1797319172.0362947,
+    "ast_hash": "f8565011d2f8ddd1c0c5d8a91613d1ad",
     "semantic_hash": ""
   },
   "docs/COMPETITION.md": {
@@ -590,9 +590,9 @@
     "semantic_hash": ""
   },
   "roadmap.md": {
-    "mtime": 1797317470.433857,
-    "seen": 1797317621.1607292,
-    "ast_hash": "0123fb2e3d031ebef3e13d2534817b1f",
+    "mtime": 1797318485.6263967,
+    "seen": 1797319172.0363245,
+    "ast_hash": "4a564d14c293dc2329d487b5ca7cd951",
     "semantic_hash": ""
   },
   "backend/knowledge/eval-report-project.json": {
@@ -815,6 +815,30 @@
     "mtime": 1797317507.5502813,
     "seen": 1797317621.1607163,
     "ast_hash": "a0e71184341c7348d269b9f916d16f8d",
+    "semantic_hash": ""
+  },
+  "backend/src/ai/pipeline.js": {
+    "mtime": 1797318352.3399208,
+    "seen": 1797319172.0361307,
+    "ast_hash": "aab40b9b0b053bdce4d887d3debf2466",
+    "semantic_hash": ""
+  },
+  "backend/src/routes/orchestrator.js": {
+    "mtime": 1797318379.659291,
+    "seen": 1797319172.0361955,
+    "ast_hash": "3b1e4a24924fd832b42b6651e4bb6228",
+    "semantic_hash": ""
+  },
+  "backend/tests/orchestrator.test.js": {
+    "mtime": 1797318414.2647617,
+    "seen": 1797319172.0362122,
+    "ast_hash": "5c80830b2547db824c81462c04548886",
+    "semantic_hash": ""
+  },
+  "docs/ORCHESTRATOR.md": {
+    "mtime": 1797318477.4456017,
+    "seen": 1797319172.0363095,
+    "ast_hash": "b0191ca0fc26be6affedc017b7e0702e",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
