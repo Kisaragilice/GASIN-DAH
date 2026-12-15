@@ -1,0 +1,428 @@
+/**
+ * Tahap F — RAB Calculator.
+ *
+ * total_pekerjaan = volume × harga_satuan; total_rab = Σ total_pekerjaan.
+ *
+ * Setiap baris RAB bisa ditelusuri: RAB → pekerjaan → AHSP → komponen →
+ * koefisien → harga → sumber. Baris yang datanya kurang TIDAK dibuang dan
+ * TIDAK diberi angka palsu: statusnya `partial` atau `unavailable` dengan
+ * total `null`.
+ */
+import {
+  STATUS, combineStatus, makeResult, round, requireNumber,
+} from './result.js';
+import { normalizeUnit, unitsCompatible } from './units.js';
+import { loadAhsp } from './ahsp-source.js';
+import { searchItems } from '../knowledge/store.js';
+import { calculateRequirements } from './requirements.js';
+import { calculateUnitPrice, compareWithSource } from './cost.js';
+
+/** Kode masalah yang dilaporkan per baris RAB. */
+export const RAB_ISSUES = {
+  VOLUME_INVALID: 'VOLUME_INVALID',
+  UNIT_MISMATCH: 'UNIT_MISMATCH',
+  WORK_CODE_NOT_FOUND: 'WORK_CODE_NOT_FOUND',
+  COEFFICIENT_UNAVAILABLE: 'COEFFICIENT_UNAVAILABLE',
+  PRICE_UNAVAILABLE: 'PRICE_UNAVAILABLE',
+  DUPLICATE_WORK_CODE: 'DUPLICATE_WORK_CODE',
+  INCOMPLETE_ANALYSIS: 'INCOMPLETE_ANALYSIS',
+  UNIT_PRICE_MISSING: 'UNIT_PRICE_MISSING',
+  // Harga satuan hasil hitung berbeda dari harga satuan tertulis di sumber
+  // karena sel sumber tidak konsisten (31,8% baris AHSP proyek).
+  SOURCE_PRICE_INCONSISTENT: 'SOURCE_PRICE_INCONSISTENT',
+};
+
+/**
+ * Susun RAB dari daftar pekerjaan.
+ *
+ * @param {object} db database Knowledge Engine (knowledge_items)
+ * @param {object} options
+ *   - items: [{ work_code, name?, volume, unit, note? }]
+ *   - variant: 'base' | 'increase'
+ *   - useSourceOverhead: boolean (default true — overhead proyek adalah data
+ *     sumber, bukan asumsi sistem; tetap eksplisit lewat parameter)
+ *   - pricing: { mode: 'ahsp' | 'explicit', unitPrices?: {code: number} }
+ *   - rounding: {step, mode} | null — hanya diterapkan pada total akhir
+ */
+export function calculateRab(db, {
+  items = [],
+  variant = 'base',
+  useSourceOverhead = true,
+  pricing = { mode: 'ahsp' },
+  rounding = null,
+  overheadRate = null,
+  reconcile = false,
+} = {}) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return makeResult({
+      kind: 'rab.total',
+      inputs: { items: [], variant, pricing, rounding },
+      method: 'rab',
+      formula: 'total = sum(volume * unit_price)',
+      value: null,
+      unit: 'Rp',
+      components: [],
+      sources: [],
+      status: STATUS.UNAVAILABLE,
+      warnings: ['Daftar pekerjaan kosong; tidak ada RAB yang bisa disusun'],
+    });
+  }
+
+  const warnings = [];
+  const assumptions = [];
+  if (pricing.mode !== 'ahsp' && pricing.mode !== 'explicit') {
+    throw new Error(`pricing.mode tidak dikenal: ${pricing.mode}`);
+  }
+  if (pricing.mode === 'explicit') {
+    assumptions.push('Harga satuan diberikan pemanggil (pricing.mode=explicit); koefisien AHSP tidak dipakai untuk harga');
+  }
+  if (!useSourceOverhead && pricing.mode === 'ahsp') {
+    assumptions.push('Overhead sumber tidak diterapkan (useSourceOverhead=false)');
+  }
+
+  // Identitas baris = kode WBS bila ada, selain itu kode AHSP. Dua baris RAB
+  // proyek yang berbeda sah memakai satu AHSP acuan yang sama (mis. pondasi
+  // batu gunung dan sloof), jadi kode AHSP saja bukan penanda duplikat.
+  const lineIdentity = (line) => line.wbs_code || line.work_code || null;
+
+  const seenCodes = new Map();
+  const lines = items.map((item, index) => {
+    const line = buildLine(db, item, index, { variant, useSourceOverhead, pricing, overheadRate });
+    const identity = lineIdentity(line);
+    if (identity) seenCodes.set(identity, (seenCodes.get(identity) || 0) + 1);
+    return line;
+  });
+
+  // Duplikat identitas pekerjaan: dilaporkan, tidak digabung diam-diam.
+  for (const [identity, count] of seenCodes) {
+    if (count > 1) {
+      warnings.push(`Pekerjaan ${identity} muncul ${count} kali; setiap baris tetap dihitung terpisah`);
+      for (const line of lines) {
+        if (lineIdentity(line) === identity) line.issues.push(RAB_ISSUES.DUPLICATE_WORK_CODE);
+      }
+    }
+  }
+
+  const complete = lines.filter((l) => l.status === STATUS.COMPLETE);
+  const partial = lines.filter((l) => l.status === STATUS.PARTIAL);
+  const unavailable = lines.filter((l) => l.status === STATUS.UNAVAILABLE);
+
+  const summable = lines.filter((l) => l.total !== null);
+  const rawTotal = summable.reduce((a, l) => a + l.total, 0);
+  // Total hanya lengkap bila SEMUA baris punya total. Bila ada yang partial,
+  // total yang dilaporkan adalah subtotal baris-lengkap dan diberi status partial.
+  const status = combineStatus(lines.map((l) => ({ status: l.status })));
+
+  let total = summable.length ? round(rawTotal, 2) : null;
+  let roundingApplied = null;
+  if (rounding && total !== null) {
+    total = applyRounding(rawTotal, rounding);
+    roundingApplied = { step: Number(rounding.step), mode: rounding.mode || 'nearest' };
+  }
+
+  if (unavailable.length) warnings.push(`${unavailable.length} pekerjaan tidak dapat dihitung dan tidak masuk total`);
+  if (partial.length) warnings.push(`${partial.length} pekerjaan berstatus partial; total RAB belum lengkap`);
+
+  const breakdown = {
+    by_status: {
+      complete: complete.length,
+      partial: partial.length,
+      unavailable: unavailable.length,
+    },
+    by_section: groupBySection(lines),
+  };
+
+  // Rekonsiliasi opsional terhadap RAB sumber (kategori `rab`). Perbedaan
+  // dilaporkan; RAB hasil hitung tidak diubah agar cocok dengan sumber.
+  const reconciliation = reconcile
+    ? reconcileWithSource(db, { components: lines }, { variant })
+    : null;
+
+  return makeResult({
+    kind: 'rab.total',
+    inputs: { items, variant, useSourceOverhead, pricing, rounding, reconcile },
+    method: 'rab',
+    formula: 'line_total = volume * unit_price; total = sum(line_total)',
+    value: total,
+    unit: 'Rp',
+    components: lines,
+    sources: collectSources(lines),
+    status,
+    warnings,
+    assumptions,
+    extra: {
+      reconciliation,
+      // Subtotal baris yang benar-benar terhitung — dipisah agar pembaca tahu
+      // total yang ada bukan total sempurna.
+      subtotal_calculated: total === null ? null : round(rawTotal, 2),
+      rounding: roundingApplied,
+      counts: breakdown.by_status,
+      // Jumlah baris yang harganya tidak bisa dipadankan dengan sumber karena
+      // data sumber tidak konsisten. Bukan kesalahan calculator.
+      source_inconsistent: lines.filter((l) => l.source_variance && !l.source_variance.consistent).length,
+      by_section: breakdown.by_section,
+      item_count: lines.length,
+    },
+  });
+}
+
+function applyRounding(value, rounding) {
+  if (!rounding.step) throw new Error('rounding.step wajib diisi');
+  const mode = rounding.mode || 'nearest';
+  const q = value / rounding.step;
+  const n = mode === 'up' ? Math.ceil(q) : mode === 'down' ? Math.floor(q) : Math.round(q);
+  return round(n * rounding.step, 6);
+}
+
+/** Satu baris RAB dengan seluruh jejak sumber. */
+function buildLine(db, item, index, { variant, useSourceOverhead, pricing, overheadRate }) {
+  const issues = [];
+  const warnings = [];
+  const workCode = item.work_code || item.code || null;
+  const unit = normalizeUnit(item.unit) || null;
+
+  const line = {
+    index,
+    work_code: workCode,
+    // Kode WBS proyek (mis. "1.1.1") berbeda namespace dari kode AHSP
+    // (mis. "A.2.2.1.9"). Disimpan eksplisit agar rekonsiliasi dengan RAB
+    // sumber tidak menebak pasangan kode.
+    wbs_code: item.wbs_code || item.wbs || null,
+    name: item.name || null,
+    volume: null,
+    unit,
+    unit_price: null,
+    unit_price_source: null,
+    total: null,
+    status: STATUS.UNAVAILABLE,
+    issues,
+    warnings,
+    note: item.note || null,
+    trace: null,
+  };
+
+  // --- volume ---
+  try {
+    line.volume = requireNumber(item.volume, `items[${index}].volume`, { allowZero: false });
+  } catch (error) {
+    issues.push(RAB_ISSUES.VOLUME_INVALID);
+    warnings.push(error.message);
+    return line;
+  }
+
+  // --- harga satuan eksplisit ---
+  if (pricing.mode === 'explicit') {
+    const explicit = pricing.unitPrices?.[workCode];
+    if (!Number.isFinite(Number(explicit))) {
+      issues.push(RAB_ISSUES.UNIT_PRICE_MISSING);
+      warnings.push(`Harga satuan eksplisit untuk ${workCode || `baris ${index + 1}`} tidak diberikan`);
+      return line;
+    }
+    line.unit_price = round(Number(explicit), 2);
+    line.unit_price_source = 'caller';
+    line.total = round(line.unit_price * line.volume, 2);
+    line.status = line.unit_price > 0 ? STATUS.COMPLETE : STATUS.PARTIAL;
+    if (line.unit_price <= 0) warnings.push('Harga satuan eksplisit nol; baris dianggap partial');
+    return line;
+  }
+
+  // --- harga satuan dari AHSP ---
+  if (!workCode) {
+    issues.push(RAB_ISSUES.WORK_CODE_NOT_FOUND);
+    warnings.push('work_code tidak diberikan');
+    return line;
+  }
+
+  const ahsp = loadAhsp(db, workCode, { variant });
+  if (!ahsp.found) {
+    issues.push(RAB_ISSUES.WORK_CODE_NOT_FOUND);
+    warnings.push(...ahsp.warnings);
+    // AHSP tidak ditemukan tapi harga eksplisit tidak diminta → tetap unavailable.
+    return line;
+  }
+  line.name = line.name || ahsp.work_title;
+
+  const requirements = calculateRequirements(ahsp, { workVolume: line.volume, volumeUnit: unit });
+  if (requirements.status === STATUS.UNAVAILABLE) issues.push(RAB_ISSUES.COEFFICIENT_UNAVAILABLE);
+  const missingPrices = countMissingPrices(requirements.components);
+  if (missingPrices > 0) issues.push(RAB_ISSUES.PRICE_UNAVAILABLE);
+
+  const unitPrice = calculateUnitPrice(ahsp, {
+    useSourceOverhead,
+    overheadRate: overheadRate ?? null,
+  });
+  if (unitPrice.value === null) {
+    issues.push(RAB_ISSUES.UNIT_PRICE_MISSING);
+    warnings.push(...unitPrice.warnings);
+    return line;
+  }
+
+  line.unit_price = unitPrice.value;
+  line.unit_price_source = useSourceOverhead ? 'ahsp+source_overhead' : 'ahsp';
+  line.total = round(line.unit_price * line.volume, 2);
+
+  // Status baris ditentukan kelengkapan harga komponen, bukan keberhasilan aritmetika.
+  if (unitPrice.status === STATUS.COMPLETE && requirements.status === STATUS.COMPLETE) {
+    line.status = STATUS.COMPLETE;
+  } else if (missingPrices > 0 && missingPrices === countComponents(requirements.components)) {
+    // Tidak ada satu pun harga → tidak layak diberi total.
+    issues.push(RAB_ISSUES.INCOMPLETE_ANALYSIS);
+    line.status = STATUS.UNAVAILABLE;
+    line.total = null;
+    line.unit_price = null;
+  } else {
+    issues.push(RAB_ISSUES.INCOMPLETE_ANALYSIS);
+    line.status = STATUS.PARTIAL;
+  }
+
+  warnings.push(...unitPrice.warnings.filter((w) => !warnings.includes(w)));
+  const sourceVariance = compareWithSource(line.unit_price, ahsp.source_unit_price);
+  if (sourceVariance && !sourceVariance.consistent) {
+    issues.push(RAB_ISSUES.SOURCE_PRICE_INCONSISTENT);
+    warnings.push(
+      `Harga satuan ${ahsp.work_code} hasil hitung ${sourceVariance.computed_value} `
+      + `berbeda dari sumber ${sourceVariance.source_value} (selisih ${sourceVariance.difference})`,
+    );
+  }
+  line.source_variance = sourceVariance;
+  line.trace = {
+    ahsp: {
+      source: ahsp.sources?.[0] || null,
+      variant: ahsp.variant,
+      source_unit_price: ahsp.source_unit_price,
+      overhead_rate: ahsp.overhead_rate,
+      overhead_source: unitPrice.extra?.overhead_source || null,
+      source_unit_price: ahsp.source_unit_price,
+    },
+    components: compactTrace(requirements.components),
+    unit_price: {
+      subtotal: unitPrice.extra?.subtotal ?? null,
+      overhead: unitPrice.extra?.overhead ?? null,
+      value: unitPrice.value,
+      missing_price_components: unitPrice.extra?.missing_price_components ?? 0,
+    },
+    price_status: ahsp.price_status,
+    price_year: ahsp.price_year,
+  };
+  return line;
+}
+
+function countComponents(groups) {
+  return Object.values(groups || {}).reduce((a, list) => a + (list?.length || 0), 0);
+}
+
+function countMissingPrices(groups) {
+  let n = 0;
+  for (const list of Object.values(groups || {})) {
+    for (const component of list || []) {
+      if (component.harga_satuan === null) n += 1;
+    }
+  }
+  return n;
+}
+
+/** Jejak ringkas komponen: cukup untuk audit, tidak membengkakkan respons. */
+function compactTrace(groups) {
+  const out = {};
+  for (const [group, list] of Object.entries(groups || {})) {
+    out[group] = (list || []).map((c) => ({
+      identity: c.identity,
+      uraian: c.uraian,
+      unit: c.unit,
+      koefisien: c.koefisien,
+      quantity: c.quantity,
+      harga_satuan: c.harga_satuan,
+      cost: c.cost,
+      price_code: c.kode_harga,
+      price_status: c.price_status,
+    }));
+  }
+  return out;
+}
+
+function collectSources(lines) {
+  const sources = [];
+  const seen = new Set();
+  for (const line of lines) {
+    const source = line.trace?.ahsp?.source;
+    if (!source) continue;
+    const key = source.item_id || JSON.stringify(source);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sources.push({ ...source, work_code: line.work_code });
+  }
+  return sources;
+}
+
+function groupBySection(lines) {
+  const sections = new Map();
+  for (const line of lines) {
+    const section = line.trace?.ahsp?.source?.section || 'Tanpa bagian';
+    const entry = sections.get(section) || { count: 0, subtotal: 0, unavailable: 0 };
+    entry.count += 1;
+    if (line.total !== null) entry.subtotal += line.total;
+    else entry.unavailable += 1;
+    sections.set(section, entry);
+  }
+  return [...sections.entries()].map(([section, data]) => ({
+    section,
+    count: data.count,
+    subtotal: round(data.subtotal, 2),
+    unavailable: data.unavailable,
+  }));
+}
+
+/**
+ * Rekonsiliasi RAB hasil hitung dengan RAB sumber (kategori `rab` di
+ * knowledge_items). Perbedaan dilaporkan, tidak "diperbaiki" diam-diam.
+ */
+export function reconcileWithSource(db, calculated, { variant = 'base' } = {}) {
+  const rows = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const page = searchItems(db, { category: 'rab', limit: pageSize, offset });
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  const sourceByCode = new Map();
+  for (const row of rows) {
+    if ((row.attributes?.variant || 'base') !== variant) continue;
+    sourceByCode.set(row.work_code, row);
+  }
+
+  const comparisons = [];
+  for (const line of calculated.components || []) {
+    // Baris RAB sumber diidentifikasi kode WBS. `work_code` pada baris RAB
+    // adalah kode AHSP acuan, jadi hanya dipakai sebagai fallback bila
+    // pemanggil memang memakai kode WBS sebagai work_code.
+    const source = (line.wbs_code && sourceByCode.get(line.wbs_code))
+      || sourceByCode.get(line.work_code);
+    if (!source) {
+      comparisons.push({
+        work_code: line.work_code,
+        wbs_code: line.wbs_code || null,
+        status: 'NO_SOURCE_ROW',
+        calculated_total: line.total,
+      });
+      continue;
+    }
+    const diff = line.total === null ? null : line.total - source.value;
+    comparisons.push({
+      work_code: line.work_code,
+      wbs_code: line.wbs_code || source.work_code,
+      source_total: source.value,
+      calculated_total: line.total,
+      difference: diff === null ? null : round(diff, 2),
+      difference_pct: diff === null || !source.value ? null : round((diff / source.value) * 100, 3),
+      source: { sheet: source.sheet, sheet_row: source.sheet_row, item_id: source.id },
+      status: line.status,
+    });
+  }
+  return {
+    variant,
+    source_rows: sourceByCode.size,
+    comparisons,
+    matched: comparisons.filter((c) => c.difference !== null && Math.abs(c.difference) < 1).length,
+    total_compared: comparisons.filter((c) => c.difference !== null).length,
+  };
+}
