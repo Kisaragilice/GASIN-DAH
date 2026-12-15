@@ -12,7 +12,7 @@ const { getKnowledgeEngine } = await import('../src/knowledge/retrieve.js');
 const {
   runHousePlanning, runCostEstimation, runBudgetOptimization, runQualityAssurance,
   SPECIALISTS, SPECIALIST_STATUS, specialistEnvelopeSchema,
-  verifyNarrationNumbers, SEVERITY,
+  verifyNarrationNumbers, SEVERITY, buildNarrationFacts, NARRATION_LIMITS,
 } = await import('../src/ai/specialists/index.js');
 const { closeDb, getDb } = await import('../src/db.js');
 
@@ -332,6 +332,58 @@ test('LLM tanpa tool: neraca angka memakai angka tool tetap diterima', async () 
   const narrated = await runCostEstimation({ input: {}, narrate: true, llm: honestLlm, db });
   assert.equal(narrated.llm.status, 'ok');
   assert.equal(narrated.result.total, total, 'angka tool tidak boleh berubah karena narasi');
+});
+
+test('prompt narasi dibatasi agar tidak melebihi MAX_PROMPT_TOKENS', () => {
+  // Audit 15 Des: RAB 72 baris membuat payload 36.707 token (> batas 6.144)
+  // dan inference menolak dengan 400. buildNarrationFacts wajib membatasi.
+  const envelope = {
+    agent: 'cost_estimation',
+    status: 'partial',
+    summary: 'RAB disusun dari 72 baris pekerjaan.',
+    result: {
+      lines: Array.from({ length: 72 }, (_, index) => ({
+        wbs_code: `WBS.${index}`,
+        name: `Pekerjaan ${index}`,
+        volume: 12.345678,
+        unit_price: 987654,
+        total: 12191320,
+        trace: { components: Array.from({ length: 12 }, () => ({ k: 'x'.repeat(40) })) },
+      })),
+      total: 1914768000,
+      counts: { complete: 36, unavailable: 30 },
+    },
+    assumptions: Array.from({ length: 40 }, (_, i) => `asumsi ${i}`),
+    missing_information: Array.from({ length: 40 }, (_, i) => `kurang ${i}`),
+    warnings: Array.from({ length: 40 }, (_, i) => `peringatan ${i}`),
+  };
+
+  const facts = buildNarrationFacts(envelope);
+  const serialized = JSON.stringify(facts);
+
+  assert.ok(serialized.length <= NARRATION_LIMITS.maxChars,
+    `payload narasi harus <= ${NARRATION_LIMITS.maxChars} karakter, dapat ${serialized.length}`);
+  assert.ok(facts.result.lines.length <= NARRATION_LIMITS.maxArrayItems);
+  assert.ok(facts.warnings.length <= NARRATION_LIMITS.maxWarnings);
+  // Angka ringkasan tetap ikut: total dan counts.
+  assert.equal(facts.result.total, 1914768000);
+  assert.equal(facts.result.counts.complete, 36);
+  // `trace` per baris tidak dikirim.
+  assert.equal(facts.result.lines[0].trace, undefined);
+});
+
+test('payload sangat besar tetap dipotong sampai di bawah batas', () => {
+  const envelope = {
+    agent: 'quality_assurance',
+    status: 'partial',
+    summary: 'x'.repeat(30000),
+    result: { huge: 'y'.repeat(60000) },
+    assumptions: [],
+    missing_information: [],
+    warnings: [],
+  };
+  const serialized = JSON.stringify(buildNarrationFacts(envelope));
+  assert.ok(serialized.length <= NARRATION_LIMITS.maxChars);
 });
 
 test('inference service mati: specialist tetap lengkap dengan status yang benar', async () => {

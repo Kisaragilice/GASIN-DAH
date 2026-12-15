@@ -19,6 +19,9 @@ export {
   narrate,
   verifyNarrationNumbers,
   NARRATION_SYSTEM_PROMPT,
+  buildNarrationFacts,
+  compactResult,
+  NARRATION_LIMITS,
 } from './runtime.js';
 
 import { runHousePlanning, housePlanningInputSchema } from './house-planning.js';

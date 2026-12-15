@@ -204,6 +204,99 @@ B-130, sheet Basic price +10%, baris 155, tahun berlaku tidak tercatat` —
 angka cocok dengan `knowledge_items` (varian `increase`), penanda tahun
 dipatuhi, dan 4 sumber tersitasi. Total 16 s termasuk retrieval.
 
+## Audit koneksi Qwen dari website (15 Des 2026)
+
+Audit nyata lewat website menghasilkan dua kegagalan berbeda. Keduanya sudah
+diperbaiki dan diuji ulang.
+
+### Temuan 1 — `AI_BASE_URL` menunjuk host yang mati
+
+Gejala di UI: setiap kartu specialist menulis "Narasi LLM gagal: Gagal
+menghubungi AI server: fetch failed".
+
+Penyebab: `backend/.env` berisi `AI_BASE_URL=http://192.168.100.67:1234/v1`
+(alamat LM Studio di mesin lain). Dari dalam container alamat itu
+`ECONNREFUSED`, sementara inference service yang sehat justru ada di network
+`gasin-inference` dengan nama `inference:5000`.
+
+Bukti:
+
+```text
+docker inspect rumah-tumbuh-backend  -> AI_BASE_URL=http://192.168.100.67:1234/v1
+node -e fetch('http://inference:5000/health')               -> 200
+node -e fetch('http://192.168.100.67:1234/v1/models')       -> ECONNREFUSED
+```
+
+Perbaikan: `AI_BASE_URL=http://inference:5000/v1` dan
+`AI_MODEL=qwen3.5-4b-pupr-lora` di `backend/.env` (sesuai
+`backend/.env.example`). Setelah restart, `/api/health` melaporkan
+`reachable: true`, `model_available: true`.
+
+Catatan: inference service mengabaikan nama model pada request (menerima
+`qwen3.5-4b` maupun `qwen3.5-4b-pupr-lora`), tetapi memakai nama yang benar
+tetap penting agar `/api/health.model_available` bermakna.
+
+### Temuan 2 — prompt narasi melebihi batas token
+
+Gejala: setelah koneksi benar, `house_planning` berhasil tetapi
+`cost_estimation` gagal dengan:
+
+```text
+AI server menolak permintaan (400):
+{"detail":"Prompt 36707 token melebihi batas MAX_PROMPT_TOKENS=6144"}
+```
+
+Penyebab: `narrate()` mengirim `JSON.stringify(facts)` dengan
+`result` utuh. Untuk RAB 72 baris, `result` berisi setiap baris beserta
+`trace` per baris → 101.144 karakter ≈ 36.707 token. Batas service 6.144.
+
+Perbaikan (`backend/src/ai/specialists/runtime.js`):
+
+- `compactResult()` membuang `trace`/`source_variance` per baris dan memotong
+  array menjadi `NARRATION_LIMITS.maxArrayItems` (6) sambil mencatat
+  `<key>_total_items`.
+- `buildNarrationFacts()` membatasi asumsi (8), informasi kurang (10),
+  peringatan (8), lalu memotong payload per karakter (`maxChars: 12000`) dengan
+  fallback bertingkat: buang `result`, lalu potong `summary_seed`.
+- Angka ringkasan (`total`, `counts`, dll.) tetap ikut; angka lengkap tetap ada
+  di envelope untuk UI. Tools-first tidak berubah: LLM tetap hanya menerima
+  fakta dan tidak pernah menghitung.
+
+Hasil: payload turun ke ~3,9 KB (≈1.214 token). Setelah perbaikan kedua
+specialist menghasilkan narasi (`llm.status = "ok"`,
+`usage.prompt_tokens = 1499`).
+
+### Temuan 3 — narasi tidak tampil di UI
+
+Backend mengembalikan `narration`, tetapi `components/orchestrator.ts` tidak
+merendernya. Ditambahkan blok narasi berlabel "Penjelasan AI — bukan sumber
+angka" dengan pembatas visual kuning, agar pengguna tidak salah mengira narasi
+sebagai sumber nilai.
+
+### Temuan 4 — 404 mengotori console
+
+`project-detail.ts` selalu memanggil `/api/projects/:id/analysis`. Untuk proyek
+yang belum pernah dianalisis endpoint membalas 404. Sekarang panggilan dilewati
+bila `project.latest_analysis_id` kosong.
+
+### Bukti uji
+
+| Skenario | Hasil |
+| --- | --- |
+| `/health` & `/v1/models` inference | `ready`, model `qwen3.5-4b-pupr-lora`, GPU RX 6600 XT |
+| `/api/health` backend | `reachable: true`, `model_available: true` |
+| Orkestrasi `narrate:true` (curl) | `llm.status=ok` untuk planning & cost, `unverified_numbers=[]` |
+| Orkestrasi lewat browser (`narrate` dicentang) | 2 blok narasi dirender, metrik RAB dari tools |
+| Request ke service | `requests` naik, `errors: 0`, `last_error: null` |
+| Angka halusinasi | model menulis "baris 321" → ditandai `unverified_numbers`, tidak dipakai |
+| Inference dimatikan | 2 peringatan "Narasi AI gagal; hasil perhitungan tetap lengkap", RAB & metrik tetap tampil, tanpa error console |
+| Regresi | backend 167/167, E2E 3/3 (1440 & 390 px) |
+
+Catatan operasional: dengan GPU 8 GB service melayani satu generasi sekaligus.
+Dua orkestrasi paralel dengan `narrate:true` masing-masing butuh ~63–85 detik
+(antre). UI harus terus menampilkan status berjalan; jangan menurunkan
+`AI_TIMEOUT_MS` di bawah ~120000 saat narasi aktif.
+
 ## Keterbatasan
 
 1. Generasi lambat: ±20–40 s per jawaban di RX 6600 XT (gfx1032) karena

@@ -69,8 +69,13 @@ export async function renderProjectDetail(container: HTMLElement, route: RouteIn
   }
 
   try {
+    // Jangan memanggil /analysis bila proyek belum punya analisis: endpoint itu
+    // membalas 404 dan mengotori console dengan "Failed to load resource".
+    const analysisRequest = project.latest_analysis_id
+      ? api.getAnalysis(projectId).catch(() => null)
+      : Promise.resolve(null);
     [analysis, files] = await Promise.all([
-      api.getAnalysis(projectId).catch(() => null),
+      analysisRequest,
       api.listFiles(projectId).catch(() => []),
     ]);
   } catch {

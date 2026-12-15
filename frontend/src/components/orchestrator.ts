@@ -234,6 +234,10 @@ export function mountOrchestrator(
         </div>
       </div>
 
+      ${payload?.narration ? `<div class="orch-narration">
+        <p class="orch-narration-label">${icon('i-sparkles')} Penjelasan AI — bukan sumber angka</p>
+        <p>${escapeHtml(payload.narration)}</p>
+      </div>` : ''}
       ${warnings.length ? `<ul class="orch-list tone-warning">${warnings.slice(0, 6).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
       ${missing.length ? `<details class="orch-details"><summary>Informasi yang masih dibutuhkan (${missing.length})</summary>
         <ul class="orch-list">${missing.slice(0, 10).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></details>` : ''}

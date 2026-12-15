@@ -218,17 +218,91 @@ export const NARRATION_SYSTEM_PROMPT = [
  * Minta narasi ke LLM. Tidak pernah melempar LLMError keluar: kegagalan LLM
  * bukan kegagalan specialist.
  */
-export async function narrate({ specialist, envelope, llm, timeoutMs } = {}) {
-  const client = llm || new LLMClient({ timeoutMs: timeoutMs ?? config.ai.timeoutMs });
+/**
+ * Batasi ukuran fakta yang dikirim ke model.
+ *
+ * `result` dapat berisi ratusan baris (RAB 72 baris + trace per baris) sehingga
+ * payload bisa melebihi batas prompt inference service (MAX_PROMPT_TOKENS).
+ * Hanya ringkasan dan cuplikan yang dikirim: model cukup MENJELASKAN, tidak
+ * membutuhkan setiap baris. Angka lengkap tetap ada di envelope untuk UI.
+ */
+export const NARRATION_LIMITS = Object.freeze({
+  maxChars: 12000,
+  maxWarnings: 8,
+  maxMissing: 10,
+  maxAssumptions: 8,
+  maxArrayItems: 6,
+});
+
+/** Buang field berat dari satu baris hasil (trace per baris tidak dibutuhkan). */
+function compactEntry(entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+  const { trace, source_variance, ...rest } = entry;
+  return rest;
+}
+
+/**
+ * Ringkas `result` agar muat dalam batas prompt: array dipotong, objek
+ * dipertahankan, dan hasil akhir dipotong per karakter.
+ */
+export function compactResult(result, limits = NARRATION_LIMITS) {
+  if (!result || typeof result !== 'object') return result;
+  const out = {};
+  for (const [key, value] of Object.entries(result)) {
+    if (Array.isArray(value)) {
+      const items = value.slice(0, limits.maxArrayItems).map(compactEntry);
+      out[key] = items;
+      if (value.length > items.length) out[`${key}_total_items`] = value.length;
+    } else if (value && typeof value === 'object') {
+      out[key] = value;
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+/** Susun fakta yang dikirim ke model, dengan batas ukuran yang eksplisit. */
+export function buildNarrationFacts(envelope, limits = NARRATION_LIMITS) {
   const facts = {
     agent: envelope.agent,
     status: envelope.status,
-    result: envelope.result,
-    assumptions: envelope.assumptions,
-    missing_information: envelope.missing_information,
-    warnings: envelope.warnings,
+    result: compactResult(envelope.result, limits),
+    assumptions: (envelope.assumptions || []).slice(0, limits.maxAssumptions),
+    missing_information: (envelope.missing_information || []).slice(0, limits.maxMissing),
+    warnings: (envelope.warnings || []).slice(0, limits.maxWarnings),
     summary_seed: envelope.summary,
   };
+
+  const serialized = JSON.stringify(facts);
+  if (serialized.length <= limits.maxChars) return facts;
+
+  // Masih terlalu besar: buang `result` secara bertahap, ringkasan tetap ada.
+  const fallback = {
+    ...facts,
+    result: {},
+    result_omitted: 'Rincian lengkap tersedia di sistem; jelaskan berdasarkan ringkasan.',
+  };
+  const fallbackSerialized = JSON.stringify(fallback);
+  if (fallbackSerialized.length <= limits.maxChars) return fallback;
+
+  // Terakhir: potong ringkasan agar tidak ada payload yang ditolak server.
+  const budget = Math.max(limits.maxChars - 2000, 1000);
+  return {
+    agent: facts.agent,
+    status: facts.status,
+    result: {},
+    result_omitted: 'Rincian lengkap tersedia di sistem.',
+    summary_seed: String(facts.summary_seed || '').slice(0, budget),
+    assumptions: facts.assumptions.slice(0, 3),
+    missing_information: facts.missing_information.slice(0, 3),
+    warnings: facts.warnings.slice(0, 3),
+  };
+}
+
+export async function narrate({ specialist, envelope, llm, timeoutMs } = {}) {
+  const client = llm || new LLMClient({ timeoutMs: timeoutMs ?? config.ai.timeoutMs });
+  const facts = buildNarrationFacts(envelope);
 
   // Client yang diinjeksi eksplisit (test/mock) tidak punya getter
   // `configured`; hanya client default yang diperiksa konfigurasinya.

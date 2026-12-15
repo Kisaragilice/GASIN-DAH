@@ -54,6 +54,14 @@ disebut di bagian “Baca Dulu”.
   PUPR hit@1 0,9858 / hit@10 1,0000; data proyek pass@10 0,890, glossary 0,750,
   `cross_source_leak` 0 dengan filter tetapi **0,807 tanpa filter**. Detail dan
   batasan di `docs/KNOWLEDGE_ENGINE.md`.
+- **Audit koneksi Qwen (15 Des 2026)**: `backend/.env` menunjuk LM Studio di
+  host lain (`192.168.100.67:1234`) sehingga semua narasi gagal `fetch failed`;
+  kini `AI_BASE_URL=http://inference:5000/v1` + model `qwen3.5-4b-pupr-lora`.
+  Ditemukan juga prompt narasi 36.707 token (RAB 72 baris, `trace` ikut
+  terkirim) ditolak batas 6.144; `buildNarrationFacts()`/`compactResult()` di
+  `specialists/runtime.js` kini membatasi payload ke ~12 KB. Narasi
+  dirender di UI dengan label "bukan sumber angka". Detail:
+  `docs/INFERENCE_SERVICE.md` bagian "Audit koneksi Qwen dari website".
 - Integrasi model AI lokal **ditunda** sesuai arahan; alur deterministik tetap
   berfungsi dan menjadi jalur uji utama.
 - **Fase 2 selesai (15 Des 2026)**: inference service FastAPI/ROCm di
