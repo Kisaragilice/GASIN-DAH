@@ -7,6 +7,7 @@ import { getDb } from '../db.js';
 import {
   PIPELINE, detectStages, orchestratorInputSchema, runPipeline, summarizePipeline, ensureConversationTable,
 } from '../ai/pipeline.js';
+import { getProjectDocuments } from '../ai/documents.js';
 
 /**
  * Fase 5 — endpoint AI Orchestrator.
@@ -103,9 +104,10 @@ router.post('/:projectId', authRequired, wrap(async (req, res) => {
     }
   }
 
+  const documents = getProjectDocuments(appDb, project.id);
   const run = await runPipeline({
     stages,
-    context: previousContext,
+    context: { ...previousContext, ...(documents.length ? { documents } : {}) },
     overrides,
     db: engine.db,
     narrate: body.narrate === true,

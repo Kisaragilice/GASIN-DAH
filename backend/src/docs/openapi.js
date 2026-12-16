@@ -118,6 +118,15 @@ export const openapi = {
     '/api/projects/{id}/budget': { get: { tags: ['Analysis'], summary: 'Ringkasan RAB', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/projects/{id}/budget/estimate': { post: { tags: ['Analysis'], summary: 'Estimasi RAB langsung', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/projects/{id}/budget/optimization': { post: { tags: ['Analysis'], summary: 'Optimasi anggaran', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
+    '/api/projects/{id}/rab/export': {
+      get: {
+        tags: ['Analysis'],
+        summary: 'Export RAB aktual ke Excel (.xlsx)',
+        description: 'Workbook berisi sheet Ringkasan, RAB, Rekap Bagian, Temuan, dan Validasi & Riwayat. Sumber data adalah analysis_results terakhir (atau ?analysis_id= milik proyek) tanpa mengubah angka RAB.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'analysis_id', in: 'query', schema: { type: 'integer' } }],
+        responses: { 200: { description: 'File .xlsx' }, 404: { description: 'Belum ada RAB/analisis' } },
+      },
+    },
     '/api/projects/{id}/timeline': { get: { tags: ['Analysis'], summary: 'Timeline konstruksi', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/projects/{id}/timeline/update': { post: { tags: ['Analysis'], summary: 'Update progres timeline', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/projects/{id}/phases': { get: { tags: ['Analysis'], summary: 'Fase konstruksi', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
@@ -127,10 +136,13 @@ export const openapi = {
     },
     '/api/projects/{id}/files/{fileId}': { delete: { tags: ['Files'], summary: 'Hapus file', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'fileId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/projects/{id}/files/{fileId}/download': { get: { tags: ['Files'], summary: 'Unduh file', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'fileId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'File' } } } },
+    '/api/projects/{id}/files/{fileId}/reprocess': { post: { tags: ['Files'], summary: 'Ekstrak ulang teks dokumen', description: 'Mengisi extraction_status, extracted_text, extracted_chars, dan extraction_excerpt. Format didukung: PDF (best-effort), DOCX, XLSX, TXT/MD/CSV; gambar/DWG/DXF hanya metadata.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'fileId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'Metadata file + extraction_excerpt' } } } },
 
     '/api/analyses': { get: { tags: ['Analysis'], summary: 'Daftar analisis pengguna (paginasi)', parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
-    '/api/analyses/{id}': { get: { tags: ['Analysis'], summary: 'Detail analisis + agen + tool calls + approval', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
+    '/api/analyses/{id}': { get: { tags: ['Analysis'], summary: 'Detail analisis + agen + tool calls + approval + audit trail', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK (termasuk rab_status, documents_used, audit_trail)' } } } },
     '/api/analyses/{id}/tools': { get: { tags: ['Analysis'], summary: 'Jejak tool calling', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
+    '/api/analyses/{id}/rab/export': { get: { tags: ['Analysis'], summary: 'Export RAB analisis tertentu ke Excel (.xlsx)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'File .xlsx' }, 404: { description: 'RAB belum tersedia' } } } },
+    '/api/analyses/{id}/audit': { get: { tags: ['Approvals'], summary: 'Jejak audit keputusan manusia', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'approval_events[] (created, decided) beserta payload dampak' } } } },
     '/api/analyses/{id}/cost': { get: { tags: ['Analysis'], summary: 'Cost tracking token & biaya', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/analyses/{id}/approvals': { get: { tags: ['Approvals'], summary: 'Daftar approval', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/analyses/{id}/approvals/{approvalId}/decision': {
@@ -138,7 +150,7 @@ export const openapi = {
         tags: ['Approvals'], summary: 'Kirim keputusan human-in-the-loop',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'approvalId', in: 'path', required: true, schema: { type: 'integer' } }],
         requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['selected_option'], properties: { selected_option: { type: 'string', example: 'approve' }, rejection_reason: { type: 'string' } } } } } },
-        responses: { 200: { description: 'OK' } },
+        responses: { 200: { description: 'approval, pending_approvals, analysis_status, rab_status, rab_validation, project_status, audit_event' } },
       },
     },
 

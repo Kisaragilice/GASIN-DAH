@@ -7,11 +7,16 @@ import {
 } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
 import {
-  buildTimeline, createAnalysis, formatIDR, getLatestAnalysis, parseProject, runAnalysis,
+  buildTimeline, createAnalysis, formatIDR, getAnalysisDetail, getLatestAnalysis, parseProject, runAnalysis,
 } from '../ai/orchestrator.js';
+
+function getAnalysisDetailById(id) {
+  return getAnalysisDetail(id);
+}
 import { computeCostEstimate, computeOptimization } from '../ai/agents.js';
 import { executeTool } from '../ai/tools.js';
 import { resolveStoredPath } from './files.js';
+import { buildRabWorkbook, rabExportFilename } from '../export/rab-export.js';
 
 const router = Router();
 router.use(authRequired);
@@ -352,9 +357,44 @@ router.get('/:id/budget', wrap(async (req, res) => {
   return ok(res, {
     analysis_id: analysis.id,
     ...budgetSummary(project, analysis.rab_estimate),
+    rab_status: analysis.rab_status || 'unvalidated',
     rab: analysis.rab_estimate,
     optimization: analysis.optimization,
   }, 'Ringkasan anggaran');
+}));
+
+/**
+ * Export RAB ke Excel (.xlsx) dari data RAB aktual hasil analisis terakhir
+ * (atau `?analysis_id=` tertentu milik proyek ini).
+ */
+router.get('/:id/rab/export', wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const db = getDb();
+  let analysisId = project.latest_analysis_id;
+  if (req.query.analysis_id) {
+    const requested = Number(req.query.analysis_id);
+    const owned = db.prepare('SELECT id FROM analysis_results WHERE id = ? AND project_id = ?')
+      .get(requested, project.id);
+    if (!owned) throw new ApiError(404, 'ANALYSIS_NOT_FOUND', 'Analisis tidak ditemukan untuk proyek ini');
+    analysisId = requested;
+  }
+  if (!analysisId) throw new ApiError(404, 'BUDGET_NOT_FOUND', 'Belum ada analisis/RAB untuk diekspor');
+  const detail = getLatestAnalysis(project.id);
+  const analysis = (detail && detail.id === analysisId) ? detail : getAnalysisDetailById(analysisId);
+  if (!analysis?.rab_estimate) throw new ApiError(404, 'BUDGET_NOT_FOUND', 'RAB belum tersedia untuk diekspor');
+
+  const auditTrail = db.prepare(
+    `SELECT e.*, u.name AS user_name
+     FROM approval_events e LEFT JOIN users u ON u.id = e.user_id
+     WHERE e.analysis_id = ? ORDER BY e.id`
+  ).all(analysisId);
+  const buffer = buildRabWorkbook({ project, analysis, auditTrail });
+  const filename = rabExportFilename({ project, analysis });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Length', String(buffer.length));
+  res.setHeader('Cache-Control', 'no-store');
+  return res.send(buffer);
 }));
 
 router.post('/:id/budget/estimate', wrap(async (req, res) => {

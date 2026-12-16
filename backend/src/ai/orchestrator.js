@@ -4,6 +4,7 @@ import { AGENTS } from './agents.js';
 import { defaultLLM, estimateCost } from './llm.js';
 import { executeTool } from './tools.js';
 import { narrate, verifyNarrationNumbers } from './specialists/runtime.js';
+import { getProjectDocuments, documentContextStats } from './documents.js';
 
 const FACT_KEY = {
   house_planning: 'house',
@@ -105,6 +106,7 @@ async function runAgentWithNarration(agent, ctx, llm, deadline) {
       assumptions: output.assumptions || [],
       missing_information: output.missing_information || [],
       warnings: output.warnings || [],
+      documents: Array.isArray(ctx.documents) ? ctx.documents : [],
     }, llm });
   }
 
@@ -203,21 +205,47 @@ export function buildTimeline({ project, cost, house }) {
   };
 }
 
-function buildApprovals({ analysisId, project, cost, qa }) {
+/**
+ * Susun approval manusia beserta dampak nyata setiap opsi (Tahap 2).
+ * Keputusan tidak mengubah angka RAB; ia mengubah status validasi RAB
+ * (`rab_status`), status analisis, dan status proyek.
+ */
+function buildApprovals({ analysisId, project, cost, qa, documents = [] }) {
   const db = getDb();
   const approvals = [];
   const budgetLimit = Number(project.budget_limit) || 0;
   const totalEstimate = Number(cost?.total_estimate) || 0;
+  const counts = cost?.counts || {};
+  const docStats = documentContextStats(documents);
 
   if (budgetLimit > 0 && totalEstimate > budgetLimit) {
     approvals.push({
       decision_type: 'budget_approval',
       title: 'RAB melebihi batas anggaran',
-      description: `Estimasi ${formatIDR(totalEstimate)} melebihi batas ${formatIDR(budgetLimit)} (${round((totalEstimate / budgetLimit) * 100, 1)}%).`,
+      description: `Estimasi ${formatIDR(totalEstimate)} melebihi batas ${formatIDR(budgetLimit)} (${round((totalEstimate / budgetLimit) * 100, 1)}%). `
+        + 'Keputusan ini mencatat persetujuan anggaran; angka RAB tidak diubah otomatis.',
       options: [
-        { value: 'approve', label: 'Setujui anggaran lebih tinggi', description: 'Lanjutkan dengan batas anggaran baru.' },
-        { value: 'adjust', label: 'Sesuaikan kebutuhan', description: 'Kurangi lingkup ruang/material.' },
-        { value: 'reject', label: 'Tolak estimasi', description: 'Minta agen menghitung ulang.' },
+        {
+          value: 'approve',
+          label: 'Setujui anggaran lebih tinggi',
+          description: 'Lanjutkan dengan batas anggaran baru.',
+          impact: 'RAB dianggap sesuai anggaran yang disetujui; proyek dapat masuk tahap pelaksanaan setelah semua keputusan selesai.',
+          effect: { rab_status: 'approved', project_status: 'in_progress' },
+        },
+        {
+          value: 'adjust',
+          label: 'Sesuaikan kebutuhan',
+          description: 'Kurangi lingkup ruang/material.',
+          impact: 'RAB ditandai perlu revisi (changes_requested) dan belum diterapkan sampai dihitung ulang.',
+          effect: { rab_status: 'changes_requested', project_status: 'waiting_approval' },
+        },
+        {
+          value: 'reject',
+          label: 'Tolak estimasi',
+          description: 'Minta agen menghitung ulang.',
+          impact: 'RAB ditandai ditolak dan tidak diterapkan; analisis perlu dijalankan ulang.',
+          effect: { rab_status: 'rejected', project_status: 'waiting_approval' },
+        },
       ],
     });
   }
@@ -232,28 +260,130 @@ function buildApprovals({ analysisId, project, cost, qa }) {
         ? `${critical.length} temuan kritis: ${critical.map((item) => item.message).join(' ')}`
         : `Status kepatuhan ${qa?.compliance_status}; tinjau rekomendasi QA.`,
       options: [
-        { value: 'approve', label: 'Setujui dengan modifikasi', description: 'Terapkan perbaikan lalu lanjutkan.' },
-        { value: 'engineer', label: 'Minta review engineer', description: 'Tahan alur sampai review manual.' },
-        { value: 'reject', label: 'Tolak', description: 'Tetap di tahap QA dan simpan laporan.' },
+        {
+          value: 'approve',
+          label: 'Setujui dengan modifikasi',
+          description: 'Terima temuan dan lanjutkan dengan catatan perbaikan.',
+          impact: 'Temuan dicatat sebagai risiko yang diterima; validasi RAB tetap mengikuti keputusan approval validasi.',
+          effect: { project_status: 'in_progress' },
+        },
+        {
+          value: 'engineer',
+          label: 'Minta review engineer',
+          description: 'Tahan alur sampai review manual.',
+          impact: 'Analisis ditandai changes_requested; proyek ditahan pada waiting_approval sampai review selesai.',
+          effect: { rab_status: 'changes_requested', project_status: 'waiting_approval' },
+        },
+        {
+          value: 'reject',
+          label: 'Tolak',
+          description: 'Tetap di tahap QA dan simpan laporan.',
+          impact: 'Temuan ditolak; analisis ditandai changes_requested dan RAB belum tervalidasi.',
+          effect: { rab_status: 'changes_requested', project_status: 'waiting_approval' },
+        },
       ],
     });
   }
+
+  // Validasi RAB selalu memerlukan keputusan manusia sebelum RAB dianggap
+  // tervalidasi. Ini membuat human-in-the-loop berdampak nyata pada status RAB.
+  approvals.push({
+    decision_type: 'rab_validation',
+    title: 'Validasi RAB sebelum dipakai',
+    description: `RAB berisi ${counts.complete ?? 0} baris lengkap, ${counts.partial ?? 0} parsial, `
+      + `${counts.unavailable ?? 0} belum dapat dihitung; total ${formatIDR(totalEstimate)}. `
+      + `${documents.length} dokumen proyek tersedia (${docStats.extracted} terbaca teksnya). `
+      + 'Keputusan manusia menentukan apakah RAB tervalidasi, perlu revisi, atau ditolak — angka tidak diubah otomatis.',
+    options: [
+      {
+        value: 'approve',
+        label: 'Setujui dan validasi RAB',
+        description: 'RAB ditandai tervalidasi dan boleh dipakai sebagai dasar perencanaan.',
+        impact: 'rab_status menjadi approved; angka RAB tetap sama dan dicatat siapa yang memvalidasi.',
+        effect: { rab_status: 'approved', project_status: 'in_progress' },
+      },
+      {
+        value: 'adjust',
+        label: 'Minta revisi RAB',
+        description: 'RAB perlu diperbaiki sebelum dipakai.',
+        impact: 'rab_status menjadi changes_requested; RAB disimpan sebagai draf dan tidak diterapkan.',
+        effect: { rab_status: 'changes_requested', project_status: 'waiting_approval' },
+      },
+      {
+        value: 'reject',
+        label: 'Tolak RAB',
+        description: 'RAB tidak diterima dan perlu dihitung ulang.',
+        impact: 'rab_status menjadi rejected; RAB tidak diterapkan sampai analisis ulang.',
+        effect: { rab_status: 'rejected', project_status: 'waiting_approval' },
+      },
+    ],
+  });
 
   const insert = db.prepare(
     `INSERT INTO approvals (analysis_id, decision_type, title, description, options, status)
      VALUES (?, ?, ?, ?, ?, 'pending')`
   );
+  const insertEvent = db.prepare(
+    `INSERT INTO approval_events
+       (analysis_id, project_id, approval_id, actor_type, action, decision_type, to_status, payload)
+     VALUES (?, ?, ?, 'system', 'created', ?, 'pending', ?)`
+  );
+  const created = [];
   for (const approval of approvals) {
-    insert.run(analysisId, approval.decision_type, approval.title, approval.description, safeJson(approval.options));
+    const result = insert.run(analysisId, approval.decision_type, approval.title, approval.description, safeJson(approval.options));
+    const approvalId = Number(result.lastInsertRowid);
+    insertEvent.run(
+      analysisId, project.id, approvalId, approval.decision_type,
+      safeJson({
+        title: approval.title,
+        options: approval.options.map((option) => ({
+          value: option.value, label: option.label, impact: option.impact || null, effect: option.effect || null,
+        })),
+      }),
+    );
+    created.push({ ...approval, id: approvalId });
   }
-  return approvals;
+  return created;
 }
 
-function buildSummary({ project, cost, optimization, qa, approvals }) {
+/**
+ * Terapkan status validasi RAB tanpa menyentuh angka hasil hitung. Nilai
+ * `validation` disimpan di dalam JSON `rab_estimate` dan kolom `rab_status`
+ * agar dapat dibaca UI, export, dan audit.
+ */
+export function applyRabValidation(db, analysisId, {
+  status, userId = null, note = null, decisions = [],
+}) {
+  const row = db.prepare('SELECT rab_estimate FROM analysis_results WHERE id = ?').get(analysisId);
+  if (!row) return null;
+  const rab = parseJson(row.rab_estimate, null);
+  if (!rab || typeof rab !== 'object') return null;
+  const decidedAt = new Date().toISOString();
+  rab.validation = {
+    status,
+    accepted: status === 'approved',
+    decided_by: userId,
+    decided_at: decidedAt,
+    note,
+    decisions,
+  };
+  db.prepare(
+    `UPDATE analysis_results
+     SET rab_status = ?, rab_validated_at = ?, rab_validated_by = ?, rab_estimate = ?
+     WHERE id = ?`
+  ).run(status, status === 'pending_review' ? null : decidedAt, userId, safeJson(rab), analysisId);
+  return rab.validation;
+}
+
+function buildSummary({ project, cost, optimization, qa, approvals, documents = [] }) {
   const parts = [
     `Analisis 4 agen selesai untuk “${project.name}”.`,
     cost?.total_estimate ? `Estimasi RAB ${formatIDR(cost.total_estimate)}.` : null,
   ];
+  if (documents.length > 0) {
+    const stats = documentContextStats(documents);
+    parts.push(`${documents.length} dokumen proyek dipakai sebagai konteks (${stats.extracted} terbaca teksnya).`);
+  }
 
   const budgetLimit = Number(project.budget_limit) || 0;
   if (budgetLimit > 0 && cost?.total_estimate) {
@@ -291,11 +421,13 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
   db.prepare(`UPDATE analysis_results SET status = 'running', progress = 2, error = NULL WHERE id = ?`).run(analysisId);
   db.prepare(`UPDATE projects SET status = 'in_analysis', updated_at = datetime('now') WHERE id = ?`).run(project.id);
 
+  const documents = getProjectDocuments(db, project.id);
   const ctx = {
     db,
     project,
     analysisId,
     facts: {},
+    documents,
     toolTrace: [],
     currentExecutionId: null,
     agentName: null,
@@ -404,6 +536,12 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
         tool_calls: ctx.toolTrace.slice(traceStart).length,
       };
 
+      // Semua agen membawa daftar dokumen proyek yang menjadi konteks.
+      if (Array.isArray(documents) && documents.length > 0 && output && typeof output === 'object') {
+        output.documents_used = documents.map((doc) => ({
+          file_id: doc.file_id, file_name: doc.file_name, extraction_status: doc.extraction_status,
+        }));
+      }
       ctx.facts[FACT_KEY[agent.name]] = output;
 
       db.prepare(
@@ -425,8 +563,8 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
     // Timeline opsional: fase selalu dihitung (dipakai untuk progres), tetapi
     // `enabled: false` menandai bahwa pengguna memilih tanpa jadwal konstruksi.
     const timeline = buildTimeline({ project, cost, house });
-    const approvals = buildApprovals({ analysisId, project, cost, qa });
-    const summary = buildSummary({ project, cost, optimization, qa, approvals });
+    const approvals = buildApprovals({ analysisId, project, cost, qa, documents });
+    const summary = buildSummary({ project, cost, optimization, qa, approvals, documents });
 
     const confidences = [house.confidence, cost.confidence, optimization.confidence, qa.confidence]
       .map(Number).filter(Number.isFinite);
@@ -449,7 +587,9 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
       `UPDATE analysis_results
        SET status = ?, progress = 100, confidence_score = ?, summary = ?,
            zonations = ?, rab_estimate = ?, timeline = ?, optimization = ?, qa_report = ?,
-           feasibility = ?, cost_tracking = ?, completed_at = datetime('now')
+           feasibility = ?, cost_tracking = ?, documents_context = ?,
+           rab_status = ?, rab_validated_at = NULL, rab_validated_by = NULL,
+           completed_at = datetime('now')
        WHERE id = ?`
     ).run(
       status, confidence, summary,
@@ -460,6 +600,8 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
       safeJson(qa),
       safeJson(house.feasibility || {}),
       safeJson(costTracking),
+      safeJson(documents),
+      approvals.length > 0 ? 'pending_review' : 'unvalidated',
       analysisId
     );
 
@@ -505,9 +647,18 @@ export function getAnalysisDetail(analysisId) {
     }));
   const approvals = db.prepare('SELECT * FROM approvals WHERE analysis_id = ? ORDER BY id').all(analysisId)
     .map((row) => ({ ...row, options: parseJson(row.options, []) }));
+  const auditTrail = db.prepare(
+    `SELECT e.*, u.name AS user_name
+     FROM approval_events e
+     LEFT JOIN users u ON u.id = e.user_id
+     WHERE e.analysis_id = ? ORDER BY e.id`
+  ).all(analysisId).map((row) => ({ ...row, payload: parseJson(row.payload, {}) }));
 
   return {
     ...analysis,
+    rab_status: analysis.rab_status || 'unvalidated',
+    documents_used: parseJson(analysis.documents_context, []),
+    audit_trail: auditTrail,
     zonations: parseJson(analysis.zonations, []),
     rab_estimate: parseJson(analysis.rab_estimate, null),
     timeline: parseJson(analysis.timeline, null),

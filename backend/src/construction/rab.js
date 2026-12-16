@@ -198,6 +198,11 @@ function buildLine(db, item, index, { variant, useSourceOverhead, pricing, overh
     issues,
     warnings,
     note: item.note || null,
+    // Daftar komponen AHSP yang belum punya harga (bukan dikarang). Kosong
+    // bila semua komponen yang dibutuhkan sudah berharga.
+    missing_components: [],
+    missing_price_count: 0,
+    partial_reason: null,
     trace: null,
   };
 
@@ -243,9 +248,27 @@ function buildLine(db, item, index, { variant, useSourceOverhead, pricing, overh
   line.name = line.name || ahsp.work_title;
 
   const requirements = calculateRequirements(ahsp, { workVolume: line.volume, volumeUnit: unit });
+  const totalComponents = countComponents(requirements.components);
+  const missingComponents = listMissingComponents(requirements.components);
+  const missingPrices = missingComponents.length;
+  // INCOMPLETE_ANALYSIS hanya untuk analisis yang strukturnya memang tidak
+  // lengkap (koefisien/komponen tidak tersedia). Harga komponen yang belum
+  // tersedia dilaporkan terpisah sebagai PRICE_UNAVAILABLE agar tidak terjadi
+  // pelabelan ganda pada baris parsial yang masih bisa dihitung sebagian.
+  const incompleteAnalysis = requirements.status === STATUS.UNAVAILABLE || totalComponents === 0;
   if (requirements.status === STATUS.UNAVAILABLE) issues.push(RAB_ISSUES.COEFFICIENT_UNAVAILABLE);
-  const missingPrices = countMissingPrices(requirements.components);
+  if (incompleteAnalysis) issues.push(RAB_ISSUES.INCOMPLETE_ANALYSIS);
   if (missingPrices > 0) issues.push(RAB_ISSUES.PRICE_UNAVAILABLE);
+
+  line.missing_price_count = missingPrices;
+  line.missing_components = missingComponents;
+  if (missingComponents.length > 0) {
+    warnings.push(
+      `${missingComponents.length} dari ${totalComponents} komponen belum memiliki harga: `
+      + `${missingComponents.slice(0, 6).map((c) => c.uraian).join(', ')}`
+      + `${missingComponents.length > 6 ? ', ...' : ''}`,
+    );
+  }
 
   const unitPrice = calculateUnitPrice(ahsp, {
     useSourceOverhead,
@@ -254,6 +277,9 @@ function buildLine(db, item, index, { variant, useSourceOverhead, pricing, overh
   if (unitPrice.value === null) {
     issues.push(RAB_ISSUES.UNIT_PRICE_MISSING);
     warnings.push(...unitPrice.warnings);
+    line.partial_reason = missingPrices > 0
+      ? 'component_prices_unavailable'
+      : (incompleteAnalysis ? 'analysis_incomplete' : 'unit_price_unavailable');
     return line;
   }
 
@@ -264,15 +290,26 @@ function buildLine(db, item, index, { variant, useSourceOverhead, pricing, overh
   // Status baris ditentukan kelengkapan harga komponen, bukan keberhasilan aritmetika.
   if (unitPrice.status === STATUS.COMPLETE && requirements.status === STATUS.COMPLETE) {
     line.status = STATUS.COMPLETE;
-  } else if (missingPrices > 0 && missingPrices === countComponents(requirements.components)) {
+  } else if (missingPrices > 0 && missingPrices === totalComponents) {
     // Tidak ada satu pun harga → tidak layak diberi total.
-    issues.push(RAB_ISSUES.INCOMPLETE_ANALYSIS);
     line.status = STATUS.UNAVAILABLE;
     line.total = null;
     line.unit_price = null;
+    line.partial_reason = 'component_prices_unavailable';
   } else {
-    issues.push(RAB_ISSUES.INCOMPLETE_ANALYSIS);
+    // Sebagian komponen berharga: harga satuan yang dihitung hanyalah
+    // subtotal komponen yang tersedia. Statusnya partial, bukan complete,
+    // dan totalnya tetap dilaporkan dengan peringatan yang jelas.
     line.status = STATUS.PARTIAL;
+    line.partial_reason = missingPrices > 0
+      ? 'missing_component_prices'
+      : (incompleteAnalysis ? 'analysis_incomplete' : 'partial_requirements');
+    if (missingPrices > 0) {
+      warnings.push(
+        `Harga satuan parsial dihitung dari komponen yang berharga saja; `
+        + `total belum mencakup ${missingPrices} komponen tanpa harga`,
+      );
+    }
   }
 
   warnings.push(...unitPrice.warnings.filter((w) => !warnings.includes(w)));
@@ -312,13 +349,26 @@ function countComponents(groups) {
 }
 
 function countMissingPrices(groups) {
-  let n = 0;
-  for (const list of Object.values(groups || {})) {
+  return listMissingComponents(groups).length;
+}
+
+function listMissingComponents(groups) {
+  const out = [];
+  for (const [group, list] of Object.entries(groups || {})) {
     for (const component of list || []) {
-      if (component.harga_satuan === null) n += 1;
+      if (component.harga_satuan === null) {
+        out.push({
+          group,
+          identity: component.identity ?? null,
+          uraian: component.uraian || component.identity || 'komponen tanpa nama',
+          unit: component.unit || null,
+          koefisien: component.koefisien ?? null,
+          reason: 'HARGA_BELUM_TERSEDIA',
+        });
+      }
     }
   }
-  return n;
+  return out;
 }
 
 /** Jejak ringkas komponen: cukup untuk audit, tidak membengkakkan respons. */

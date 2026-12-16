@@ -217,9 +217,13 @@ function buildStageInput(stage, context, overrides = {}) {
     // karena totalnya tidak lagi bergantung pada proyek pengguna.
     const items = Array.isArray(overrides.items) ? overrides.items : undefined;
     const takeoffProject = buildTakeoffProject(context);
+    const documents = Array.isArray(context.documents) && context.documents.length > 0
+      ? context.documents
+      : undefined;
     return {
       budget_limit: Number(project.budget_limit) || undefined,
       ...(takeoffProject ? { project: takeoffProject } : {}),
+      ...(documents ? { documents } : {}),
       ...overrides,
       ...(items ? { items } : {}),
     };
@@ -243,6 +247,9 @@ function buildStageInput(stage, context, overrides = {}) {
   if (stage === 'quality_assurance') {
     const planning = context.planning || {};
     const cost = context.cost || {};
+    const documents = Array.isArray(context.documents) && context.documents.length > 0
+      ? context.documents
+      : undefined;
     return {
       planning: {
         building_area: planning.building_area ?? undefined,
@@ -251,14 +258,29 @@ function buildStageInput(stage, context, overrides = {}) {
         rooms: planning.rooms ?? undefined,
       },
       budget_limit: Number(project.budget_limit) || undefined,
+      ...(documents ? { documents } : {}),
       ...overrides,
       // Klaim diambil dari hasil biaya agar QA memverifikasi angka yang
-      // benar-benar dipakai, bukan angka baru.
+      // benar-benar dipakai, bukan angka baru. Sertakan `source` dan angka
+      // baris agar QA memverifikasi aritmetika RAB proyek, bukan volume
+      // katalog referensi.
       claims: overrides.claims ?? (Array.isArray(cost.lines)
         ? cost.lines
           .filter((line) => line.wbs_code && typeof line.volume === 'number')
-          .slice(0, 20)
-          .map((line) => ({ wbs_code: line.wbs_code, volume: line.volume }))
+          .slice(0, 50)
+          .map((line) => ({
+            wbs_code: line.wbs_code,
+            name: line.name ?? null,
+            volume: line.volume,
+            unit: line.unit ?? null,
+            unit_price: line.unit_price ?? null,
+            total: line.total ?? null,
+            status: line.status ?? null,
+            missing_price_count: line.missing_price_count ?? 0,
+            missing_components: line.missing_components ?? [],
+            volume_basis: line.volume_basis ?? null,
+            source: 'project_takeoff',
+          }))
         : undefined),
     };
   }

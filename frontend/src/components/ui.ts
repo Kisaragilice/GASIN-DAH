@@ -212,7 +212,7 @@ export function openApprovalDialog(analysis: Analysis, onDone: () => void): void
           ${options.map((option, optionIndex) => `
             <label class="choice">
               <input type="radio" name="approval-choice" value="${escapeHtml(option.value)}" ${optionIndex === 0 ? 'checked' : ''}>
-              <span><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description || '')}</small></span>
+              <span><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description || '')}</small>${option.impact ? `<small class="muted">Dampak: ${escapeHtml(option.impact)}</small>` : ''}</span>
             </label>`).join('')}
         </fieldset>`,
       footer: `<button type="button" class="btn btn-ghost" data-dialog-close>Batal</button>
@@ -226,8 +226,9 @@ export function openApprovalDialog(analysis: Analysis, onDone: () => void): void
           button.disabled = true;
           button.innerHTML = '<span class="spinner" aria-hidden="true"></span> Mengirim…';
           try {
-            await api.decide(analysis.id, approval.id, { selected_option: selected.value });
-            toast(selected.value === 'reject' ? 'Keputusan ditolak.' : selected.value === 'adjust' || selected.value === 'engineer' ? 'Revisi diminta.' : 'Approval diterima.', selected.value === 'reject' ? 'warning' : 'success');
+            const decision = await api.decide(analysis.id, approval.id, { selected_option: selected.value });
+            const rabNote = decision.rab_status ? ` Status RAB: ${decision.rab_status}.` : '';
+            toast((selected.value === 'reject' ? 'Keputusan ditolak.' : selected.value === 'adjust' || selected.value === 'engineer' ? 'Revisi diminta.' : 'Approval diterima.') + rabNote, selected.value === 'reject' ? 'warning' : 'success');
             index += 1;
             if (index < approvals.length) renderStep();
             else { closeDialog(); onDone(); }

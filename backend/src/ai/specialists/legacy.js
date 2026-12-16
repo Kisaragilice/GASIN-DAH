@@ -275,6 +275,29 @@ export function toLegacyCostEstimate(envelope) {
       source: 'AHSP + harga dasar proyek referensi',
     }));
 
+  // Baris lengkap (termasuk unavailable/partial) untuk export Excel dan tabel
+  // detail RAB. `trace` per komponen tidak ikut disimpan agar ukuran JSON
+  // analysis_results tidak membengkak; ringkasan komponen kurang sudah cukup.
+  const fullLines = lines.map((line) => ({
+    wbs_code: line.wbs_code ?? null,
+    work_code: line.work_code ?? null,
+    name: line.name ?? null,
+    volume: line.volume ?? null,
+    unit: line.unit ?? null,
+    volume_basis: line.volume_basis ?? null,
+    volume_formula: line.volume_formula ?? null,
+    unit_price: line.unit_price ?? null,
+    total: line.total ?? null,
+    status: line.status ?? null,
+    issues: Array.isArray(line.issues) ? line.issues : [],
+    partial_reason: line.partial_reason ?? null,
+    missing_price_count: line.missing_price_count ?? 0,
+    missing_components: Array.isArray(line.missing_components) ? line.missing_components : [],
+    price_status: line.price_status ?? 'unknown',
+    price_year: line.price_year ?? null,
+    source_variance: line.source_variance ?? null,
+  }));
+
   return {
     agent: 'cost_estimation',
     status: envelope.status,
@@ -286,6 +309,12 @@ export function toLegacyCostEstimate(envelope) {
     breakdown,
     breakdown_by_source_section: sectionTotals,
     items,
+    lines: fullLines,
+    documents: result.documents ?? [],
+    documents_summary: result.documents_summary ?? null,
+    unresolved: result.unresolved ?? [],
+    catalog_size: result.catalog_size ?? null,
+    source_inconsistent: result.source_inconsistent ?? 0,
     tax_rate: result.tax_rate ?? null,
     overhead_rate: result.overhead_rate_in_unit_price ?? null,
     price_status: 'unknown',
@@ -297,7 +326,6 @@ export function toLegacyCostEstimate(envelope) {
     // bergantung pada proyek pengguna).
     volume_source: result.volume_source ?? null,
     takeoff: result.takeoff ?? null,
-    source_inconsistent: result.source_inconsistent ?? 0,
     assumptions: envelope.assumptions,
     missing_information: envelope.missing_information,
     warnings: envelope.warnings,
@@ -340,8 +368,15 @@ async function costEstimationAgent(ctx) {
   // (`ctx.facts.house.building_area`), supaya RAB memakai volume proyek.
   const area = Number(ctx?.facts?.house?.building_area) || null;
   const takeoff = ctx?.project ? projectTakeoffInput(ctx.project, area) : null;
+  const documents = Array.isArray(ctx?.documents) && ctx.documents.length > 0
+    ? ctx.documents
+    : undefined;
   const envelope = await computeCostEstimation(
-    { apply_tax: false, ...(takeoff ? { project: takeoff } : {}) },
+    {
+      apply_tax: false,
+      ...(takeoff ? { project: takeoff } : {}),
+      ...(documents ? { documents } : {}),
+    },
     { db: await getKnowledgeDb() },
   );
   return toLegacyCostEstimate(envelope);
@@ -445,7 +480,10 @@ export function toLegacyQa(envelope) {
   const issues = findings.map((finding) => ({
     code: finding.code,
     severity: String(finding.severity || '').toLowerCase(),
+    risk: finding.risk || null,
     message: finding.message,
+    recommendation: finding.recommendation || null,
+    user_action: finding.user_action || null,
     evidence: finding.evidence,
     category: finding.category,
   }));
@@ -470,12 +508,21 @@ export function toLegacyQa(envelope) {
     ],
     risks: findings
       .filter((f) => ['Critical', 'High'].includes(f.severity))
-      .map((f) => ({ level: String(f.severity).toLowerCase(), risk: f.message, mitigation: 'Tinjau bukti temuan dan perbaiki data sumber.' })),
+      .map((f) => ({
+        code: f.code,
+        level: String(f.severity).toLowerCase(),
+        risk: f.risk || f.message,
+        message: f.message,
+        mitigation: f.recommendation || 'Tinjau bukti temuan dan perbaiki data sumber.',
+        user_action: f.user_action || null,
+      })),
     recommendations: [
       ...(envelope.next_actions || []),
       'Keamanan struktur dan kepatuhan regulasi tidak dinilai; diperlukan review tenaga ahli.',
     ],
     findings_by_severity: counts,
+    documents: result.documents ?? [],
+    claims: result.claims ?? [],
     checked_rows: result.checked_rows ?? null,
     not_assessed: result.not_assessed || [],
     assumptions: envelope.assumptions,
@@ -496,6 +543,26 @@ export function toLegacyQa(envelope) {
 
 async function qualityAssuranceAgent(ctx) {
   const inputs = projectInputs(ctx.project);
+  const documents = Array.isArray(ctx?.documents) && ctx.documents.length > 0
+    ? ctx.documents
+    : undefined;
+  const costLines = Array.isArray(ctx?.facts?.cost?.lines) ? ctx.facts.cost.lines : [];
+  const claims = costLines.length > 0
+    ? costLines.slice(0, 50).map((line) => ({
+      wbs_code: line.wbs_code,
+      name: line.name,
+      volume: line.volume,
+      unit: line.unit,
+      unit_price: line.unit_price,
+      total: line.total,
+      status: line.status,
+      issues: line.issues,
+      missing_price_count: line.missing_price_count,
+      missing_components: line.missing_components,
+      volume_basis: line.volume_basis,
+      source: 'project_takeoff',
+    }))
+    : undefined;
   const envelope = await computeQualityAssurance({
     planning: {
       building_area: ctx.facts?.house?.building_area,
@@ -504,6 +571,8 @@ async function qualityAssuranceAgent(ctx) {
       rooms: ctx.facts?.house?.rooms,
     },
     budget_limit: inputs.budgetLimit || undefined,
+    ...(documents ? { documents } : {}),
+    ...(claims ? { claims } : {}),
   }, { db: await getKnowledgeDb() });
   return toLegacyQa(envelope);
 }

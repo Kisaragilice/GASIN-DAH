@@ -35,11 +35,27 @@ Manusia memilih opsi
         └─ ya, ada reject   → analysis.status = changes_requested
 ```
 
+## Dampak nyata pada RAB (Tahap 2)
+
+- Approval `rab_validation` selalu dibuat agar RAB tidak dianggap tervalidasi
+  tanpa keputusan manusia. Setiap opsi memiliki `impact` dan `effect`.
+- `approve` penuh → `analysis_results.rab_status = 'approved'`,
+  `rab_validated_at/by` terisi, `analysis.status = 'approved'`,
+  `project.status = 'in_progress'`.
+- `reject` → `rab_status = 'rejected'`, analysis `changes_requested`, proyek
+  tetap `waiting_approval`.
+- `adjust`/`engineer` → `rab_status = 'changes_requested'`, proyek tetap
+  `waiting_approval`.
+- Angka RAB **tidak diubah**: hanya blok `validation` pada JSON `rab_estimate`
+  yang diperbarui (`status`, `accepted`, `decided_by`, `decided_at`, `note`,
+  `decisions`).
+
 ## API
 
 ```http
 GET  /api/analyses/:id/approvals
 POST /api/analyses/:id/approvals/:approvalId/decision
+GET  /api/analyses/:id/audit
 ```
 
 Body keputusan:
@@ -51,7 +67,8 @@ Body keputusan:
 }
 ```
 
-Respons berisi approval terbaru, `pending_approvals`, dan `analysis_status`.
+Respons berisi approval terbaru, `pending_approvals`, `analysis_status`,
+`rab_status`, `rab_validation`, `project_status`, dan `audit_event`.
 
 ## Audit
 
@@ -62,6 +79,13 @@ Setiap keputusan menyimpan:
 - `approved_at`
 - `rejection_reason`
 - status akhir approval
+
+Selain itu tabel `approval_events` mencatat jejak yang tidak pernah ditimpa:
+pembuatan approval (`created`, actor `system`) dan setiap keputusan (`decided`,
+actor `human`, `from_status`/`to_status`, `selected_option`, `reason`, serta
+`payload` berisi `option_impact`, `option_effect`, status analisis/proyek/RAB).
+Jejak tersedia di `GET /api/analyses/:id/audit`, `audit_trail` pada detail
+analisis, UI tab AI, dan sheet **Validasi & Riwayat** pada export RAB.
 
 Perubahan status juga memicu notifikasi ke pemilik proyek.
 

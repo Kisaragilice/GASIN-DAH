@@ -3,10 +3,15 @@ import { z } from 'zod';
 import { getDb, transaction } from '../db.js';
 import { ApiError, ok, parseJson, parsePagination, validate, wrap } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
-import { getAnalysisDetail } from '../ai/orchestrator.js';
+import { applyRabValidation, getAnalysisDetail, parseProject } from '../ai/orchestrator.js';
+import { buildRabWorkbook, rabExportFilename } from '../export/rab-export.js';
 
 const router = Router();
 router.use(authRequired);
+
+const safeJsonEvent = (value) => {
+  try { return JSON.stringify(value); } catch { return '{}'; }
+};
 
 const decisionSchema = z.object({
   selected_option: z.string().min(1),
@@ -54,6 +59,22 @@ router.get('/:id', wrap(async (req, res) => {
   return ok(res, detail, 'Detail analisis');
 }));
 
+/** Export RAB analisis ini ke Excel (.xlsx) dari data aktual. */
+router.get('/:id/rab/export', wrap(async (req, res) => {
+  const owned = ownedAnalysis(req, req.params.id);
+  const analysis = getAnalysisDetail(Number(req.params.id));
+  if (!analysis?.rab_estimate) throw new ApiError(404, 'BUDGET_NOT_FOUND', 'RAB belum tersedia untuk diekspor');
+  const projectRow = getDb().prepare('SELECT * FROM projects WHERE id = ?').get(owned.project_id);
+  const project = parseProject(projectRow);
+  const buffer = buildRabWorkbook({ project, analysis, auditTrail: analysis.audit_trail || [] });
+  const filename = rabExportFilename({ project, analysis });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Length', String(buffer.length));
+  res.setHeader('Cache-Control', 'no-store');
+  return res.send(buffer);
+}));
+
 router.get('/:id/tools', wrap(async (req, res) => {
   ownedAnalysis(req, req.params.id);
   const calls = getDb().prepare('SELECT * FROM tool_calls WHERE analysis_id = ? ORDER BY id').all(req.params.id)
@@ -71,6 +92,17 @@ router.get('/:id/approvals', wrap(async (req, res) => {
   const approvals = getDb().prepare('SELECT * FROM approvals WHERE analysis_id = ? ORDER BY id').all(req.params.id)
     .map((row) => ({ ...row, options: parseJson(row.options, []) }));
   return ok(res, approvals, 'Daftar approval');
+}));
+
+/** Jejak audit keputusan manusia untuk analisis ini. */
+router.get('/:id/audit', wrap(async (req, res) => {
+  ownedAnalysis(req, req.params.id);
+  const events = getDb().prepare(
+    `SELECT e.*, u.name AS user_name
+     FROM approval_events e LEFT JOIN users u ON u.id = e.user_id
+     WHERE e.analysis_id = ? ORDER BY e.id`
+  ).all(req.params.id).map((row) => ({ ...row, payload: parseJson(row.payload, {}) }));
+  return ok(res, events, 'Jejak audit keputusan');
 }));
 
 router.post('/:id/approvals/:approvalId/decision', wrap(async (req, res) => {
@@ -109,34 +141,110 @@ router.post('/:id/approvals/:approvalId/decision', wrap(async (req, res) => {
     ).get(analysis.id, 'pending').n;
 
     let analysisStatus = analysis.status;
+    let rabStatus = analysis.rab_status || 'pending_review';
+    let projectStatus = null;
+    let notification = null;
+
     if (pending === 0) {
-      const rejected = db.prepare(
-        `SELECT COUNT(*) AS n FROM approvals WHERE analysis_id = ? AND status IN ('rejected', 'changes_requested')`
-      ).get(analysis.id).n;
-
-      analysisStatus = rejected > 0 ? 'changes_requested' : 'approved';
+      const rows = db.prepare(
+        'SELECT id, decision_type, status, selected_option, rejection_reason FROM approvals WHERE analysis_id = ? ORDER BY id'
+      ).all(analysis.id);
+      const rejectedRows = rows.filter((row) => row.status === 'rejected' || row.status === 'changes_requested');
+      const hasRejected = rows.some((row) => row.status === 'rejected');
+      if (rejectedRows.length === 0) {
+        analysisStatus = 'approved';
+        rabStatus = 'approved';
+        projectStatus = 'in_progress';
+      } else {
+        analysisStatus = 'changes_requested';
+        rabStatus = hasRejected ? 'rejected' : 'changes_requested';
+        // RAB yang ditolak/diminta revisi TIDAK boleh dianggap masuk tahap
+        // pelaksanaan; proyek ditahan menunggu keputusan/revisi berikutnya.
+        projectStatus = 'waiting_approval';
+      }
       db.prepare('UPDATE analysis_results SET status = ? WHERE id = ?').run(analysisStatus, analysis.id);
-      db.prepare(`UPDATE projects SET status = 'in_progress', updated_at = datetime('now') WHERE id = ?`)
-        .run(analysis.project_id);
+      db.prepare(`UPDATE projects SET status = ?, updated_at = datetime('now') WHERE id = ?`)
+        .run(projectStatus, analysis.project_id);
 
-      db.prepare('INSERT INTO notifications (user_id, title, message) VALUES (?, ?, ?)').run(
-        analysis.user_id,
-        rejected > 0 ? 'Approval meminta revisi' : 'Approval disetujui',
-        rejected > 0
-          ? 'Satu atau lebih keputusan meminta revisi. Agen menahan eksekusi.'
-          : 'Semua keputusan disetujui. Agen melanjutkan eksekusi.'
-      );
+      notification = rejectedRows.length > 0
+        ? {
+          title: 'Approval meminta revisi',
+          message: `Keputusan manusia menandai RAB ${rabStatus}. Angka RAB disimpan sebagai draf dan tidak diterapkan sampai direvisi/dianalisis ulang.`,
+        }
+        : {
+          title: 'Approval disetujui',
+          message: 'Semua keputusan disetujui. RAB ditandai tervalidasi dan proyek masuk tahap pelaksanaan.',
+        };
+    } else {
+      rabStatus = 'pending_review';
+      projectStatus = 'waiting_approval';
     }
 
-    return { pending, analysisStatus };
+    const allDecisions = db.prepare(
+      'SELECT id, decision_type, status, selected_option, rejection_reason, approved_by, approved_at FROM approvals WHERE analysis_id = ? ORDER BY id'
+    ).all(analysis.id).map((row) => ({
+      approval_id: row.id,
+      decision_type: row.decision_type,
+      status: row.status,
+      selected_option: row.selected_option,
+      rejection_reason: row.rejection_reason,
+      decided_by: row.approved_by,
+      decided_at: row.approved_at,
+    }));
+
+    const validation = applyRabValidation(db, analysis.id, {
+      status: rabStatus,
+      userId: req.user.id,
+      note: rabStatus === 'approved'
+        ? 'RAB divalidasi manusia; angka hasil hitung tidak diubah.'
+        : rabStatus === 'pending_review'
+          ? 'Menunggu keputusan approval lainnya.'
+          : 'RAB belum diterapkan; perlu revisi atau analisis ulang.',
+      decisions: allDecisions,
+    });
+
+    const eventPayload = {
+      option_label: selected?.label || null,
+      option_impact: selected?.impact || null,
+      option_effect: selected?.effect || null,
+      pending_approvals: pending,
+      analysis_status: analysisStatus,
+      project_status: projectStatus,
+      rab_status: rabStatus,
+    };
+    const event = db.prepare(
+      `INSERT INTO approval_events
+         (analysis_id, project_id, approval_id, user_id, actor_type, action, decision_type,
+          from_status, to_status, selected_option, reason, payload)
+       VALUES (?, ?, ?, ?, 'human', 'decided', ?, 'pending', ?, ?, ?, ?)`
+    ).run(
+      analysis.id, analysis.project_id, approval.id, req.user.id, approval.decision_type,
+      decisionStatus, input.selected_option, input.rejection_reason || null, safeJsonEvent(eventPayload),
+    );
+
+    if (notification) {
+      db.prepare('INSERT INTO notifications (user_id, title, message) VALUES (?, ?, ?)')
+        .run(analysis.user_id, notification.title, notification.message);
+    }
+
+    return {
+      pending, analysisStatus, rabStatus, validation,
+      projectStatus,
+      eventId: Number(event.lastInsertRowid),
+    };
   });
 
-  const { pending, analysisStatus } = outcome;
+  const { pending, analysisStatus, rabStatus, validation, projectStatus, eventId } = outcome;
   const updated = getDb().prepare('SELECT * FROM approvals WHERE id = ?').get(approval.id);
+  const event = getDb().prepare('SELECT * FROM approval_events WHERE id = ?').get(eventId);
   return ok(res, {
     approval: { ...updated, options: parseJson(updated.options, []) },
     pending_approvals: pending,
     analysis_status: analysisStatus,
+    rab_status: rabStatus,
+    rab_validation: validation,
+    project_status: projectStatus,
+    audit_event: { ...event, payload: parseJson(event.payload, {}) },
   }, 'Keputusan approval tersimpan');
 }));
 

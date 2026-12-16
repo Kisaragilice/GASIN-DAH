@@ -149,6 +149,23 @@ disebut di bagian “Baca Dulu”.
   memakai `ORCHESTRATOR_TIMEOUT_MS=420000` + poll analisis 6 menit. Terukur:
   throughput ±10 token/detik; narasi 127 token = 26,5 s. Orkestrasi nyata 3
   tahap dengan narasi selesai 100 s tanpa timeout. Test backend **181/181**.
+- **Tahap 2 selesai (16 Des 2026) — Export RAB, dokumen sebagai konteks,
+  validasi HITL**: export Excel `.xlsx` profesional dari data RAB aktual
+  (`GET /api/projects/:id/rab/export`, `GET /api/analyses/:id/rab/export`,
+  sheet Ringkasan/RAB/Rekap Bagian/Temuan/Validasi & Riwayat, tanpa dependensi
+  baru karena ditulis dengan `backend/src/export/xlsx.js`); baris parsial
+  dipisah dari `INCOMPLETE_ANALYSIS` dan membawa `missing_components`;
+  unggahan dokumen diekstrak (TXT/MD/CSV, DOCX, XLSX, PDF best-effort;
+  gambar/DWG/DXF `metadata_only`) dan menjadi konteks analisis
+  (`documents_used`, `sources` kind `project_document`) tanpa mengubah angka
+  RAB; temuan QA wajib `risk`/`recommendation`/`user_action`/`evidence`;
+  approval `rab_validation` selalu dibuat dengan `impact`/`effect`, keputusan
+  manusia memperbarui `rab_status`/status proyek tanpa mengubah angka dan
+  tercatat abadi di tabel `approval_events` (`GET /api/analyses/:id/audit`).
+  Kolom/tabel baru dimigrasikan otomatis untuk DB lama. Test backend
+  **190/190**; frontend `npm run check` lulus; dokumentasi
+  `docs/HUMAN_IN_THE_LOOP.md`, `docs/API_REFERENCE.md`,
+  `docs/DETERMINISTIC_TOOLS.md`, dan OpenAPI diperbarui.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan
@@ -282,6 +299,9 @@ backend/src/routes/misc.js         health, live, dashboard, notifications, meta
 backend/src/ai/orchestrator.js     lifecycle analisis + narasi LLM + fallback
 backend/src/ai/agents.js           re-export kompatibilitas -> specialists/legacy.js
 backend/src/ai/specialists/        Fase 4: runtime + 4 specialist + legacy adapter
+backend/src/ai/documents.js        Tahap 2: konteks dokumen unggahan untuk analisis
+backend/src/files/extract.js       Tahap 2: ekstraksi teks PDF/DOCX/XLSX/TXT/CSV
+backend/src/export/                Tahap 2: penulis XLSX + export RAB aktual
 backend/src/routes/specialists.js  API empat specialist
 backend/src/ai/pipeline.js         Fase 5: pipeline + deteksi tahap + ringkasan
 backend/src/routes/orchestrator.js API orchestrator + riwayat percakapan

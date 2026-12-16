@@ -60,6 +60,12 @@ CREATE TABLE IF NOT EXISTS analysis_results (
   feasibility TEXT,
   cost_tracking TEXT,
   error TEXT,
+  -- Status validasi manusia atas RAB (Tahap 2). Angka RAB tidak diubah oleh
+  -- keputusan manusia; kolom ini hanya menyatakan apakah RAB boleh dipakai.
+  rab_status TEXT NOT NULL DEFAULT 'unvalidated',
+  rab_validated_at TEXT,
+  rab_validated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  documents_context TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   completed_at TEXT
 );
@@ -120,7 +126,31 @@ CREATE TABLE IF NOT EXISTS project_files (
   file_type TEXT,
   file_size INTEGER,
   uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
+  uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+  extraction_status TEXT NOT NULL DEFAULT 'pending',
+  extraction_error TEXT,
+  extracted_text TEXT,
+  extracted_chars INTEGER NOT NULL DEFAULT 0,
+  extracted_at TEXT
+);
+
+-- Jejak audit keputusan manusia (approval, penolakan, revisi). Tidak pernah
+-- dihapus saat approval diubah; setiap aksi menambah baris baru.
+CREATE TABLE IF NOT EXISTS approval_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  analysis_id INTEGER REFERENCES analysis_results(id) ON DELETE CASCADE,
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  approval_id INTEGER REFERENCES approvals(id) ON DELETE SET NULL,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  actor_type TEXT NOT NULL DEFAULT 'system',
+  action TEXT NOT NULL,
+  decision_type TEXT,
+  from_status TEXT,
+  to_status TEXT,
+  selected_option TEXT,
+  reason TEXT,
+  payload TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -161,7 +191,35 @@ CREATE INDEX IF NOT EXISTS idx_approval_analysis ON approvals(analysis_id);
 CREATE INDEX IF NOT EXISTS idx_approval_status ON approvals(status);
 CREATE INDEX IF NOT EXISTS idx_files_project ON project_files(project_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, is_read);
+CREATE INDEX IF NOT EXISTS idx_approval_events_analysis ON approval_events(analysis_id, id);
+CREATE INDEX IF NOT EXISTS idx_approval_events_project ON approval_events(project_id, id);
 `;
+
+/**
+ * Migrasi kolom untuk database yang dibuat sebelum Tahap 2. `CREATE TABLE IF
+ * NOT EXISTS` tidak menambah kolom pada tabel lama, jadi kolom baru diperiksa
+ * lewat PRAGMA table_info lalu ditambahkan dengan ALTER TABLE.
+ */
+const COLUMN_MIGRATIONS = [
+  ['analysis_results', 'rab_status', "TEXT NOT NULL DEFAULT 'unvalidated'"],
+  ['analysis_results', 'rab_validated_at', 'TEXT'],
+  ['analysis_results', 'rab_validated_by', 'INTEGER'],
+  ['analysis_results', 'documents_context', 'TEXT'],
+  ['project_files', 'extraction_status', "TEXT NOT NULL DEFAULT 'pending'"],
+  ['project_files', 'extraction_error', 'TEXT'],
+  ['project_files', 'extracted_text', 'TEXT'],
+  ['project_files', 'extracted_chars', 'INTEGER NOT NULL DEFAULT 0'],
+  ['project_files', 'extracted_at', 'TEXT'],
+];
+
+function migrateColumns(database) {
+  for (const [table, column, ddl] of COLUMN_MIGRATIONS) {
+    const columns = database.prepare(`PRAGMA table_info(${table})`).all();
+    if (!columns.some((entry) => entry.name === column)) {
+      database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    }
+  }
+}
 
 const MATERIALS = [
   ['Semen Portland 50 kg', 'sak', 65000, 'struktur'],
@@ -214,6 +272,7 @@ export function initDb() {
   db.exec('PRAGMA synchronous = NORMAL;');
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  migrateColumns(db);
   seed(db);
   return db;
 }

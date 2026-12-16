@@ -19,6 +19,7 @@ import {
 import {
   listWorkCatalog, resolveCostParameters, describeWork,
 } from './knowledge.js';
+import { documentSources, documentContextStats } from '../documents.js';
 
 export const costEstimationInputSchema = z.object({
   /** Pekerjaan yang ingin dihitung. Tanpa ini, seluruh katalog dihitung. */
@@ -69,6 +70,18 @@ export const costEstimationInputSchema = z.object({
       z.enum(['hemat', 'standar', 'premium']),
     ).optional(),
   }).strict().optional(),
+  /**
+   * Ringkasan dokumen unggahan proyek (Tahap 2). Dipakai sebagai konteks dan
+   * sumber, BUKAN sumber angka: isi dokumen tidak mengubah perhitungan RAB.
+   */
+  documents: z.array(z.object({
+    file_id: z.number().int().positive().optional(),
+    file_name: z.string().min(1).max(255),
+    file_type: z.string().max(120).nullable().optional(),
+    extraction_status: z.string().max(32).optional(),
+    extracted_chars: z.number().int().min(0).optional(),
+    excerpt: z.string().max(4000).nullable().optional(),
+  }).passthrough()).max(20).optional(),
 }).strict();
 
 /** Kolom katalog yang dipakai take-off: kode WBS -> volume & satuan sumber. */
@@ -154,6 +167,8 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
   const nextActions = [];
   const sources = [];
   const calculations = [];
+  const documents = Array.isArray(input.documents) ? input.documents : [];
+  const docStats = documentContextStats(documents);
 
   if (!db) {
     return createEnvelope({
@@ -358,6 +373,9 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
     total: line.total,
     status: line.status,
     issues: line.issues || [],
+    partial_reason: line.partial_reason || null,
+    missing_price_count: line.missing_price_count || 0,
+    missing_components: line.missing_components || [],
     price_status: line.trace?.price_status ?? 'unknown',
     price_year: line.trace?.price_year ?? null,
     source_variance: line.source_variance || null,
@@ -392,8 +410,11 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
     );
   }
   for (const line of partialLines) {
+    const missingNames = (line.missing_components || []).map((c) => c.uraian).filter(Boolean);
     warnings.push(
-      `${line.wbs_code || line.name || 'pekerjaan'}: hasil parsial karena ${line.issues.join(', ')}.`,
+      `${line.wbs_code || line.name || 'pekerjaan'}: dihitung parsial (${line.status}, `
+      + `${line.issues.join(', ')})`
+      + `${missingNames.length ? `; ${missingNames.length} komponen belum berharga: ${missingNames.slice(0, 5).join(', ')}` : ''}.`,
     );
   }
   const inconsistent = lines.filter((line) => line.issues.includes(RAB_ISSUES.SOURCE_PRICE_INCONSISTENT));
@@ -439,6 +460,13 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
   assumptions.push(
     'Harga memakai harga dasar proyek referensi; tahun berlaku TIDAK tercatat sehingga bukan harga pasar terkini.',
   );
+  if (documents.length > 0) {
+    assumptions.push(
+      `${docStats.extracted} dari ${docStats.total} dokumen proyek memiliki teks yang dapat dibaca; `
+      + 'dokumen dipakai sebagai konteks/sumber pendukung, bukan dasar angka RAB.',
+    );
+    for (const source of documentSources(documents)) sources.push(source);
+  }
   assumptions.push(
     'AHSP menentukan koefisien dan harga satuan, bukan volume. Volume pekerjaan berasal dari data proyek '
     + '(luas bangunan, lantai, lahan) sehingga proyek dengan luas/lantai berbeda menghasilkan RAB berbeda.',
@@ -491,6 +519,16 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
     // `reference_catalog` berarti RAB proyek referensi (jangan disamakan
     // dengan proyek pengguna).
     volume_source: projectTakeoff ? 'project_takeoff' : 'reference_catalog',
+    // Dokumen unggahan yang menjadi konteks analisis (Tahap 2).
+    documents: documents.map((doc) => ({
+      file_id: doc.file_id ?? null,
+      file_name: doc.file_name,
+      file_type: doc.file_type ?? null,
+      extraction_status: doc.extraction_status || 'pending',
+      extracted_chars: doc.extracted_chars ?? 0,
+      excerpt: doc.excerpt ? String(doc.excerpt).slice(0, 300) : null,
+    })),
+    documents_summary: docStats,
     // Kualitas diminta tetapi belum mengubah harga (lihat asumsi).
     quality_mix: projectTakeoff?.quality_mix ?? null,
     quality_pricing: projectTakeoff?.quality_mix ? 'not_applied' : null,

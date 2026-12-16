@@ -171,6 +171,31 @@ export interface ApprovalOption {
   value: string;
   label: string;
   description?: string;
+  /** Dampak nyata opsi terhadap status RAB/proyek (Tahap 2). */
+  impact?: string;
+  effect?: {
+    rab_status?: string;
+    project_status?: string;
+    [key: string]: unknown;
+  };
+}
+
+export interface ApprovalEvent {
+  id: number;
+  analysis_id: number | null;
+  project_id: number | null;
+  approval_id: number | null;
+  user_id: number | null;
+  user_name?: string | null;
+  actor_type: string;
+  action: string;
+  decision_type: string | null;
+  from_status: string | null;
+  to_status: string | null;
+  selected_option: string | null;
+  reason: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
 }
 
 export interface Approval {
@@ -198,6 +223,60 @@ export interface RabItem {
   source?: string;
 }
 
+export interface RabMissingComponent {
+  group: string;
+  identity?: string | null;
+  uraian: string;
+  unit?: string | null;
+  koefisien?: number | null;
+  reason?: string;
+}
+
+export interface RabLine {
+  wbs_code: string | null;
+  work_code: string | null;
+  name: string | null;
+  volume: number | null;
+  unit: string | null;
+  volume_basis?: string | null;
+  volume_formula?: string | null;
+  unit_price: number | null;
+  total: number | null;
+  status: 'complete' | 'partial' | 'unavailable' | string;
+  issues: string[];
+  partial_reason?: string | null;
+  missing_price_count?: number;
+  missing_components?: RabMissingComponent[];
+  price_status?: string | null;
+  price_year?: number | null;
+  source_variance?: Record<string, unknown> | null;
+}
+
+export interface RabValidation {
+  status: string;
+  accepted: boolean;
+  decided_by: number | null;
+  decided_at: string;
+  note?: string | null;
+  decisions?: Array<Record<string, unknown>>;
+}
+
+export interface ProjectDocumentSummary {
+  file_id: number | null;
+  file_name: string;
+  file_type?: string | null;
+  extraction_status: string;
+  extracted_chars?: number;
+  excerpt?: string | null;
+}
+
+export interface RabSource {
+  kind?: string;
+  id?: string | number | null;
+  label?: string;
+  detail?: Record<string, unknown>;
+}
+
 export interface RabBreakdown {
   struktur?: number;
   finishing?: number;
@@ -219,10 +298,34 @@ export interface RabTakeoff {
 export interface RabEstimate {
   building_area: number | null;
   total_estimate: number;
+  subtotal_calculated?: number | null;
+  grand_total?: number | null;
+  tax_rate?: number | null;
   breakdown: RabBreakdown;
+  breakdown_by_source_section?: Record<string, number>;
+  by_section?: Array<{
+    section?: string | { name?: string; code?: string };
+    name?: string;
+    code?: string;
+    count?: number;
+    subtotal?: number;
+    unavailable?: number;
+  }>;
   items: RabItem[];
+  /** Semua baris RAB (termasuk partial/unavailable) untuk tabel detail & export. */
+  lines?: RabLine[];
+  counts?: { complete: number; partial: number; unavailable: number } | null;
   assumptions?: string[];
   warnings?: string[];
+  sources?: RabSource[];
+  documents?: ProjectDocumentSummary[];
+  documents_summary?: { total: number; extracted: number; metadata_only: number; failed: number } | null;
+  validation?: RabValidation | null;
+  price_status?: string | null;
+  price_year?: number | null;
+  quality_mix?: Record<string, string> | null;
+  quality_pricing?: string | null;
+  unresolved?: Array<Record<string, unknown>>;
   /** `project_takeoff` = volume dari data proyek; `reference_catalog` = RAB acuan. */
   volume_source?: 'project_takeoff' | 'reference_catalog' | null;
   takeoff?: RabTakeoff | null;
@@ -287,6 +390,10 @@ export interface QaIssue {
   code?: string;
   severity?: 'critical' | 'warning' | 'info' | string;
   message: string;
+  risk?: string | null;
+  recommendation?: string | null;
+  user_action?: string | null;
+  evidence?: unknown;
   [key: string]: unknown;
 }
 
@@ -325,6 +432,10 @@ export interface Analysis {
   qa_report: QaReport | null;
   feasibility: Record<string, unknown>;
   cost_tracking: CostTracking | null;
+  rab_status?: 'unvalidated' | 'pending_review' | 'approved' | 'changes_requested' | 'rejected' | string;
+  rab_validated_at?: string | null;
+  documents_used?: ProjectDocumentSummary[];
+  audit_trail?: ApprovalEvent[];
   error: string | null;
   created_at: string;
   completed_at: string | null;
@@ -392,6 +503,11 @@ export interface ProjectFile {
   file_type: string | null;
   file_size: number | null;
   uploaded_at: string;
+  extraction_status?: 'pending' | 'extracted' | 'partial' | 'metadata_only' | 'failed' | 'unsupported' | string;
+  extraction_error?: string | null;
+  extraction_excerpt?: string | null;
+  extracted_chars?: number;
+  extracted_at?: string | null;
 }
 
 export interface HealthResponse {

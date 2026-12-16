@@ -161,7 +161,7 @@ export const api = {
   listAnalyses: (params: { limit?: number; offset?: number } = {}) =>
     request<Paginated<AnalysisSummary>>(`/analyses${queryString(params)}`),
   analysisDetail: (analysisId: number) => request<Analysis>(`/analyses/${analysisId}`),
-  getBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab: Analysis['rab_estimate']; optimization: Analysis['optimization'] }>(`/projects/${projectId}/budget`),
+  getBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab_status?: string; rab: Analysis['rab_estimate']; optimization: Analysis['optimization'] }>(`/projects/${projectId}/budget`),
   estimateBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab: Analysis['rab_estimate'] }>(`/projects/${projectId}/budget/estimate`, { method: 'POST' }),
   optimizeBudget: (projectId: number) => request<Analysis['optimization']>(`/projects/${projectId}/budget/optimization`, { method: 'POST' }),
   // Fase 6 — AI Orchestrator. Angka tetap dari construction tools di backend.
@@ -182,7 +182,17 @@ export const api = {
 
   getApprovals: (analysisId: number) => request<Approval[]>(`/analyses/${analysisId}/approvals`),
   decide: (analysisId: number, approvalId: number, payload: { selected_option: string; rejection_reason?: string }) =>
-    request<{ approval: Approval; pending_approvals: number; analysis_status: string }>(`/analyses/${analysisId}/approvals/${approvalId}/decision`, { method: 'POST', body: payload }),
+    request<{
+      approval: Approval;
+      pending_approvals: number;
+      analysis_status: string;
+      rab_status?: string;
+      rab_validation?: Record<string, unknown> | null;
+      project_status?: string | null;
+      audit_event?: Record<string, unknown>;
+    }>(`/analyses/${analysisId}/approvals/${approvalId}/decision`, { method: 'POST', body: payload }),
+  getApprovalAudit: (analysisId: number) =>
+    request<Analysis['audit_trail']>(`/analyses/${analysisId}/audit`),
 
   notifications: (params: { unread?: boolean; limit?: number; offset?: number } = {}) =>
     request<NotificationList>(`/notifications${queryString({ unread: params.unread ? 1 : undefined, limit: params.limit, offset: params.offset })}`),
@@ -202,6 +212,25 @@ export const api = {
   },
   deleteFile: (projectId: number, fileId: number) =>
     request<{ id: number }>(`/projects/${projectId}/files/${fileId}`, { method: 'DELETE' }),
+  reprocessFile: (projectId: number, fileId: number) =>
+    request<ProjectFile>(`/projects/${projectId}/files/${fileId}/reprocess`, { method: 'POST' }),
+  /** Export RAB aktual ke Excel (.xlsx). */
+  downloadRabExport: async (projectId: number, analysisId?: number): Promise<Blob> => {
+    const token = getToken();
+    const query = analysisId ? `?analysis_id=${analysisId}` : '';
+    const response = await fetch(`${API_BASE}/projects/${projectId}/rab/export${query}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      let message = 'RAB belum dapat diekspor.';
+      try {
+        const body = await response.json() as { error?: { message?: string } };
+        if (body?.error?.message) message = body.error.message;
+      } catch { /* respons bukan JSON */ }
+      throw new ApiError(response.status, 'EXPORT_FAILED', message);
+    }
+    return response.blob();
+  },
   downloadFile: async (projectId: number, fileId: number): Promise<Blob> => {
     const token = getToken();
     const response = await fetch(`${API_BASE}/projects/${projectId}/files/${fileId}/download`, {

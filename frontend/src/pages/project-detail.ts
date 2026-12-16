@@ -252,6 +252,21 @@ function planningTab(project: ProjectDetail, analysis: Analysis | null): string 
 
 /* ----------------------------- RAB ----------------------------- */
 
+const RAB_STATUS_LABEL: Record<string, string> = {
+  unvalidated: 'Belum divalidasi',
+  pending_review: 'Menunggu validasi',
+  approved: 'Tervalidasi',
+  changes_requested: 'Perlu revisi',
+  rejected: 'Ditolak',
+};
+
+function rabStatusTone(status: string | undefined): string {
+  if (status === 'approved') return 'success';
+  if (status === 'rejected') return 'danger';
+  if (status === 'pending_review' || status === 'changes_requested') return 'warning';
+  return 'neutral';
+}
+
 function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
   const rab = analysis?.rab_estimate;
   if (!rab) {
@@ -262,12 +277,21 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
   const utilization = limit > 0 ? Math.round((total / limit) * 1000) / 10 : null;
   const over = utilization !== null && utilization > 100;
   const items = rab.items ?? [];
+  const lines = rab.lines ?? [];
   const optimization = analysis?.optimization;
+  const rabStatus = analysis?.rab_status || rab.validation?.status || 'unvalidated';
+  const validation = rab.validation;
+  const counts = rab.counts;
+  const docs = rab.documents ?? analysis?.documents_used ?? [];
 
   return `<div class="tab-grid">
     <section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Total RAB</h2><p>Estimasi berbasis katalog material dan upah regional.</p></div>
-        <span class="pill tone-${over ? 'danger' : 'success'}">${utilization !== null ? `${formatNumber(utilization, 1)}% dari anggaran` : 'Tanpa batas anggaran'}</span></div>
+      <div class="panel-head"><div><h2>Total RAB</h2><p>Estimasi deterministik dari AHSP dan harga sumber proyek.</p></div>
+        <div class="row-actions">
+          <span class="pill tone-${rabStatusTone(rabStatus)}">RAB: ${escapeHtml(RAB_STATUS_LABEL[rabStatus] || rabStatus)}</span>
+          <span class="pill tone-${over ? 'danger' : 'success'}">${utilization !== null ? `${formatNumber(utilization, 1)}% dari anggaran` : 'Tanpa batas anggaran'}</span>
+          <button class="btn btn-secondary btn-sm" type="button" data-export-rab>${icon('i-download')} Export Excel</button>
+        </div></div>
       <div class="rab-total"><strong>${money(total)}</strong><span class="muted">${rab.building_area
         ? `Luas bangunan ${formatNumber(Number(rab.building_area))} m² · ${formatNumber(Number(rab.takeoff?.floors) || 1)} lantai`
         : 'Luas bangunan belum diketahui'}</span></div>
@@ -276,7 +300,24 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
         agar RAB mengikuti proyek.</p>` : ''}
       <div class="meter large" aria-label="Pemakaian anggaran"><span style="width:${Math.min(100, utilization ?? 0)}%"></span></div>
       <div class="rab-meta"><span>Batas anggaran ${moneyShort(limit)}</span><span>${over ? `Kelebihan ${moneyShort(total - limit)}` : `Sisa ${moneyShort(Math.max(0, limit - total))}`}</span></div>
+      ${counts ? `<p class="muted small">Kelengkapan: ${formatNumber(counts.complete)} lengkap · ${formatNumber(counts.partial)} parsial · ${formatNumber(counts.unavailable)} belum dapat dihitung. Harga: ${escapeHtml(rab.price_status || 'unknown')}${rab.price_year ? ` · tahun ${escapeHtml(String(rab.price_year))}` : ' · tahun harga tidak tercatat'}.</p>` : ''}
+      ${validation ? `<p class="muted small">Validasi manusia: ${escapeHtml(RAB_STATUS_LABEL[validation.status] || validation.status)}${validation.note ? ` — ${escapeHtml(validation.note)}` : ''}</p>` : ''}
       ${breakdownBlock(rab.breakdown, total)}
+      ${docs.length ? `<div class="inline-alert">${icon('i-file')} ${docs.length} dokumen proyek menjadi konteks analisis (${docs.filter((doc) => doc.extraction_status === 'extracted' || doc.extraction_status === 'partial').length} terbaca teksnya): ${escapeHtml(docs.map((doc) => doc.file_name).join(', '))}. Isi dokumen tidak mengubah angka RAB otomatis.</div>` : ''}
+    </section>
+
+    <section class="card panel span-2" data-anim>
+      <div class="panel-head"><div><h2>Rekap per bagian</h2><p>Dari ${formatNumber(rab.by_section?.length ?? 0)} bagian pekerjaan aktual.</p></div></div>
+      ${Array.isArray(rab.by_section) && rab.by_section.length ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Bagian</th><th class="num">Baris</th><th class="num">Subtotal</th><th class="num">Belum dihitung</th></tr></thead>
+        <tbody>${rab.by_section.map((entry: string | { section?: unknown; name?: string; code?: string; count?: number; subtotal?: number; unavailable?: number }) => {
+          const section = typeof entry === 'string' ? entry : (entry.section || entry.name || entry.code || 'Tanpa bagian');
+          const info = typeof entry === 'string' ? {} : entry;
+          return `<tr><td>${escapeHtml(typeof section === 'string' ? section : JSON.stringify(section))}</td>
+            <td class="num">${formatNumber(Number(info.count) || 0)}</td>
+            <td class="num">${money(Number(info.subtotal) || 0)}</td>
+            <td class="num">${formatNumber(Number(info.unavailable) || 0)}</td></tr>`;
+        }).join('')}</tbody></table></div>` : '<p class="muted">Rekap bagian tidak tersedia.</p>'}
     </section>
 
     <section class="card panel span-2" data-anim>
@@ -289,8 +330,22 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
     </section>
 
     <section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Rincian item</h2><p>${items.length} item material &amp; upah.</p></div></div>
-      ${items.length ? `<div class="table-wrap"><table class="data-table">
+      <div class="panel-head"><div><h2>Rincian item</h2><p>${lines.length ? `${lines.length} baris RAB aktual (termasuk yang belum dapat dihitung).` : `${items.length} item material &amp; upah.`}</p></div></div>
+      ${lines.length ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>WBS</th><th>Uraian</th><th class="num">Volume</th><th>Satuan</th><th class="num">Harga satuan</th><th class="num">Jumlah</th><th>Status</th><th>Temuan / komponen kurang</th></tr></thead>
+        <tbody>${lines.map((line) => `<tr>
+          <td>${escapeHtml(line.wbs_code || '—')}${line.work_code ? `<br><small class="muted">${escapeHtml(line.work_code)}</small>` : ''}</td>
+          <td>${escapeHtml(line.name || '—')}${line.volume_basis ? `<br><small class="muted">Volume: ${escapeHtml(line.volume_basis)}${line.volume_formula ? ` (${escapeHtml(line.volume_formula)})` : ''}</small>` : ''}</td>
+          <td class="num">${line.volume !== null && line.volume !== undefined ? formatNumber(Number(line.volume), 2) : '—'}</td>
+          <td>${escapeHtml(line.unit || '—')}</td>
+          <td class="num">${line.unit_price !== null && line.unit_price !== undefined ? money(Number(line.unit_price)) : '—'}</td>
+          <td class="num"><strong>${line.total !== null && line.total !== undefined ? money(Number(line.total)) : '—'}</strong></td>
+          <td><span class="pill tone-${line.status === 'complete' ? 'success' : line.status === 'partial' ? 'warning' : 'danger'}">${escapeHtml(line.status || '—')}</span></td>
+          <td>${line.issues?.length ? `<span class="muted small">${escapeHtml(line.issues.join(', '))}</span>` : ''}
+            ${line.missing_components?.length ? `<br><small class="muted">Komponen belum berharga: ${escapeHtml(line.missing_components.map((comp) => comp.uraian || comp.identity || 'komponen').join(', '))}</small>` : ''}</td>
+        </tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="5">Total estimasi</td><td class="num"><strong>${money(total)}</strong></td><td colspan="2"></td></tr></tfoot>
+      </table></div>` : (items.length ? `<div class="table-wrap"><table class="data-table">
         <thead><tr><th>Item</th><th>Kategori</th><th class="num">Qty</th><th>Unit</th><th class="num">Harga satuan</th><th class="num">Total</th></tr></thead>
         <tbody>${items.map((item) => `<tr>
           <td>${escapeHtml(item.item)}</td>
@@ -301,7 +356,8 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
           <td class="num"><strong>${money(item.total)}</strong></td>
         </tr>`).join('')}</tbody>
         <tfoot><tr><td colspan="5">Total estimasi</td><td class="num"><strong>${money(total)}</strong></td></tr></tfoot>
-      </table></div>` : '<p class="muted">Rincian item tidak tersedia.</p>'}
+      </table></div>` : '<p class="muted">Rincian item tidak tersedia.</p>')}
+      ${rab.warnings?.length ? `<ul class="bullet-list assumptions">${rab.warnings.slice(0, 8).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
       ${rab.assumptions?.length ? `<ul class="bullet-list assumptions">${rab.assumptions.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
     </section>
   </div>`;
@@ -403,18 +459,35 @@ function aiTab(analysis: Analysis | null): string {
       </table></div>` : '<p class="muted">Belum ada tool call.</p>'}
     </section>
 
-    <section class="card panel" data-anim>
+    <section class="card panel span-2" data-anim>
       <div class="panel-head"><div><h2>Laporan QA</h2><p>${qa?.compliance_status ? escapeHtml(qa.compliance_status) : 'Belum tersedia'}</p></div></div>
       ${qa ? `
         <div class="rab-total"><strong>${qa.quality_score !== undefined ? formatNumber(Number(qa.quality_score) * 100, 0) : '—'}</strong><span class="muted">skor kualitas</span></div>
-        ${qa.issues?.length ? `<ul class="finding-list">${qa.issues.map((issue) => `<li><span class="pill tone-${issue.severity === 'critical' ? 'danger' : 'warning'}">${escapeHtml(issue.code || issue.severity || 'Temuan')}</span> ${escapeHtml(issue.message)}</li>`).join('')}</ul>` : '<p class="muted">Tidak ada temuan.</p>'}
-        ${qa.risks?.length ? `<ul class="bullet-list">${qa.risks.map((risk) => `<li>${escapeHtml(String((risk as Record<string, unknown>).mitigation || JSON.stringify(risk)))}</li>`).join('')}</ul>` : ''}`
+        ${qa.issues?.length ? `<ul class="finding-list">${qa.issues.map((issue) => `<li>
+          <span class="pill tone-${issue.severity === 'critical' ? 'danger' : issue.severity === 'high' ? 'warning' : 'neutral'}">${escapeHtml(issue.code || issue.severity || 'Temuan')}</span>
+          <strong>${escapeHtml(issue.message)}</strong>
+          ${issue.risk ? `<p class="muted small">Risiko: ${escapeHtml(issue.risk)}</p>` : ''}
+          ${issue.recommendation ? `<p class="small">Rekomendasi: ${escapeHtml(issue.recommendation)}</p>` : ''}
+          ${issue.user_action ? `<p class="muted small">Tindakan: ${escapeHtml(issue.user_action)}</p>` : ''}
+        </li>`).join('')}</ul>` : '<p class="muted">Tidak ada temuan.</p>'}`
     : '<p class="muted">Belum ada laporan QA.</p>'}
     </section>
 
     <section class="card panel" data-anim>
-      <div class="panel-head"><div><h2>Approval</h2><p>${approvals.length} keputusan.</p></div></div>
+      <div class="panel-head"><div><h2>Approval</h2><p>${approvals.length} keputusan · RAB ${escapeHtml(RAB_STATUS_LABEL[analysis.rab_status || 'unvalidated'] || analysis.rab_status || 'belum divalidasi')}</p></div></div>
       ${approvals.length ? `<ul class="approval-list">${approvals.map(approvalRow).join('')}</ul>` : '<p class="muted">Tidak ada approval untuk analisis ini.</p>'}
+    </section>
+
+    <section class="card panel" data-anim>
+      <div class="panel-head"><div><h2>Jejak audit keputusan</h2><p>${analysis.audit_trail?.length ?? 0} peristiwa tercatat.</p></div></div>
+      ${analysis.audit_trail?.length ? `<ul class="bullet-list">${analysis.audit_trail.slice().reverse().map((event) => {
+        const payload = event.payload || {};
+        const impact = typeof payload.option_impact === 'string' ? payload.option_impact : '';
+        return `<li><strong>${escapeHtml(event.action)}</strong> · ${escapeHtml(event.decision_type || '—')} · ${escapeHtml(event.to_status || '—')}${event.selected_option ? ` (${escapeHtml(event.selected_option)})` : ''}
+          <br><small class="muted">${escapeHtml(event.actor_type === 'human' ? (event.user_name || `pengguna #${event.user_id}`) : 'sistem')} · ${shortDate(event.created_at)}${event.reason ? ` · alasan: ${escapeHtml(event.reason)}` : ''}</small>
+          ${impact ? `<br><small>Dampak: ${escapeHtml(impact)}</small>` : ''}</li>`;
+      }).join('')}</ul>` : '<p class="muted">Belum ada peristiwa audit.</p>'}
+      ${analysis.documents_used?.length ? `<p class="muted small">Dokumen konteks: ${escapeHtml(analysis.documents_used.map((doc) => `${doc.file_name} (${doc.extraction_status})`).join(', '))}</p>` : ''}
     </section>
 
     ${cost ? `<section class="card panel span-2" data-anim>
@@ -444,40 +517,64 @@ function agentRow(agent: Analysis['agents'][number]): string {
 }
 
 function approvalRow(approval: Approval): string {
+  const selected = approval.options?.find((option) => option.value === approval.selected_option);
   return `<li class="approval-row">
-    <div><strong>${escapeHtml(approval.title)}</strong><p>${escapeHtml(approval.description || '')}</p><small>${escapeHtml(approval.decision_type)} · ${shortDate(approval.created_at)}</small></div>
+    <div><strong>${escapeHtml(approval.title)}</strong><p>${escapeHtml(approval.description || '')}</p>
+      ${approval.selected_option ? `<p class="small">Keputusan: <strong>${escapeHtml(selected?.label || approval.selected_option)}</strong>${selected?.impact ? ` — ${escapeHtml(selected.impact)}` : ''}</p>` : ''}
+      ${approval.rejection_reason ? `<p class="muted small">Alasan: ${escapeHtml(approval.rejection_reason)}</p>` : ''}
+      <small>${escapeHtml(approval.decision_type)} · ${shortDate(approval.created_at)}</small></div>
     ${statusPill(approval.status)}
   </li>`;
 }
 
 /* ----------------------------- Dokumen ----------------------------- */
 
+const EXTRACTION_LABEL: Record<string, string> = {
+  pending: 'Menunggu',
+  extracted: 'Teks terbaca',
+  partial: 'Teks terpotong',
+  metadata_only: 'Metadata saja',
+  unsupported: 'Tidak didukung',
+  failed: 'Gagal',
+};
+
+function extractionTone(status: string | undefined): string {
+  if (status === 'extracted') return 'success';
+  if (status === 'partial') return 'warning';
+  if (status === 'failed' || status === 'unsupported') return 'danger';
+  return 'neutral';
+}
+
 function documentsTab(project: ProjectDetail, files: ProjectFile[]): string {
   return `<div class="tab-grid">
     <section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Dokumen proyek</h2><p>PDF, gambar, DWG/DXF, Word, atau Excel maksimal 10 MB.</p></div></div>
+      <div class="panel-head"><div><h2>Dokumen proyek</h2><p>PDF, teks/CSV, gambar, DWG/DXF, Word, atau Excel maksimal 10 MB. Dokumen yang teksnya terbaca dipakai sebagai konteks analisis AI (bukan sumber angka RAB).</p></div></div>
       <form class="upload-form" id="upload-form">
         <label class="file-drop">
           ${icon('i-download')}
           <span><strong>Pilih file untuk diunggah</strong><small id="upload-name">Belum ada file dipilih</small></span>
-          <input type="file" name="file" id="upload-input" accept=".pdf,.png,.jpg,.jpeg,.webp,.dwg,.dxf,.doc,.docx,.xls,.xlsx">
+          <input type="file" name="file" id="upload-input" accept=".pdf,.png,.jpg,.jpeg,.webp,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.txt,.md,.csv">
         </label>
         <button class="btn btn-primary" type="submit" id="upload-submit" disabled>${icon('i-arrow-up')} Unggah</button>
       </form>
       ${files.length ? `<div class="table-wrap"><table class="data-table">
-        <thead><tr><th>Nama file</th><th>Tipe</th><th class="num">Ukuran</th><th>Diunggah</th><th></th></tr></thead>
+        <thead><tr><th>Nama file</th><th>Tipe</th><th class="num">Ukuran</th><th>Ekstraksi</th><th>Diunggah</th><th></th></tr></thead>
         <tbody>${files.map((file) => `<tr>
-          <td>${escapeHtml(file.file_name)}</td>
+          <td>${escapeHtml(file.file_name)}${file.extraction_excerpt ? `<br><small class="muted">${escapeHtml(file.extraction_excerpt.slice(0, 140))}${file.extraction_excerpt.length > 140 ? '…' : ''}</small>` : ''}</td>
           <td>${escapeHtml(file.file_type || '—')}</td>
           <td class="num">${formatBytes(file.file_size)}</td>
+          <td><span class="pill tone-${extractionTone(file.extraction_status)}">${escapeHtml(EXTRACTION_LABEL[file.extraction_status || 'pending'] || file.extraction_status || 'Menunggu')}</span>
+            ${file.extracted_chars ? `<br><small class="muted">${formatNumber(file.extracted_chars)} karakter</small>` : ''}
+            ${file.extraction_error ? `<br><small class="muted">${escapeHtml(file.extraction_error)}</small>` : ''}</td>
           <td>${shortDate(file.uploaded_at)}</td>
           <td class="row-actions">
+            ${['pending', 'failed', 'metadata_only', 'unsupported', 'partial'].includes(file.extraction_status || 'pending') ? `<button class="link-btn" type="button" data-reprocess-file="${file.id}">Ekstrak ulang</button>` : ''}
             <button class="link-btn" type="button" data-download="${file.id}">Unduh</button>
             <button class="link-btn danger" type="button" data-delete-file="${file.id}">Hapus</button>
           </td>
         </tr>`).join('')}</tbody>
       </table></div>` : emptyState('Belum ada dokumen', 'Unggah dokumen pendukung proyek seperti denah, RAB, atau kontrak.')}
-      <p class="muted small">Catatan: proyek #${project.id}. File disimpan di server dan hanya dapat diakses pemilik proyek.</p>
+      <p class="muted small">Catatan: proyek #${project.id}. File disimpan di server dan hanya dapat diakses pemilik proyek. PDF hasil pindai/gambar tidak di-OCR; statusnya "Metadata saja".</p>
     </section>
   </div>`;
 }
@@ -494,6 +591,26 @@ function bindTab(
     button.addEventListener('click', () => {
       const runButton = button as HTMLButtonElement;
       void runAnalysis(container, project, runButton);
+    });
+  });
+
+  panel.querySelectorAll<HTMLButtonElement>('[data-export-rab]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      setBusy(button, true, 'Menyiapkan…');
+      try {
+        const blob = await api.downloadRabExport(project.id, analysis?.id);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `RAB-${project.id}-analisis-${analysis?.id || 'terbaru'}.xlsx`;
+        link.click();
+        URL.revokeObjectURL(url);
+        toast('RAB berhasil diekspor ke Excel.', 'success');
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Gagal mengekspor RAB.', 'error');
+      } finally {
+        setBusy(button, false);
+      }
     });
   });
 
@@ -560,6 +677,21 @@ function bindDocuments(panel: HTMLElement, project: ProjectDetail, files: Projec
       toast(error instanceof Error ? error.message : 'Gagal mengunggah file.', 'error');
       setBusy(submit, false);
     }
+  });
+
+  panel.querySelectorAll<HTMLButtonElement>('[data-reprocess-file]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const fileId = Number(button.dataset.reprocessFile);
+      setBusy(button, true, 'Memproses…');
+      try {
+        await api.reprocessFile(project.id, fileId);
+        toast('Ekstraksi dokumen diperbarui.', 'success');
+        navigate(buildUrl(`/projects/${project.id}`, { tab: 'dokumen' }), { replace: true });
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Gagal memproses ulang dokumen.', 'error');
+        setBusy(button, false);
+      }
+    });
   });
 
   panel.querySelectorAll<HTMLButtonElement>('[data-download]').forEach((button) => {

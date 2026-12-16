@@ -158,7 +158,18 @@ Status RAB keseluruhan = agregasi status baris (`combineStatus`): campuran
 
 Deteksi masalah per baris (`issues`): `VOLUME_INVALID`, `UNIT_MISMATCH`,
 `WORK_CODE_NOT_FOUND`, `COEFFICIENT_UNAVAILABLE`, `PRICE_UNAVAILABLE`,
-`DUPLICATE_WORK_CODE`, `INCOMPLETE_ANALYSIS`, `UNIT_PRICE_MISSING`.
+`DUPLICATE_WORK_CODE`, `INCOMPLETE_ANALYSIS`, `UNIT_PRICE_MISSING`,
+`SOURCE_PRICE_INCONSISTENT`.
+
+Sejak Tahap 2, `PRICE_UNAVAILABLE` dan `INCOMPLETE_ANALYSIS` dipisah:
+`PRICE_UNAVAILABLE` berarti ada komponen AHSP yang belum punya harga,
+sedangkan `INCOMPLETE_ANALYSIS` hanya untuk struktur analisis yang benar-benar
+tidak lengkap (koefisien/komponen tidak tersedia). Baris `partial` membawa
+`partial_reason`, `missing_price_count`, dan `missing_components[]`
+(`group`, `identity`, `uraian`, `unit`, `koefisien`, `reason:
+HARGA_BELUM_TERSEDIA`) agar komponen yang kurang dapat ditindaklanjuti.
+Total parsial tetap hanya mencakup komponen yang berharga dan diberi
+peringatan eksplisit.
 
 Jejak audit tersedia di `line.trace`: sumber AHSP, varian, overhead asal,
 ringkasan komponen per grup, dan status harga.
@@ -307,6 +318,24 @@ baris yang selnya tidak konsisten, hasil hitung ulang lebih dapat
 dipertanggungjawabkan daripada sel sumber, dan perbedaannya tetap terlihat
 di `extra.reconciliation` dan `line.source_variance`. 116 dari 170 baris
 AHSP proyek konsisten; jadi ini cacat lokal, bukan data yang rusak total.
+
+## Tahap 2 — export, dokumen, dan validasi RAB
+
+- `toLegacyCostEstimate` menyimpan `lines[]` lengkap (termasuk baris
+  `partial`/`unavailable`, `issues`, `missing_components`, `partial_reason`)
+  selain `items[]` lama, sehingga UI dan export memakai baris aktual.
+- Export `GET /api/projects/:id/rab/export` dan
+  `GET /api/analyses/:id/rab/export` menghasilkan `.xlsx` asli (ZIP
+  SpreadsheetML tanpa dependensi besar) dari `analysis_results` aktual dengan
+  sheet Ringkasan, RAB, Rekap Bagian, Temuan, dan Validasi & Riwayat. Angka
+  tidak dihitung ulang dan tidak diubah.
+- Dokumen unggahan diekstrak (`backend/src/files/extract.js`) dan masuk
+  konteks analisis (`backend/src/ai/documents.js`) sebagai `sources` kind
+  `project_document`; teks dokumen tidak pernah menjadi sumber angka RAB.
+- Temuan QA wajib membawa `risk`, `recommendation`, `user_action`, `evidence`,
+  dan `category`. Klaim take-off proyek (`source: project_takeoff` atau
+  berisi `total`/`unit_price`) diverifikasi aritmetikanya, bukan dibandingkan
+  ke volume katalog referensi.
 
 ## API
 

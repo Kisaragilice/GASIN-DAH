@@ -92,6 +92,8 @@ untuk progres).
 | GET | `/api/analyses/:id` | Detail lengkap (agen, tool call, approval, cost) |
 | GET | `/api/analyses/:id/tools` | Jejak tool calling |
 | GET | `/api/analyses/:id/cost` | Token & biaya |
+| GET | `/api/analyses/:id/rab/export` | Export RAB analisis ke `.xlsx` |
+| GET | `/api/analyses/:id/audit` | Jejak audit keputusan manusia |
 
 Analisis async mengembalikan `202` dengan `analysis_id` dan `poll_url`. Gunakan
 `?wait=1` atau `body.wait=true` untuk menunggu sampai selesai.
@@ -108,6 +110,7 @@ yang juga dicatat di log JSON backend.
 | GET | `/api/projects/:id/budget` | RAB, limit, sisa, utilisasi |
 | POST | `/api/projects/:id/budget/estimate` | Estimasi RAB langsung |
 | POST | `/api/projects/:id/budget/optimization` | Saran penghematan + ROI |
+| GET | `/api/projects/:id/rab/export?analysis_id=` | Export RAB aktual ke Excel (sheet Ringkasan, RAB, Rekap Bagian, Temuan, Validasi & Riwayat) |
 
 ## Timeline & fase
 
@@ -125,13 +128,28 @@ yang juga dicatat di log JSON backend.
 | POST | `/api/projects/:id/files` | Multipart, field `file` |
 | GET | `/api/projects/:id/files/:fileId/download` | Unduh |
 | DELETE | `/api/projects/:id/files/:fileId` | Hapus |
+| POST | `/api/projects/:id/files/:fileId/reprocess` | Ekstrak ulang teks dokumen |
+
+Unggahan langsung diekstrak: TXT/MD/CSV, DOCX, XLSX, dan PDF (best-effort).
+Gambar/DWG/DXF ditandai `metadata_only`. Respons file memuat
+`extraction_status`, `extraction_error`, `extracted_chars`, dan
+`extraction_excerpt`; teks penuh tidak dikirim di daftar file. Dokumen yang
+terbaca menjadi konteks di analisis (`documents_used`, `sources` kind
+`project_document`) **tanpa** mengubah angka RAB.
 
 ## Approval (Human-in-the-Loop)
 
 | Method | Path | Keterangan |
 | --- | --- | --- |
 | GET | `/api/analyses/:id/approvals` | Daftar approval |
-| POST | `/api/analyses/:id/approvals/:approvalId/decision` | `{ selected_option, rejection_reason? }` |
+| POST | `/api/analyses/:id/approvals/:approvalId/decision` | `{ selected_option, rejection_reason? }` → `rab_status`, `project_status`, `audit_event` |
+| GET | `/api/analyses/:id/audit` | Riwayat `approval_events` (created/decided) |
+
+Setiap opsi approval memuat `impact` dan `effect`. Approval `rab_validation`
+selalu dibuat; `approve` penuh → `rab_status=approved`, analysis `approved`,
+proyek `in_progress`. Reject/changes_requested → `rab_status=rejected` atau
+`changes_requested`, proyek tetap `waiting_approval`. Angka RAB tidak pernah
+diubah oleh keputusan (hanya blok `validation` di `rab_estimate`).
 
 ## Construction Knowledge Engine (RAG)
 
