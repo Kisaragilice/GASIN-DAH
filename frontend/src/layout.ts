@@ -52,6 +52,7 @@ const ROUTE_LABEL: Record<RouteName, string> = {
   budget: 'Budget & RAB',
   timeline: 'Timeline',
   settings: 'Pengaturan',
+  admin: 'Monitoring Admin',
   'not-found': 'Tidak ditemukan',
 };
 
@@ -59,8 +60,19 @@ let shellUser: User | null = null;
 let notifOpen = false;
 let userMenuOpen = false;
 
-function navMarkup(): string {
-  return NAV_GROUPS.map((group) => `
+function navMarkup(user: User): string {
+  const groups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: [...group.items],
+  }));
+  // Menu admin hanya dirender untuk peran admin; backend tetap menolak
+  // akses non-admin di setiap endpoint /api/admin.
+  if (user.role === 'admin') {
+    groups[groups.length - 1].items.push({
+      route: 'admin', href: '/admin', label: 'Monitoring Admin', icon: 'i-shield',
+    });
+  }
+  return groups.map((group) => `
     <div class="nav-group">
       <p class="nav-label">${escapeHtml(group.label)}</p>
       ${group.items.map((item) => `
@@ -86,10 +98,10 @@ export function mountShell(user: User): void {
           ${brandMarkup({ tone: 'dark', label: 'Rumah Tumbuh', subtitle: 'AI Workspace', className: 'sidebar-brand' })}
           <button type="button" class="icon-btn sidebar-close" data-drawer-close aria-label="Tutup menu">${icon('i-x')}</button>
         </div>
-        <nav class="nav" aria-label="Navigasi utama">${navMarkup()}</nav>
+        <nav class="nav" aria-label="Navigasi utama">${navMarkup(user)}</nav>
         <div class="sidebar-foot">
           <div class="sidebar-card">
-            <span class="sidebar-card-head">${icon('i-sparkles')} Kuota analisis</span>
+            <span class="sidebar-card-head">${icon('i-sparkles')} Kuota AI harian</span>
             <strong id="quota-text">—</strong>
             <div class="meter"><span id="quota-fill" style="width:0%"></span></div>
           </div>
@@ -155,6 +167,26 @@ async function refreshQuota(): Promise<void> {
   } catch {
     // Sidebar tetap menampilkan status netral bila ringkasan tidak tersedia.
   }
+  try {
+    const usage = await api.aiUsage();
+    updateAiQuotaCard(usage.quota);
+  } catch {
+    // Kuota AI mungkin gagal dimuat; biarkan teks default.
+  }
+}
+
+export function updateAiQuotaCard(quota: {
+  used: number; limit: number; remaining: number | null; unlimited: boolean;
+}): void {
+  const text = qs('#quota-text');
+  const fill = qs('#quota-fill');
+  if (quota.unlimited) {
+    if (text) text.textContent = `${quota.used} permintaan AI · tanpa batas`;
+    if (fill) fill.style.width = '100%';
+    return;
+  }
+  if (text) text.textContent = `${quota.used}/${quota.limit} permintaan AI hari ini`;
+  if (fill) fill.style.width = `${Math.min(100, Math.round((quota.used / Math.max(1, quota.limit)) * 100))}%`;
 }
 
 export function updateShell(route: RouteInfo, user: User, crumb?: string): void {

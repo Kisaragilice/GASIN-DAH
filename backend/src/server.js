@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { config } from './config.js';
 import { getDb } from './db.js';
 import { ApiError, fail } from './http.js';
-import { requestLogger } from './logger.js';
+import { logSystem, requestLogger } from './logger.js';
 import { openapi } from './docs/openapi.js';
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
@@ -18,6 +18,8 @@ import toolRoutes from './routes/tools.js';
 import specialistRoutes from './routes/specialists.js';
 import orchestratorRoutes from './routes/orchestrator.js';
 import planningRoutes from './routes/planning.js';
+import aiRoutes from './routes/ai.js';
+import adminRoutes from './routes/admin.js';
 import miscRoutes from './routes/misc.js';
 
 export function createApp() {
@@ -89,6 +91,8 @@ export function createApp() {
   app.use('/api/specialists', specialistRoutes);
   app.use('/api/orchestrator', orchestratorRoutes);
   app.use('/api/planning', planningRoutes);
+  app.use('/api/ai', aiRoutes);
+  app.use('/api/admin', adminRoutes);
   app.use('/api', miscRoutes);
 
   app.use((req, res) => fail(res, 404, 'NOT_FOUND', `Endpoint ${req.method} ${req.path} tidak ditemukan`));
@@ -96,6 +100,10 @@ export function createApp() {
   // eslint-disable-next-line no-unused-vars
   app.use((error, req, res, next) => {
     if (error instanceof ApiError) {
+      return fail(res, error.status, error.code, error.message, error.details);
+    }
+    // Error terklasifikasi dari antrean AI (429/503/504) dsb.
+    if (error && typeof error.status === 'number' && typeof error.code === 'string') {
       return fail(res, error.status, error.code, error.message, error.details);
     }
     if (error.name === 'MulterError') {
@@ -106,6 +114,11 @@ export function createApp() {
       return fail(res, 422, 'VALIDATION_ERROR', 'Data input tidak valid', error.issues);
     }
     console.error('[server error]', error);
+    logSystem('error', 'api', `${req.method} ${req.originalUrl}: ${error.message}`, {
+      userId: req.user?.id || null,
+      requestId: req.requestId || null,
+      meta: { name: error.name },
+    });
     return fail(res, 500, 'INTERNAL_ERROR', config.env === 'production' ? 'Terjadi kesalahan internal' : error.message);
   });
 

@@ -62,11 +62,14 @@ router.get('/meta/materials', (req, res) => {
   return ok(res, materials, 'Katalog material');
 });
 
-router.get('/meta/llm', wrap(async (req, res) => {
+// Informasi topologi LLM (URL internal) sensitif: wajib login dan hanya
+// admin yang melihat base_url. Pengguna biasa cukup status ketersediaan model.
+router.get('/meta/llm', authRequired, wrap(async (req, res) => {
   const llm = new LLMClient({ timeoutMs: 5000 });
   const health = await llm.health();
+  const isAdmin = req.user?.role === 'admin';
   return ok(res, {
-    base_url: config.ai.baseUrl,
+    ...(isAdmin ? { base_url: config.ai.baseUrl } : {}),
     model: config.ai.model,
     temperature: config.ai.temperature,
     max_tokens: config.ai.maxTokens,
@@ -74,6 +77,7 @@ router.get('/meta/llm', wrap(async (req, res) => {
     analysis_budget_ms: config.ai.analysisBudgetMs,
     mode: config.ai.mode,
     ...health,
+    models: isAdmin ? health.models : undefined,
   }, 'Konfigurasi LLM');
 }));
 

@@ -166,6 +166,19 @@ disebut di bagian “Baca Dulu”.
   **190/190**; frontend `npm run check` lulus; dokumentasi
   `docs/HUMAN_IN_THE_LOOP.md`, `docs/API_REFERENCE.md`,
   `docs/DETERMINISTIC_TOOLS.md`, dan OpenAPI diperbarui.
+- **Tahap 3 selesai (16 Des 2026) — AI Infrastructure & Admin Monitoring**:
+  antrean AI in-process (`backend/src/ai/queue.js`, konkurensi 1, prioritas
+  admin>demo>user, batas antrean/timeout), kuota AI harian per pengguna
+  (`ai_usage`), peran `user`/`demo`/`admin` + `ADMIN_EMAILS` bootstrap +
+  `npm run admin:create`, privasi akun demo/admin (registrasi ditolak, kredensial
+  demo dihapus dari halaman login, `/api/meta/llm` wajib login dan hanya admin
+  melihat `base_url`), dashboard admin `/admin` + API `/api/admin/*` (server,
+  model, antrean, penggunaan per pengguna, log `system_logs`), metrik GPU/VRAM/
+  RAM hanya bila benar-benar dilaporkan inference `/health` (tidak pernah
+  dikarang), klasifikasi error/timeout LLM, timeout nginx 480 s, panel tahap
+  orchestrator + panggil specialist langsung di UI, dan Docker Compose root
+  menyatukan web+backend+inference (satu perintah). Test backend **198/198**;
+  rincian di `docs/TAHAP3.md`.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan

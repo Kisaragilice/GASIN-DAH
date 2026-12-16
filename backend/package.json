@@ -11,6 +11,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node src/db.js --seed",
+    "admin:create": "node scripts/admin-create.mjs",
     "test": "node --test tests/*.test.js",
     "knowledge:model": "node scripts/knowledge-fetch-model.mjs",
     "knowledge:build": "node scripts/knowledge-build.mjs",

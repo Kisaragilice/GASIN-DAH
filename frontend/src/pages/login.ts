@@ -52,11 +52,11 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
             </label>
             <label class="field">
               <span>Email</span>
-              <input type="email" name="email" autocomplete="username" value="demo@rumahtumbuh.ai" required>
+              <input type="email" name="email" autocomplete="username" placeholder="nama@email.com" required>
             </label>
             <label class="field">
               <span>Kata sandi</span>
-              <input type="password" name="password" autocomplete="current-password" value="demo123" minlength="6" required>
+              <input type="password" name="password" autocomplete="current-password" minlength="6" required>
             </label>
             <div class="field-row" id="field-register-extra" hidden>
               <label class="field"><span>Institusi</span><input type="text" name="institution" autocomplete="organization" placeholder="Kampus / sekolah"></label>
@@ -71,7 +71,6 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
             </div>
             <p class="form-error" id="auth-error" role="alert"></p>
             <button class="btn btn-primary btn-block" type="submit" id="auth-submit">${icon('i-arrow-right')} Masuk</button>
-            <button class="btn btn-secondary btn-block" type="button" id="auth-demo">Gunakan akun demo</button>
           </form>
 
           <p class="auth-api">Terhubung ke <code>${escapeHtml(api.base)}</code></p>
@@ -132,14 +131,6 @@ function bindLogin(container: HTMLElement, route: RouteInfo): void {
     void submitAuth(container, route);
   });
 
-  qs('#auth-demo', container)?.addEventListener('click', () => {
-    const formNode = qs<HTMLFormElement>('#auth-form', container);
-    if (!formNode) return;
-    (formNode.elements.namedItem('email') as HTMLInputElement).value = 'demo@rumahtumbuh.ai';
-    (formNode.elements.namedItem('password') as HTMLInputElement).value = 'demo123';
-    applyTab(container, 'login');
-    void submitAuth(container, route);
-  });
 }
 
 async function submitAuth(container: HTMLElement, route: RouteInfo): Promise<void> {

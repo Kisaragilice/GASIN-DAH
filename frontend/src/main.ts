@@ -16,6 +16,7 @@ import { renderPlanning } from './pages/planning.js';
 import { renderBudget } from './pages/budget.js';
 import { renderTimeline } from './pages/timeline.js';
 import { renderSettings } from './pages/settings.js';
+import { renderAdmin } from './pages/admin.js';
 
 let bootstrapping = false;
 let routeSeq = 0;
@@ -144,6 +145,7 @@ async function renderRoute(route: RouteInfo, user: User): Promise<void> {
     case 'budget': await renderBudget(container, route); break;
     case 'timeline': await renderTimeline(container, route); break;
     case 'settings': await renderSettings(container, route, user); break;
+    case 'admin': await renderAdmin(container, route, user); break;
     default:
       renderNotFound(container);
       setBreadcrumb('Halaman tidak ditemukan');

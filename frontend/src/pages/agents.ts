@@ -41,10 +41,46 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
       <p class="toolbar-note">${icon('i-info')} Mode deterministik tetap berjalan tanpa model AI lokal.</p>
     </section>
 
+    <section class="card panel" data-specialist-panel>
+      <div class="panel-head">
+        <div>
+          <h2>Panggil specialist langsung</h2>
+          <p>Empat specialist dapat dipanggil sendiri tanpa orchestrator. Input berupa JSON; angka tetap dihitung tools.</p>
+        </div>
+      </div>
+      <form class="form-stack" data-specialist-form>
+        <div class="field-row">
+          <label class="field">
+            <span>Specialist</span>
+            <select name="specialist">
+              <option value="house_planning">House Planning</option>
+              <option value="cost_estimation">Cost Estimation</option>
+              <option value="budget_optimization">Budget Optimization</option>
+              <option value="quality_assurance">Quality Assurance</option>
+            </select>
+          </label>
+          <div class="field">
+            <span>Narasi AI</span>
+            <label class="check"><input type="checkbox" name="narrate"> <span>Pakai narasi AI (butuh inference service)</span></label>
+          </div>
+        </div>
+        <label class="field">
+          <span>Input (JSON)</span>
+          <textarea name="input" rows="3" spellcheck="false">{"occupants":4,"floors":1,"land":{"length":10,"width":8}}</textarea>
+        </label>
+        <div class="orch-actions">
+          <button class="btn btn-primary btn-sm" type="submit" data-specialist-run>${icon('i-play')} Jalankan specialist</button>
+        </div>
+      </form>
+      <div data-specialist-output aria-live="polite"></div>
+    </section>
+
     <div class="agents-layout">
       <section class="card panel" id="analysis-list" aria-live="polite">${skeleton(3)}</section>
       <aside class="card panel" id="analysis-detail">${skeleton(3)}</aside>
     </div>`;
+
+  bindSpecialistPanel(container);
 
   let summaries: AnalysisSummary[] = [];
   try {
@@ -72,6 +108,63 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
   if (target) void showDetail(container, target);
 
   animatePage(container);
+}
+
+const SPECIALIST_PRESETS: Record<string, Record<string, unknown>> = {
+  house_planning: { occupants: 4, floors: 1, land: { length: 10, width: 8 } },
+  cost_estimation: { budget_limit: 500000000, project: { building_area: 80, floors: 1 } },
+  budget_optimization: { budget_limit: 500000000 },
+  quality_assurance: { planning: { building_area: 80, floors: 1 }, budget_limit: 500000000 },
+};
+
+function bindSpecialistPanel(container: HTMLElement): void {
+  const form = qs<HTMLFormElement>('[data-specialist-form]', container);
+  const output = qs<HTMLElement>('[data-specialist-output]', container);
+  if (!form || !output) return;
+  const select = qs<HTMLSelectElement>('select[name="specialist"]', form)!;
+  const inputArea = qs<HTMLTextAreaElement>('textarea[name="input"]', form)!;
+
+  select.addEventListener('change', () => {
+    inputArea.value = JSON.stringify(SPECIALIST_PRESETS[select.value] ?? {}, null, 2);
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = qs<HTMLButtonElement>('[data-specialist-run]', form)!;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(inputArea.value || '{}') as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Input harus objek JSON');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Input JSON tidak valid.', 'error');
+      return;
+    }
+    const narrate = qs<HTMLInputElement>('input[name="narrate"]', form)?.checked ?? false;
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner" aria-hidden="true"></span> Menjalankan…';
+    output.innerHTML = skeleton(2);
+    try {
+      const result = await api.runSpecialist(select.value, { input: parsed, narrate });
+      output.innerHTML = `<div class="orch-result">
+        <div class="orch-result-head">
+          <span class="pill tone-${result.status === 'complete' ? 'success' : result.status === 'partial' ? 'warning' : 'neutral'}">${escapeHtml(result.status)}</span>
+          <p>${escapeHtml(result.summary || '')}</p>
+        </div>
+        ${result.narration ? `<div class="orch-narration"><p class="orch-narration-label">${icon('i-sparkles')} Penjelasan AI — bukan sumber angka</p><p>${escapeHtml(result.narration)}</p></div>` : ''}
+        ${result.warnings.length ? `<ul class="orch-list tone-warning">${result.warnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
+        <details class="orch-details"><summary>Hasil deterministik (JSON)</summary>
+          <pre class="muted small" style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(JSON.stringify(result.result, null, 2))}</pre>
+        </details>
+      </div>`;
+      toast('Specialist selesai dijalankan.', 'success');
+    } catch (error) {
+      output.innerHTML = errorState(error instanceof Error ? error.message : 'Specialist gagal dijalankan.');
+      toast(error instanceof Error ? error.message : 'Specialist gagal dijalankan.', 'error');
+    } finally {
+      button.disabled = false;
+      button.innerHTML = `${icon('i-play')} Jalankan specialist`;
+    }
+  });
 }
 
 function renderList(

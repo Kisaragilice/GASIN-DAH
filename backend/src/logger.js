@@ -1,5 +1,23 @@
 import crypto from 'node:crypto';
 import { config } from './config.js';
+import { getDb } from './db.js';
+
+/**
+ * Catat aktivitas/error sistem ke tabel `system_logs` untuk dashboard admin.
+ * Tidak pernah melempar: logging tidak boleh menjatuhkan request.
+ */
+export function logSystem(level, category, message, { userId = null, requestId = null, meta = {} } = {}) {
+  try {
+    let metaJson = '{}';
+    try { metaJson = JSON.stringify(meta ?? {}); } catch { metaJson = '{}'; }
+    getDb().prepare(
+      `INSERT INTO system_logs (level, category, message, user_id, request_id, meta)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(String(level), String(category), String(message).slice(0, 2000), userId, requestId, metaJson);
+  } catch {
+    // Database belum siap (mis. saat bootstrap) — abaikan.
+  }
+}
 
 /**
  * Logger terstruktur minimal. Menulis satu baris JSON per request agar mudah

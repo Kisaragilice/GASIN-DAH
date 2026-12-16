@@ -252,7 +252,22 @@ mengembalikan `503 KNOWLEDGE_NOT_READY`.
 | GET | `/api/meta/agents` | Daftar agen & tool |
 | GET | `/api/meta/tools` | Daftar tool + schema |
 | GET | `/api/meta/materials` | Katalog material |
-| GET | `/api/meta/llm` | Konfigurasi & status model |
+| GET | `/api/meta/llm` | Konfigurasi & status model (wajib login; `base_url`/`models` hanya admin) |
+
+## Tahap 3 — kuota AI & monitoring admin
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/api/ai/usage` | Kuota AI harian pengguna, status antrean agregat, riwayat permintaan sendiri |
+| GET | `/api/admin/overview` | Monitoring server, DB, model/inference, GPU/VRAM/RAM (bila tersedia), antrean, penggunaan, log (admin) |
+| GET | `/api/admin/users` | Daftar pengguna + pemakaian AI (admin) |
+| GET | `/api/admin/logs?level=&category=&limit=&offset=` | Log sistem/aktivitas/error (admin) |
+
+Permintaan AI (orchestrator, specialist, knowledge/ask, analyze) melewati
+antrean in-process dengan konkurensi 1 dan kuota harian per peran
+(`user` 30, `demo` 200, `admin` tanpa batas; dapat diubah lewat env).
+Error antrean/kuota: `429 AI_QUOTA_EXCEEDED`, `503 AI_QUEUE_FULL`,
+`504 AI_QUEUE_TIMEOUT`. Detail di `docs/TAHAP3.md`.
 
 ## Kode error umum
 
@@ -264,4 +279,7 @@ mengembalikan `503 KNOWLEDGE_NOT_READY`.
 | 409 | `APPROVAL_DECIDED` | Approval sudah diputuskan |
 | 422 | `VALIDATION_ERROR` | Input tidak valid |
 | 429 | `RATE_LIMITED` | Terlalu banyak permintaan |
+| 429 | `AI_QUOTA_EXCEEDED` | Kuota AI harian pengguna habis |
+| 503 | `AI_QUEUE_FULL` | Antrean AI penuh |
+| 504 | `AI_QUEUE_TIMEOUT` | Permintaan AI melewati batas waktu antrean |
 | 503 | `KNOWLEDGE_NOT_READY` | Indeks RAG belum dibangun / model tidak tersedia |

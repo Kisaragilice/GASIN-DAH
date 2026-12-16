@@ -7,7 +7,7 @@ export const openapi = {
   },
   servers: [{ url: 'http://localhost:4000', description: 'Lokal' }],
   tags: [
-    { name: 'Auth' }, { name: 'Projects' }, { name: 'Analysis' }, { name: 'Approvals' }, { name: 'Files' }, { name: 'Knowledge' }, { name: 'Meta' },
+    { name: 'Auth' }, { name: 'Projects' }, { name: 'Analysis' }, { name: 'Approvals' }, { name: 'Files' }, { name: 'Knowledge' }, { name: 'Meta' }, { name: 'AI' }, { name: 'Admin' },
   ],
   components: {
     securitySchemes: {
@@ -450,6 +450,44 @@ export const openapi = {
     },
     '/api/meta/tools': { get: { tags: ['Meta'], summary: 'Daftar tool', security: [], responses: { 200: { description: 'OK' } } } },
     '/api/meta/materials': { get: { tags: ['Meta'], summary: 'Katalog material', security: [], responses: { 200: { description: 'OK' } } } },
-    '/api/meta/llm': { get: { tags: ['Meta'], summary: 'Status konfigurasi LLM lokal', security: [], responses: { 200: { description: 'OK' } } } },
+    '/api/meta/llm': { get: { tags: ['Meta'], summary: 'Status konfigurasi LLM (base_url/models hanya untuk admin)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' }, 401: { description: 'Perlu login' } } } },
+    '/api/ai/usage': {
+      get: {
+        tags: ['AI'],
+        summary: 'Kuota AI harian milik pengguna, status antrean agregat, dan riwayat permintaan sendiri',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: '{ quota, queue, recent }' }, 401: { description: 'Perlu login' } },
+      },
+    },
+    '/api/admin/overview': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Monitoring server, model AI, GPU/VRAM/RAM (bila tersedia), antrean, penggunaan per pengguna, log',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Ringkasan monitoring' }, 401: { description: 'Perlu login' }, 403: { description: 'Hanya admin' } },
+      },
+    },
+    '/api/admin/users': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Daftar pengguna + pemakaian AI (khusus admin)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Daftar pengguna' }, 403: { description: 'Hanya admin' } },
+      },
+    },
+    '/api/admin/logs': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Log sistem/aktivitas/error (filter level, category, limit, offset)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'level', in: 'query', schema: { type: 'string', enum: ['info', 'warn', 'error'] } },
+          { name: 'category', in: 'query', schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+          { name: 'offset', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { 200: { description: '{ items, total, limit, offset }' }, 403: { description: 'Hanya admin' }, 422: { description: 'Level tidak valid' } },
+      },
+    },
   },
 };

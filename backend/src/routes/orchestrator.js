@@ -8,6 +8,7 @@ import {
   PIPELINE, detectStages, orchestratorInputSchema, runPipeline, summarizePipeline, ensureConversationTable,
 } from '../ai/pipeline.js';
 import { getProjectDocuments } from '../ai/documents.js';
+import { runQueuedAi } from '../ai/queue.js';
 
 /**
  * Fase 5 — endpoint AI Orchestrator.
@@ -105,13 +106,31 @@ router.post('/:projectId', authRequired, wrap(async (req, res) => {
   }
 
   const documents = getProjectDocuments(appDb, project.id);
-  const run = await runPipeline({
-    stages,
-    context: { ...previousContext, ...(documents.length ? { documents } : {}) },
-    overrides,
-    db: engine.db,
-    narrate: body.narrate === true,
-  });
+  // Antrean + kuota harian + prioritas peran (Tahap 3).
+  let run;
+  try {
+    run = await runQueuedAi({
+      user: req.user,
+      kind: 'orchestrator',
+      label: project.name,
+      projectId: project.id,
+      meta: { stages, conversation_id: runId, narrate: body.narrate === true },
+      run: () => runPipeline({
+        stages,
+        context: { ...previousContext, ...(documents.length ? { documents } : {}) },
+        overrides,
+        db: engine.db,
+        narrate: body.narrate === true,
+      }),
+    });
+  } catch (error) {
+    // Tandai percakapan gagal bila antrean menolak/timeout.
+    appDb.prepare(
+      `UPDATE orchestrator_runs SET status = 'failed', error = ?, completed_at = datetime('now')
+       WHERE id = ?`
+    ).run(JSON.stringify([{ stage: 'orchestrator', error: error.message }]), runId);
+    throw error;
+  }
 
   const summary = summarizePipeline(run);
 

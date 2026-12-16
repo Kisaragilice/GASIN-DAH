@@ -12,6 +12,7 @@ export type RouteName =
   | 'budget'
   | 'timeline'
   | 'settings'
+  | 'admin'
   | 'not-found';
 
 export interface RouteInfo {
@@ -34,6 +35,7 @@ const PAGE_TITLES: Record<RouteName, string> = {
   budget: 'Budget & RAB',
   timeline: 'Timeline',
   settings: 'Pengaturan',
+  admin: 'Monitoring Admin',
   'not-found': 'Halaman tidak ditemukan',
 };
 
@@ -63,6 +65,7 @@ export function parsePath(pathname: string, search = window.location.search): Ro
   if (first === 'budget' && segments.length === 1) return { ...base, name: 'budget' };
   if (first === 'timeline' && segments.length === 1) return { ...base, name: 'timeline' };
   if (first === 'settings' && segments.length === 1) return { ...base, name: 'settings' };
+  if (first === 'admin' && segments.length === 1) return { ...base, name: 'admin' };
 
   return base;
 }

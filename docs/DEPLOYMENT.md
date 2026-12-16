@@ -183,7 +183,7 @@ rumah-tumbuh.example.com {
 
 | Variabel | Development laptop | Deployment server |
 | --- | --- | --- |
-| `AI_BASE_URL` | `http://127.0.0.1:5000/v1` | `http://inference:5000/v1` (network `gasin-inference`) |
+| `AI_BASE_URL` | `http://127.0.0.1:5000/v1` | `http://inference:5000/v1` (network compose internal) |
 | `AI_API_KEY` | kosong (atau token bila `INFERENCE_API_TOKEN` diisi) | sama |
 | `AI_MODEL` | `qwen3.5-4b-pupr-lora` | sama (harus cocok `/v1/models`) |
 | `AGENT_MODE` | `auto` | `auto` (fallback aman) |
@@ -195,15 +195,42 @@ rumah-tumbuh.example.com {
 Mode `deterministic` melewati LLM dan menyelesaikan analisis dalam hitungan
 detik; berguna saat inference service sedang mati.
 
-Inference service Fase 2 dijalankan terpisah (butuh GPU AMD + ROCm):
+Sejak Tahap 3, inference service sudah menyatu di `docker-compose.yml` root
+(`web` + `backend` + `inference`) sehingga satu perintah
+`docker compose up -d --build` menjalankan seluruh layanan yang perlu berjalan
+bersama. Inference hanya dapat diakses lewat network internal compose
+(`http://inference:5000/v1`) dan tidak dipublikasikan ke host. Bila tidak ingin
+menjalankan inference (tanpa GPU), hapus/comment service `inference` atau
+jalankan backend dengan `AGENT_MODE=deterministic`.
+
+`inference/docker-compose.yml` tetap tersedia untuk menjalankan inference saja
+(mis. saat pengembangan model); jangan menjalankannya bersamaan dengan compose
+root di GPU yang sama. Detail: `docs/INFERENCE_SERVICE.md`.
+
+### 2.6 Tahap 3 — antrean, kuota AI, dan admin
+
+Variabel opsional (default di `backend/src/config.js`):
+
+| Variabel | Default | Fungsi |
+| --- | --- | --- |
+| `AI_QUEUE_CONCURRENCY` | `1` | Permintaan AI serentak (GPU 8 GB hanya satu generasi) |
+| `AI_QUEUE_MAX_PENDING` | `20` | Batas antrean menunggu |
+| `AI_QUEUE_TIMEOUT_MS` | `420000` | Batas total tunggu+turunkan; nginx `proxy_read_timeout` 480 s |
+| `AI_DAILY_LIMIT_USER` | `30` | Kuota AI harian per pengguna (`0` = tanpa batas) |
+| `AI_DAILY_LIMIT_DEMO` | `200` | Kuota akun demo |
+| `AI_DAILY_LIMIT_ADMIN` | `0` | Kuota admin (tanpa batas) |
+| `ADMIN_EMAILS` | kosong | Email admin bootstrap (dipisah koma); akun dipromosikan saat login |
+
+Buat admin:
 
 ```bash
-docker network create gasin-inference    # sekali
-cd inference && docker compose up -d --build
-curl http://127.0.0.1:5000/health        # tunggu status: ready
+cd backend
+npm run admin:create -- admin@domain-anda "kata-sandi-panjang"
 ```
 
-Port terikat `127.0.0.1:5000` saja. Detail: `docs/INFERENCE_SERVICE.md`.
+Dashboard monitoring admin ada di `/admin` (hanya peran admin) dan membaca
+metrik GPU/VRAM/RAM dari `/health` inference service; bila inference tidak
+melaporkan metrik, UI menampilkan "tidak tersedia" alih-alih mengarang angka.
 
 ## 4. Catatan keamanan produksi
 

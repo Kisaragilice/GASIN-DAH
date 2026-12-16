@@ -1,7 +1,11 @@
 import { API_BASE, ORCHESTRATOR_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from './config.js';
 import { clearSession, getToken, getUser, setSession, setUser } from './state/session.js';
 import type {
+  AdminLogsResponse,
+  AdminOverview,
+  AdminUser,
   AgentMeta,
+  AiUsageResponse,
   Analysis,
   AnalysisSummary,
   AnalyzeResponse,
@@ -11,6 +15,7 @@ import type {
   LlmMeta,
   LoginResult,
   NotificationList,
+  OrchestratorMeta,
   OrchestratorRequest,
   OrchestratorResult,
   OrchestratorRunSummary,
@@ -18,6 +23,7 @@ import type {
   Project,
   ProjectDetail,
   ProjectFile,
+  SpecialistCallResult,
   Timeline,
   ToolMeta,
   User,
@@ -175,6 +181,21 @@ export const api = {
     }),
   orchestratorHistory: (projectId: number, limit = 10) =>
     request<OrchestratorRunSummary[]>(`/orchestrator/${projectId}/history${queryString({ limit })}`),
+  orchestratorMeta: () => request<OrchestratorMeta>('/orchestrator', { auth: false }),
+  // Specialist dapat dipanggil langsung tanpa orchestrator (Fase 4).
+  runSpecialist: (name: string, body: { input?: Record<string, unknown>; narrate?: boolean }) =>
+    request<SpecialistCallResult>(`/specialists/${encodeURIComponent(name)}`, {
+      method: 'POST',
+      body,
+      timeout: ORCHESTRATOR_TIMEOUT_MS,
+    }),
+
+  // Tahap 3 — kuota AI pengguna & monitoring admin.
+  aiUsage: () => request<AiUsageResponse>('/ai/usage'),
+  adminOverview: () => request<AdminOverview>('/admin/overview'),
+  adminUsers: () => request<AdminUser[]>('/admin/users'),
+  adminLogs: (params: { level?: string; category?: string; limit?: number; offset?: number } = {}) =>
+    request<AdminLogsResponse>(`/admin/logs${queryString(params)}`),
 
   getTimeline: (projectId: number) => request<{ analysis_id: number | null; timeline: Timeline }>(`/projects/${projectId}/timeline`),
   updateTimeline: (projectId: number, progress: number) =>

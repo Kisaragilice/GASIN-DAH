@@ -4,8 +4,17 @@ import { z } from 'zod';
 import { getDb } from '../db.js';
 import { ApiError, ok, validate, wrap } from '../http.js';
 import { authRequired, publicUser, signToken } from '../middleware/auth.js';
+import { config } from '../config.js';
 
 const router = Router();
+
+// Akun demo & email admin terdaftar lewat ADMIN_EMAILS tidak boleh didaftarkan
+// ulang atau ditebak dari pesan error (pesan tetap generik).
+const DEMO_EMAIL = 'demo@rumahtumbuh.ai';
+export function isReservedEmail(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  return normalized === DEMO_EMAIL || config.adminEmails.includes(normalized);
+}
 
 const registerSchema = z.object({
   name: z.string().min(2).max(255),
@@ -34,7 +43,7 @@ function findUserByEmail(email) {
 
 router.post('/register', wrap(async (req, res) => {
   const input = validate(registerSchema, req.body);
-  if (findUserByEmail(input.email)) {
+  if (findUserByEmail(input.email) || isReservedEmail(input.email)) {
     throw new ApiError(409, 'EMAIL_EXISTS', 'Email sudah terdaftar');
   }
 
@@ -57,9 +66,15 @@ router.post('/register', wrap(async (req, res) => {
 
 router.post('/login', wrap(async (req, res) => {
   const input = validate(loginSchema, req.body);
-  const user = findUserByEmail(input.email);
+  let user = findUserByEmail(input.email);
   if (!user || !(await bcrypt.compare(input.password, user.password_hash))) {
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email atau kata sandi salah');
+  }
+  // Bootstrap admin lewat ADMIN_EMAILS: hanya berlaku bila email memang cocok
+  // dan kredensial sudah benar.
+  if (config.adminEmails.includes(user.email.toLowerCase()) && user.role !== 'admin') {
+    getDb().prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(user.id);
+    user = getDb().prepare('SELECT * FROM users WHERE id = ?').get(user.id);
   }
   return ok(res, { user: publicUser(user), token: signToken(user) }, 'Login berhasil');
 }));

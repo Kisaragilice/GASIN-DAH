@@ -17,6 +17,7 @@ import { computeCostEstimate, computeOptimization } from '../ai/agents.js';
 import { executeTool } from '../ai/tools.js';
 import { resolveStoredPath } from './files.js';
 import { buildRabWorkbook, rabExportFilename } from '../export/rab-export.js';
+import { enforceQuota, runQueuedAi } from '../ai/queue.js';
 
 const router = Router();
 router.use(authRequired);
@@ -278,18 +279,37 @@ for (let step = 1; step <= 4; step += 1) {
 
 /* ------------------------------ Analysis ------------------------------ */
 
+function queuedAnalysis(req, project, created, mode) {
+  return runQueuedAi({
+    user: req.user,
+    kind: 'analysis',
+    label: project.name,
+    projectId: project.id,
+    meta: { analysis_id: created.id, mode },
+    run: () => runAnalysis({ analysisId: created.id, mode }),
+  });
+}
+
 router.post('/:id/analyze', wrap(async (req, res) => {
   const project = getOwnedProject(req);
   const input = validate(analyzeSchema, req.body || {});
+  enforceQuota(req.user);
   const created = createAnalysis(project.id, input.mode);
 
   if (input.wait) {
-    const detail = await runAnalysis({ analysisId: created.id, mode: input.mode });
+    const detail = await queuedAnalysis(req, project, created, input.mode);
     return ok(res, detail, 'Analisis selesai');
   }
 
-  runAnalysis({ analysisId: created.id, mode: input.mode })
-    .catch((error) => console.error('[analysis]', created.id, error.message));
+  queuedAnalysis(req, project, created, input.mode)
+    .catch((error) => {
+      console.error('[analysis]', created.id, error.message);
+      try {
+        getDb().prepare(
+          `UPDATE analysis_results SET status = 'failed', error = ?, completed_at = datetime('now') WHERE id = ?`
+        ).run(error.message, created.id);
+      } catch { /* abaikan */ }
+    });
 
   return ok(res, {
     analysis_id: created.id,
@@ -308,15 +328,23 @@ router.get('/:id/analysis', wrap(async (req, res) => {
 router.post('/:id/analysis/re-run', wrap(async (req, res) => {
   const project = getOwnedProject(req);
   const input = validate(analyzeSchema, req.body || {});
+  enforceQuota(req.user);
   const created = createAnalysis(project.id, input.mode);
 
   if (input.wait) {
-    const detail = await runAnalysis({ analysisId: created.id, mode: input.mode });
+    const detail = await queuedAnalysis(req, project, created, input.mode);
     return ok(res, detail, 'Analisis ulang selesai');
   }
 
-  runAnalysis({ analysisId: created.id, mode: input.mode })
-    .catch((error) => console.error('[analysis re-run]', created.id, error.message));
+  queuedAnalysis(req, project, created, input.mode)
+    .catch((error) => {
+      console.error('[analysis re-run]', created.id, error.message);
+      try {
+        getDb().prepare(
+          `UPDATE analysis_results SET status = 'failed', error = ?, completed_at = datetime('now') WHERE id = ?`
+        ).run(error.message, created.id);
+      } catch { /* abaikan */ }
+    });
 
   return ok(res, {
     analysis_id: created.id,

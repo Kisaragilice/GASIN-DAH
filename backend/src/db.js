@@ -180,7 +180,42 @@ CREATE TABLE IF NOT EXISTS suppliers (
   lead_days INTEGER NOT NULL DEFAULT 3
 );
 
+-- Tahap 3: jejak setiap permintaan AI (kuota harian, antrean, monitoring).
+CREATE TABLE IF NOT EXISTS ai_usage (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL,
+  label TEXT,
+  status TEXT NOT NULL DEFAULT 'queued',
+  project_id INTEGER,
+  queued_at TEXT NOT NULL DEFAULT (datetime('now')),
+  started_at TEXT,
+  finished_at TEXT,
+  wait_ms INTEGER,
+  duration_ms INTEGER,
+  tokens_input INTEGER NOT NULL DEFAULT 0,
+  tokens_output INTEGER NOT NULL DEFAULT 0,
+  error TEXT,
+  meta TEXT NOT NULL DEFAULT '{}'
+);
+
+-- Tahap 3: log aktivitas & error sistem untuk dashboard admin.
+CREATE TABLE IF NOT EXISTS system_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  level TEXT NOT NULL DEFAULT 'info',
+  category TEXT NOT NULL DEFAULT 'system',
+  message TEXT NOT NULL,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  request_id TEXT,
+  meta TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_user_time ON ai_usage(user_id, queued_at);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_status ON ai_usage(status, id);
+CREATE INDEX IF NOT EXISTS idx_system_logs_time ON system_logs(id DESC);
+CREATE INDEX IF NOT EXISTS idx_system_logs_level ON system_logs(level, id DESC);
 CREATE INDEX IF NOT EXISTS idx_projects_status ON projects(status);
 CREATE INDEX IF NOT EXISTS idx_analysis_project ON analysis_results(project_id);
 CREATE INDEX IF NOT EXISTS idx_analysis_status ON analysis_results(status);
@@ -301,7 +336,7 @@ function seed(database) {
     const hash = bcrypt.hashSync('demo123', 10);
     const result = database.prepare(
       `INSERT INTO users (name, email, password_hash, student_id, institution, level, is_verified, role)
-       VALUES (?, ?, ?, ?, ?, ?, 1, 'user')`
+       VALUES (?, ?, ?, ?, ?, ?, 1, 'demo')`
     ).run('Ari Ramadhan', 'demo@rumahtumbuh.ai', hash, 'G6401201001', 'IPB University', 'Mahasiswa');
 
     const project = database.prepare(
@@ -318,6 +353,17 @@ function seed(database) {
     database.prepare(
       `INSERT INTO project_steps (project_id, step_number, data) VALUES (?, 1, ?)`
     ).run(project.lastInsertRowid, JSON.stringify({ length: 12, width: 10, location: 'Bogor, Jawa Barat', floors: 2 }));
+  }
+
+  // Migrasi akun demo lama (dibuat sebelum Tahap 3 dengan role 'user').
+  database.prepare(
+    `UPDATE users SET role = 'demo' WHERE lower(email) = 'demo@rumahtumbuh.ai' AND role = 'user'`
+  ).run();
+
+  // Promosikan email admin yang dikonfigurasi lewat ADMIN_EMAILS.
+  if (config.adminEmails.length > 0) {
+    const promote = database.prepare(`UPDATE users SET role = 'admin' WHERE lower(email) = ? AND role != 'admin'`);
+    for (const email of config.adminEmails) promote.run(email);
   }
 }
 

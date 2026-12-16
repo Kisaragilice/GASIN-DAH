@@ -1,0 +1,63 @@
+# Tahap 3 — AI Infrastructure & Admin Monitoring
+
+## Ringkasan
+
+- **Antrean AI** (`backend/src/ai/queue.js`): in-process queue dengan
+  konkurensi default 1 (sesuai GPU 8 GB yang hanya satu generasi serentak),
+  batas antrean `AI_QUEUE_MAX_PENDING` (default 20), timeout tunggu
+  `AI_QUEUE_TIMEOUT_MS` (default 420 s), prioritas `admin > demo > user`,
+  FIFO di dalam prioritas. Error terklasifikasi: `AI_QUEUE_FULL` (503),
+  `AI_QUEUE_TIMEOUT` (504). Setiap permintaan tercatat di tabel `ai_usage`.
+- **Kuota harian per pengguna**: `AI_DAILY_LIMIT_USER` (30),
+  `AI_DAILY_LIMIT_DEMO` (200), `AI_DAILY_LIMIT_ADMIN` (0 = tanpa batas).
+  Melebihi kuota → `429 AI_QUOTA_EXCEEDED`. Endpoint yang dibungkus:
+  `POST /api/orchestrator/:projectId`, `POST /api/specialists/:name`,
+  `POST /api/knowledge/ask`, `POST /api/projects/:id/analyze` dan
+  `/analysis/re-run`.
+- **Peran akun**: `user`, `demo`, `admin`. Akun demo seed ber-role `demo`.
+  Admin dibuat lewat `npm run admin:create -- email "kata-sandi"` dan/atau
+  dipromosikan saat login bila email ada di `ADMIN_EMAILS`.
+  Registrasi publik untuk email demo/admin selalu ditolak (`409`); pesan login
+  tetap generik; `/api/meta/llm` wajib login dan `base_url`/`models` hanya
+  untuk admin; kredensial demo dihapus dari halaman login.
+- **Dashboard admin** `/admin` + API `/api/admin/overview`, `/api/admin/users`,
+  `/api/admin/logs` (authRequired + adminOnly): status server & database,
+  status model/inference/Knowledge Engine, antrean & permintaan aktif,
+  penggunaan AI per pengguna, permintaan terbaru, log error & aktivitas.
+- **Metrik GPU/VRAM/RAM**: hanya ditampilkan bila inference service benar-benar
+  melaporkannya di `/health` (`gpu`, `system`, `queue` dari PyTorch/CUDA dan
+  `/proc/meminfo`). Bila service mati atau nilai tidak tersedia, UI/API
+  menyatakan `available: false` — tidak ada klaim metrik karangan.
+- **Komunikasi AI & timeout**: `LLMError.code` (`AI_TIMEOUT`, `AI_UNREACHABLE`,
+  `AI_NOT_READY`, `AI_HTTP_ERROR`), pesan 503 inference lebih jelas,
+  `LLMClient.inferenceHealth()`, timeout nginx dinaikkan ke 480 s (di atas
+  timeout antrean/orchestrator), timeout klien orchestrator 450 s.
+- **UI**: panel orchestrator kini mendukung pilihan tahap (`auto`, `all`,
+  `stages`), panel "Panggil specialist langsung" di halaman AI Agents
+  (`POST /api/specialists/:name`), kuota AI harian di sidebar, dan halaman
+  `/admin` untuk admin.
+- **Docker Compose**: root `docker-compose.yml` kini menjalankan `web`,
+  `backend`, dan `inference` bersama dalam satu perintah
+  (`docker compose --env-file .env.docker.example up -d --build`).
+  Backend memanggil inference lewat network internal (`http://inference:5000/v1`),
+  port inference tidak dipublikasikan ke host. `inference/docker-compose.yml`
+  tetap ada untuk menjalankan inference saja (jangan bersamaan di GPU yang sama).
+
+## Pengujian
+
+- `cd backend && npm test` — 198/198 lulus (termasuk 8 test Tahap 3 di
+  `backend/tests/tahap3.test.js`: antrean, kuota, privilege admin/demo/user,
+  privasi akun, dashboard admin, log, klasifikasi timeout/503 LLM).
+- `cd frontend && npm run check` — typecheck + build lulus.
+- `docker compose --env-file .env.docker.example config -q` — konfigurasi valid.
+- Endpoint monitoring tidak pernah mengembalikan `password_hash`, path
+  filesystem model, atau data pengguna lain ke non-admin.
+
+## Catatan operasional
+
+- Antrean bersifat in-process: jika backend dijalankan lebih dari satu replika,
+  antrean dan batas konkurensi perlu dipindah ke store bersama (mis. Redis).
+- Kuota dihitung per hari UTC dari tabel `ai_usage` (status != `cancelled`).
+- Inference `use_kernels=False` tetap wajib untuk RX 6600 XT (gfx1032).
+- Untuk membuat admin: `cd backend && npm run admin:create -- admin@domain "password-panjang"`,
+  lalu tambahkan email ke `ADMIN_EMAILS` bila ingin promosi otomatis saat login.

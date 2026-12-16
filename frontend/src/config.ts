@@ -24,4 +24,6 @@ export const REQUEST_TIMEOUT_MS = Number(runtime.REQUEST_TIMEOUT_MS) || 60000;
  * 4 specialist × ±25 s di GPU 8 GB. Batas 60 s bawaan akan memutus request
  * yang sebenarnya sehat, jadi jalur ini punya timeout sendiri.
  */
-export const ORCHESTRATOR_TIMEOUT_MS = 420000;
+// Sedikit di atas AI_QUEUE_TIMEOUT_MS (420 s) agar pesan timeout antrean dari
+// server diterima klien sebelum fetch dibatalkan.
+export const ORCHESTRATOR_TIMEOUT_MS = 450000;

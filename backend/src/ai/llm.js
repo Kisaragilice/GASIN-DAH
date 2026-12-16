@@ -2,12 +2,13 @@ import { config } from '../config.js';
 
 /** Error khusus LLM agar orchestrator bisa fallback tanpa menelan bug lain. */
 export class LLMError extends Error {
-  constructor(message, { status, cause, body } = {}) {
+  constructor(message, { status, cause, body, code } = {}) {
     super(message);
     this.name = 'LLMError';
     this.status = status;
     this.cause = cause;
     this.body = body;
+    this.code = code || (status === 503 ? 'AI_NOT_READY' : status ? 'AI_HTTP_ERROR' : 'AI_UNAVAILABLE');
   }
 }
 
@@ -49,11 +50,12 @@ export class LLMClient {
     } catch (error) {
       // Timeout harus terbaca sebagai timeout, bukan "gagal menghubungi".
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      const limit = Math.round((timeoutMs ?? this.timeoutMs) / 1000);
       throw new LLMError(
         timedOut
-          ? `AI server tidak merespons dalam ${Math.round((timeoutMs ?? this.timeoutMs) / 1000)} detik (timeout)`
+          ? `AI server tidak merespons dalam ${limit} detik (timeout)`
           : `Gagal menghubungi AI server: ${error.message}`,
-        { cause: error },
+        { cause: error, code: timedOut ? 'AI_TIMEOUT' : 'AI_UNREACHABLE' },
       );
     }
 
@@ -66,14 +68,70 @@ export class LLMClient {
     }
 
     if (!response.ok) {
-      const detail = json?.error?.message || json?.message || text.slice(0, 300);
-      throw new LLMError(`AI server menolak permintaan (${response.status}): ${detail}`, {
+      const detail = json?.detail || json?.error?.message || json?.message || text.slice(0, 300);
+      const message = response.status === 503
+        ? `AI server belum siap (503): ${detail}`
+        : `AI server menolak permintaan (${response.status}): ${detail}`;
+      throw new LLMError(message, {
         status: response.status,
         body: json,
+        code: response.status === 503 ? 'AI_NOT_READY' : 'AI_HTTP_ERROR',
       });
     }
 
     return json;
+  }
+
+  /** Akar layanan inference (tanpa sufiks /v1) untuk endpoint /health. */
+  inferenceBase() {
+    return this.baseUrl.replace(/\/v1\/?$/i, '');
+  }
+
+  /**
+   * Metrik inference service (model, GPU/VRAM/RAM bila benar-benar tersedia,
+   * antrean generasi). Tidak pernah mengarang: bila service tidak menjawab
+   * atau field tidak ada, nilainya null / available:false.
+   */
+  async inferenceHealth({ timeoutMs = 3000 } = {}) {
+    if (!this.configured) {
+      return { reachable: false, available: false, error: 'Belum dikonfigurasi' };
+    }
+    try {
+      const response = await fetch(`${this.inferenceBase()}/health`, {
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const text = await response.text();
+      let body = null;
+      try { body = text ? JSON.parse(text) : null; } catch { body = null; }
+      if (!response.ok || !body) {
+        return { reachable: false, available: false, error: `Health inference HTTP ${response.status}` };
+      }
+      return {
+        reachable: true,
+        available: body.status === 'ready',
+        status: body.status ?? 'unknown',
+        model: body.model ?? null,
+        loaded_at: body.loaded_at ?? null,
+        load_seconds: body.load_seconds ?? null,
+        requests: body.requests ?? null,
+        errors: body.errors ?? null,
+        last_error: body.last_error ?? null,
+        max_new_tokens: body.max_new_tokens ?? null,
+        max_prompt_tokens: body.max_prompt_tokens ?? null,
+        cuda: body.cuda ?? null,
+        device: body.device ?? null,
+        gpu: body.gpu ?? null,
+        system: body.system ?? null,
+        queue: body.queue ?? null,
+      };
+    } catch (error) {
+      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      return {
+        reachable: false,
+        available: false,
+        error: timedOut ? 'Health inference timeout' : error.message,
+      };
+    }
   }
 
   async models() {

@@ -106,6 +106,22 @@ export function mountOrchestrator(
           <textarea name="message" rows="2" maxlength="2000"
             placeholder="Contoh: berapa RAB rumah ini dan periksa konsistensinya?"></textarea>
         </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Pilihan tahap</span>
+            <select name="stage_mode" data-orch-stage-mode>
+              <option value="auto">Otomatis dari permintaan</option>
+              <option value="all">Jalankan semua tahap</option>
+              <option value="custom">Pilih tahap sendiri</option>
+            </select>
+          </label>
+          <div class="field" data-orch-stage-picks hidden>
+            <span>Tahap yang dijalankan</span>
+            <div class="orch-quick">
+              ${STAGE_ORDER.map((stage) => `<label class="check"><input type="checkbox" name="stage" value="${stage}"> <span>${escapeHtml(STAGE_LABEL[stage])}</span></label>`).join('')}
+            </div>
+          </div>
+        </div>
         <div class="orch-actions">
           <div class="orch-quick">
             ${QUICK_PROMPTS.map((prompt) => `<button class="chip" type="button" data-orch-quick="${escapeHtml(prompt.message)}">${escapeHtml(prompt.label)}</button>`).join('')}
@@ -132,6 +148,11 @@ export function mountOrchestrator(
   const convPill = qs('[data-orch-conv]', host)!;
   const runButton = qs<HTMLButtonElement>('[data-orch-run]', host)!;
   const messageInput = qs<HTMLTextAreaElement>('textarea[name="message"]', host)!;
+  const stageMode = qs<HTMLSelectElement>('[data-orch-stage-mode]', host)!;
+  const stagePicks = qs<HTMLElement>('[data-orch-stage-picks]', host)!;
+  stageMode.addEventListener('change', () => {
+    stagePicks.hidden = stageMode.value !== 'custom';
+  });
 
   function setBusy(next: boolean): void {
     busy = next;
@@ -289,7 +310,11 @@ export function mountOrchestrator(
     const code = error instanceof ApiError ? error.code : '';
     const hint = code === 'KNOWLEDGE_NOT_READY'
       ? 'Indeks pengetahuan belum dibangun di server.'
-      : (code === 'NO_STAGES' ? 'Tidak ada tahap yang cocok dengan permintaan.' : '');
+      : code === 'NO_STAGES' ? 'Tidak ada tahap yang cocok dengan permintaan.'
+        : code === 'AI_QUOTA_EXCEEDED' ? 'Kuota AI harian habis. Coba lagi setelah tengah malam UTC atau besok.'
+          : code === 'AI_QUEUE_FULL' ? 'Antrean AI sedang penuh; tunggu permintaan lain selesai.'
+            : code === 'AI_QUEUE_TIMEOUT' ? 'Permintaan menunggu terlalu lama di antrean.'
+              : '';
     output.innerHTML = `<div class="orch-result">${errorState(message)}
       ${hint ? `<p class="muted">${escapeHtml(hint)}</p>` : ''}
       <p class="muted small">Hasil analisis sebelumnya tidak terpengaruh.</p></div>`;
@@ -305,6 +330,16 @@ export function mountOrchestrator(
       return;
     }
 
+    let stages: SpecialistStage[] | undefined;
+    if (stageMode.value === 'custom') {
+      stages = qsa<HTMLInputElement>('input[name="stage"]:checked', host)
+        .map((input) => input.value as SpecialistStage);
+      if (stages.length === 0) {
+        toast('Pilih minimal satu tahap atau gunakan mode otomatis.', 'warning');
+        return;
+      }
+    }
+
     setBusy(true);
     conversationId = nextConversation ?? conversationId;
     output.innerHTML = `<div class="orch-loading">${skeleton(3)}<p class="muted">Menjalankan specialist…</p></div>`;
@@ -312,6 +347,8 @@ export function mountOrchestrator(
     try {
       const result = await api.runOrchestrator(projectId, {
         message: message.trim(),
+        ...(stageMode.value === 'all' ? { run_all: true } : {}),
+        ...(stages ? { stages } : {}),
         ...(conversationId ? { conversation_id: conversationId } : {}),
         narrate: qs<HTMLInputElement>('input[name="narrate"]', host)?.checked ?? false,
       });

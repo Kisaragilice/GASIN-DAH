@@ -4,6 +4,7 @@ import { ApiError, ok, wrap } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
 import { getKnowledgeEngine } from '../knowledge/retrieve.js';
 import { getSpecialist, listSpecialists, SPECIALIST_STATUS } from '../ai/specialists/index.js';
+import { runQueuedAi } from '../ai/queue.js';
 
 /**
  * Fase 4 — API empat specialist.
@@ -68,7 +69,13 @@ router.post('/:name', authRequired, wrap(async (req, res) => {
   }
 
   try {
-    const result = await specialist.run({ input, db, narrate });
+    const result = await runQueuedAi({
+      user: req.user,
+      kind: 'specialist',
+      label: specialist.name,
+      meta: { narrate },
+      run: () => specialist.run({ input, db, narrate }),
+    });
     return ok(res, result, `Hasil ${specialist.label}`);
   } catch (error) {
     throw toApiError(error);

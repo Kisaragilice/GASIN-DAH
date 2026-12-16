@@ -35,6 +35,10 @@ export const config = {
   appOrigin: process.env.APP_ORIGIN || '*',
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  // Email admin bootstrap (dipisah koma). Akun yang mendaftar/masuk dengan
+  // email ini dipromosikan menjadi admin; tidak pernah terekspos ke publik.
+  adminEmails: (process.env.ADMIN_EMAILS || '')
+    .split(',').map((value) => value.trim().toLowerCase()).filter(Boolean),
   databasePath: process.env.DATABASE_PATH || path.join(backendRoot, 'data', 'rumah-tumbuh.db'),
   uploadDir: process.env.UPLOAD_DIR || path.join(backendRoot, 'uploads'),
   uploadMaxBytes: num(process.env.UPLOAD_MAX_BYTES, 10 * 1024 * 1024),
@@ -76,6 +80,17 @@ export const config = {
     mode: process.env.AGENT_MODE || 'auto', // auto | deterministic
     costInputPer1M: num(process.env.AI_COST_INPUT_PER_1M, 0),
     costOutputPer1M: num(process.env.AI_COST_OUTPUT_PER_1M, 0),
+
+    // Tahap 3 — antrean & kuota AI per pengguna.
+    // Satu GPU 8 GB hanya sanggup satu generasi sekaligus, jadi antrean
+    // default menjalankan 1 permintaan dan menahan sisanya.
+    queueConcurrency: Math.max(1, num(process.env.AI_QUEUE_CONCURRENCY, 1)),
+    queueMaxPending: Math.max(0, num(process.env.AI_QUEUE_MAX_PENDING, 20)),
+    queueTimeoutMs: num(process.env.AI_QUEUE_TIMEOUT_MS, 420000),
+    // Batas permintaan AI per pengguna per hari (waktu UTC). 0 = tanpa batas.
+    dailyLimitUser: Math.max(0, num(process.env.AI_DAILY_LIMIT_USER, 30)),
+    dailyLimitDemo: Math.max(0, num(process.env.AI_DAILY_LIMIT_DEMO, 200)),
+    dailyLimitAdmin: Math.max(0, num(process.env.AI_DAILY_LIMIT_ADMIN, 0)),
   },
 };
 

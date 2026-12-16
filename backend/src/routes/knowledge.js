@@ -8,6 +8,7 @@ import {
 import { listCategories, searchItems } from '../knowledge/store.js';
 import { LLMError } from '../ai/llm.js';
 import { RagChatService, resolveCategories } from '../ai/rag.js';
+import { runQueuedAi } from '../ai/queue.js';
 
 const router = Router();
 
@@ -162,7 +163,13 @@ router.post('/ask', wrap(async (req, res) => {
   const engine = await engineOrThrow(); // 503 bila indeks belum siap
   const service = new RagChatService({});
   try {
-    const completion = await service.ask(input);
+    const completion = await runQueuedAi({
+      user: req.user,
+      kind: 'knowledge_ask',
+      label: input.query.slice(0, 120),
+      meta: { intent: input.intent || null },
+      run: () => service.ask(input),
+    });
     return ok(res, completion, 'Jawaban RAG');
   } catch (error) {
     if (!(error instanceof LLMError)) throw error;

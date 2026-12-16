@@ -45,8 +45,11 @@ MODEL_ID = os.environ.get("MODEL_ID", "qwen3.5-4b-pupr-lora")
 # fallback referensi (causal-conv1d / flash-linear-attention tidak ada di
 # gfx1032) berarti request paralelit akan tworsting VRAM dan saling memperlambat.
 GENERATE_LOCK = threading.Lock()
+QUEUE_LOCK = threading.Lock()
 
 _state = {
+    "queue_active": 0,
+    "queue_waiting": 0,
     "status": "loading",       # loading | ready | error
     "detail": None,
     "loaded_at": None,
@@ -62,6 +65,48 @@ tokenizer = None
 
 def log(msg: str) -> None:
     print(f"[inference] {msg}", flush=True)
+
+
+def read_meminfo_gb() -> dict | None:
+    """Baca RAM host dari /proc/meminfo; None bila tidak tersedia (bukan Linux)."""
+    try:
+        values = {}
+        with open("/proc/meminfo", encoding="utf-8") as handle:
+            for line in handle:
+                key, _, rest = line.partition(":")
+                parts = rest.split()
+                if parts:
+                    values[key] = int(parts[0])  # kB
+        total = values.get("MemTotal")
+        available = values.get("MemAvailable", values.get("MemFree"))
+        if total is None:
+            return None
+        return {
+            "ram_total_gb": round(total / 1024 / 1024, 2),
+            "ram_available_gb": round(available / 1024 / 1024, 2) if available is not None else None,
+            "cpu_count": os.cpu_count(),
+            "source": "proc_meminfo",
+        }
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def gpu_metrics() -> dict | None:
+    """Metrik GPU nyata dari PyTorch ROCm/CUDA. None bila GPU tidak tersedia."""
+    try:
+        if not torch.cuda.is_available():
+            return None
+        props = torch.cuda.get_device_properties(0)
+        return {
+            "name": torch.cuda.get_device_name(0),
+            "vram_allocated_gb": round(torch.cuda.memory_allocated(0) / 1e9, 2),
+            "vram_reserved_gb": round(torch.cuda.memory_reserved(0) / 1e9, 2),
+            "vram_total_gb": round(props.total_memory / 1e9, 2),
+            "torch": torch.__version__,
+            "source": "torch.cuda",
+        }
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def load_model() -> None:
@@ -173,6 +218,14 @@ def health():
         "max_prompt_tokens": MAX_PROMPT_TOKENS,
         "cuda": torch.cuda.is_available(),
         "device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+        # Metrik nyata; null bila sumbernya tidak tersedia (tidak pernah dikarang).
+        "gpu": gpu_metrics(),
+        "system": read_meminfo_gb(),
+        "queue": {
+            "active": _state["queue_active"],
+            "waiting": _state["queue_waiting"],
+            "concurrency": 1,
+        },
     }
     # /health selalu 200 (pola Docker healthcheck); status internal di body.
     return JSONResponse(status_code=200, content=body)
@@ -220,7 +273,15 @@ def chat(request: Request, body: ChatRequest):
 
     max_new = min(body.max_tokens or MAX_NEW_TOKENS, MAX_NEW_TOKENS)
     t0 = time.time()
-    with GENERATE_LOCK:
+    with QUEUE_LOCK:
+        _state["queue_waiting"] += 1
+    try:
+        GENERATE_LOCK.acquire()
+    finally:
+        with QUEUE_LOCK:
+            _state["queue_waiting"] = max(0, _state["queue_waiting"] - 1)
+            _state["queue_active"] += 1
+    try:
         with torch.inference_mode():
             generated = model.generate(
                 **inputs,
@@ -231,6 +292,10 @@ def chat(request: Request, body: ChatRequest):
                 pad_token_id=tokenizer.pad_token_id,
                 eos_token_id=tokenizer.eos_token_id,
             )
+    finally:
+        with QUEUE_LOCK:
+            _state["queue_active"] = max(0, _state["queue_active"] - 1)
+        GENERATE_LOCK.release()
     completion = tokenizer.decode(generated[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
     prompt_tokens = int(inputs["input_ids"].shape[1])
     completion_tokens = int(generated.shape[1] - inputs["input_ids"].shape[1])

@@ -1,6 +1,6 @@
 /** Tipe data bersama untuk seluruh frontend. */
 
-export type Role = 'user' | 'admin';
+export type Role = 'user' | 'demo' | 'admin';
 
 export interface User {
   id: number;
@@ -519,7 +519,7 @@ export interface HealthResponse {
 }
 
 export interface LlmMeta {
-  base_url: string;
+  base_url?: string;
   model: string;
   temperature: number;
   max_tokens: number;
@@ -530,6 +530,230 @@ export interface LlmMeta {
   latency_ms?: number;
   error?: string;
   models?: string[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Tahap 3 — kuota AI, admin monitoring                                */
+/* ------------------------------------------------------------------ */
+
+export interface AiQuota {
+  user_id: number;
+  role: Role;
+  limit: number;
+  used: number;
+  remaining: number | null;
+  unlimited: boolean;
+  tokens_input: number;
+  tokens_output: number;
+  window: string;
+  reset_at: string;
+}
+
+export interface AiUsageRecord {
+  id: number;
+  kind: string;
+  label: string | null;
+  status: string;
+  queued_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  wait_ms: number | null;
+  duration_ms: number | null;
+  tokens_input: number;
+  tokens_output: number;
+  error: string | null;
+}
+
+export interface AiUsageResponse {
+  quota: AiQuota;
+  queue: { active: number; pending: number; max_pending: number; concurrency: number };
+  recent: AiUsageRecord[];
+}
+
+export interface AdminLogEntry {
+  id: number;
+  level: string;
+  category: string;
+  message: string;
+  user_id: number | null;
+  user_name?: string | null;
+  user_role?: string | null;
+  request_id?: string | null;
+  meta: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AdminOverview {
+  timestamp: string;
+  server: {
+    status: string;
+    uptime_s: number;
+    node: string;
+    platform: string;
+    env: string;
+    cpu_count: number;
+    load_avg: Array<number | null>;
+    memory: {
+      process_rss_mb: number | null;
+      heap_used_mb: number | null;
+      heap_total_mb: number | null;
+      system_total_mb: number | null;
+      system_free_mb: number | null;
+    };
+  };
+  database: {
+    status: string;
+    counts?: Record<string, number>;
+    error?: string;
+  };
+  ai: {
+    model: {
+      configured: boolean;
+      reachable: boolean;
+      model?: string;
+      model_available?: boolean;
+      models?: string[];
+      error?: string;
+    };
+    inference: {
+      reachable: boolean;
+      available: boolean;
+      status?: string;
+      model?: string | null;
+      loaded_at?: string | null;
+      load_seconds?: number | null;
+      requests?: number | null;
+      errors?: number | null;
+      last_error?: string | null;
+      max_new_tokens?: number | null;
+      max_prompt_tokens?: number | null;
+      cuda?: boolean | null;
+      device?: string | null;
+      gpu?: { available?: boolean; name?: string; vram_allocated_gb?: number; vram_reserved_gb?: number; vram_total_gb?: number; torch?: string; source?: string } | null;
+      system?: { available?: boolean; ram_total_gb?: number; ram_available_gb?: number; cpu_count?: number } | null;
+      queue?: { active?: number; waiting?: number; concurrency?: number } | null;
+      error?: string;
+    };
+    knowledge: { ready: boolean; documents?: number; provider?: string; model?: string; indexed_at?: string | null; error?: string };
+    gpu: {
+      available: boolean;
+      source?: string;
+      note?: string;
+      name?: string;
+      vram_allocated_gb?: number;
+      vram_reserved_gb?: number;
+      vram_total_gb?: number;
+      torch?: string;
+    };
+    system_memory: {
+      available: boolean;
+      source?: string;
+      note?: string;
+      ram_total_gb?: number;
+      ram_available_gb?: number;
+      cpu_count?: number;
+    };
+  };
+  queue: {
+    concurrency: number;
+    active: number;
+    pending: number;
+    max_pending: number;
+    active_requests: Array<{
+      id: number;
+      user_id: number;
+      role: string;
+      kind: string;
+      label: string | null;
+      project_id: number | null;
+      started_at: string;
+      elapsed_ms: number;
+    }>;
+    pending_summary: Array<{
+      id: number | null;
+      user_id: number;
+      role: string;
+      kind: string;
+      waiting_ms: number;
+    }>;
+    totals: { completed: number; failed: number; rejected: number; timed_out: number };
+    timeout_ms: number;
+  };
+  recent_requests: Array<{
+    id: number;
+    user_id: number | null;
+    user_name?: string | null;
+    user_role?: string | null;
+    kind: string;
+    label: string | null;
+    status: string;
+    project_id: number | null;
+    queued_at: string;
+    started_at: string | null;
+    finished_at: string | null;
+    wait_ms: number | null;
+    duration_ms: number | null;
+    tokens_input: number;
+    tokens_output: number;
+    error: string | null;
+  }>;
+  usage_per_user: Array<{
+    user_id: number;
+    name: string;
+    email: string;
+    role: string;
+    used_today: number;
+    completed_today: number;
+    failed_today: number;
+    tokens_input: number;
+    tokens_output: number;
+    last_request_at: string | null;
+  }>;
+  recent_errors: AdminLogEntry[];
+  recent_activity: AdminLogEntry[];
+}
+
+export interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  level: string | null;
+  institution: string | null;
+  student_id: string | null;
+  is_verified: boolean;
+  created_at: string;
+  ai_requests_total: number;
+  ai_requests_today: number;
+  last_ai_at: string | null;
+}
+
+export interface AdminLogsResponse {
+  items: AdminLogEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface SpecialistCallResult {
+  agent: string;
+  status: string;
+  summary: string;
+  result: Record<string, unknown>;
+  assumptions: string[];
+  missing_information: string[];
+  warnings: string[];
+  sources: Array<{ kind: string; id?: string | null; label?: string | null }>;
+  next_actions: string[];
+  calculations: Array<Record<string, unknown>>;
+  narration: string | null;
+  llm: Record<string, unknown>;
+}
+
+export interface OrchestratorMeta {
+  pipeline: SpecialistStage[];
+  stages: Array<{ stage: SpecialistStage; depends_on: SpecialistStage[] }>;
+  note: string;
 }
 
 export interface AgentMeta {
