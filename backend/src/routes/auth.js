@@ -30,6 +30,23 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+/**
+ * Ganti kata sandi (Tahap 4). Validasi keamanan:
+ * - minimal 8 karakter, wajib huruf + angka (atau karakter khusus),
+ * - tidak sama dengan kata sandi lama,
+ * - konfirmasi harus sama persis.
+ */
+const changePasswordSchema = z.object({
+  current_password: z.string().min(1),
+  new_password: z.string().min(8).max(128)
+    .regex(/[A-Za-z]/, 'Kata sandi baru harus mengandung huruf')
+    .regex(/[0-9!@#$%^&*()_+\-=[\]{};:"\\|,.<>/?`~]/, 'Kata sandi baru harus mengandung angka atau karakter khusus'),
+  confirm_password: z.string(),
+}).refine((input) => input.new_password === input.confirm_password, {
+  message: 'Konfirmasi kata sandi tidak cocok',
+  path: ['confirm_password'],
+});
+
 const profileSchema = z.object({
   name: z.string().min(2).max(255).optional(),
   institution: z.string().max(255).optional(),
@@ -92,6 +109,26 @@ router.put('/profile', authRequired, wrap(async (req, res) => {
   getDb().prepare(`UPDATE users SET ${setSql} WHERE id = ?`).run(...fields.map(([, value]) => value), req.user.id);
   const user = getDb().prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   return ok(res, publicUser(user), 'Profil diperbarui');
+}));
+
+router.post('/password', authRequired, wrap(async (req, res) => {
+  const input = validate(changePasswordSchema, req.body);
+  const user = getDb().prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (!user) throw new ApiError(404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan');
+
+  if (!(await bcrypt.compare(input.current_password, user.password_hash))) {
+    // 422 (bukan 401): ini kegagalan validasi, bukan sesi tidak valid. Klien
+    // frontend menghapus sesi pada respons 401 dan akan mengusir pengguna
+    // saat hanya kata sandi lama yang salah.
+    throw new ApiError(422, 'INVALID_PASSWORD', 'Kata sandi saat ini salah');
+  }
+  if (input.current_password === input.new_password) {
+    throw new ApiError(422, 'SAME_PASSWORD', 'Kata sandi baru tidak boleh sama dengan kata sandi saat ini');
+  }
+
+  const hash = await bcrypt.hash(input.new_password, 10);
+  getDb().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
+  return ok(res, null, 'Kata sandi diperbarui');
 }));
 
 router.post('/verify-status', authRequired, wrap(async (req, res) => {

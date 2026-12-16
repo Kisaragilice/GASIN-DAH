@@ -1,7 +1,8 @@
 import { api } from '../api.js';
 import type { RouteInfo } from '../router.js';
 import { navigate } from '../router.js';
-import { escapeHtml, icon, qs, qsa, setBusy, toast } from '../utils.js';
+import { escapeHtml, icon, prefersReducedMotion, qs, qsa, setBusy, toast } from '../utils.js';
+import { onRouteCleanup } from '../lifecycle.js';
 import { brandMarkup } from '../components/brand.js';
 
 type Tab = 'login' | 'register';
@@ -21,28 +22,28 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
           ${brandMarkup({ tone: 'dark', size: 'lg', label: 'Rumah Tumbuh', subtitle: 'AI Workspace' })}
         </div>
         <div class="auth-brand-body">
-          <p class="eyebrow">Perencanaan rumah berbasis agen</p>
-          <h1>Bangun fondasi rumah yang <em>tumbuh</em> bersama data.</h1>
-          <p>Empat agen AI bekerja bersama untuk zonasi, RAB, efisiensi anggaran, dan quality assurance. Keputusan kritis tetap di tanganmu.</p>
+          <p class="eyebrow" data-auth-anim>Perencanaan rumah berbasis agen</p>
+          <h1 data-auth-anim>Bangun fondasi rumah yang <em>tumbuh</em> bersama data.</h1>
+          <p data-auth-anim>Empat agen AI bekerja bersama untuk zonasi, RAB, efisiensi anggaran, dan quality assurance. Keputusan kritis tetap di tanganmu.</p>
           <ul class="auth-points">
-            <li>${icon('i-check-circle')} Analisis lahan &amp; zonasi</li>
-            <li>${icon('i-check-circle')} RAB detail dan optimasi biaya</li>
-            <li>${icon('i-check-circle')} Approval human-in-the-loop</li>
+            <li data-auth-anim>${icon('i-check-circle')} Analisis lahan &amp; zonasi</li>
+            <li data-auth-anim>${icon('i-check-circle')} RAB detail, optimasi biaya, dan denah 2D/3D</li>
+            <li data-auth-anim>${icon('i-check-circle')} Approval human-in-the-loop</li>
           </ul>
         </div>
         <p class="auth-brand-foot">© 2026 Rumah Tumbuh AI · Tech League</p>
       </section>
 
       <section class="auth-panel">
-        <div class="auth-card">
+        <div class="auth-card" data-auth-card>
           <header>
             <h2 id="auth-heading">Masuk ke workspace</h2>
             <p id="auth-lead">Kelola proyek dan jalankan analisis 4 agen.</p>
           </header>
 
           <div class="segmented" role="tablist" aria-label="Mode autentikasi">
-            <button type="button" role="tab" data-auth-tab="login" class="active" aria-selected="true">Masuk</button>
-            <button type="button" role="tab" data-auth-tab="register" aria-selected="false">Daftar</button>
+            <button type="button" role="tab" class="seg active" data-auth-tab="login" aria-selected="true">Masuk</button>
+            <button type="button" role="tab" class="seg" data-auth-tab="register" aria-selected="false">Daftar</button>
           </div>
 
           <form id="auth-form" class="form-stack" novalidate>
@@ -56,7 +57,10 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
             </label>
             <label class="field">
               <span>Kata sandi</span>
-              <input type="password" name="password" autocomplete="current-password" minlength="6" required>
+              <span class="password-wrap">
+                <input type="password" name="password" autocomplete="current-password" minlength="6" required>
+                <button type="button" class="password-toggle" data-toggle-password aria-label="Tampilkan kata sandi" aria-pressed="false">${icon('i-eye')}</button>
+              </span>
             </label>
             <div class="field-row" id="field-register-extra" hidden>
               <label class="field"><span>Institusi</span><input type="text" name="institution" autocomplete="organization" placeholder="Kampus / sekolah"></label>
@@ -73,6 +77,9 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
             <button class="btn btn-primary btn-block" type="submit" id="auth-submit">${icon('i-arrow-right')} Masuk</button>
           </form>
 
+          <div class="auth-divider" aria-hidden="true"><span>atau</span></div>
+          <a class="btn btn-ghost btn-block" href="/">${icon('i-chev-left')} Pelajari Rumah Tumbuh AI</a>
+
           <p class="auth-api">Terhubung ke <code>${escapeHtml(api.base)}</code></p>
         </div>
       </section>
@@ -80,7 +87,34 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
 
   applyTab(container, tab);
   bindLogin(container, route);
+  animateAuth(container);
 }
+
+/**
+ * Animasi masuk halaman auth (Tahap 4). GSAP hanya transform/opacity,
+ * Cleanup via onRouteCleanup; tanpa GSAP atau saat reduced-motion konten
+ * langsung terlihat.
+ */
+function animateAuth(container: HTMLElement): void {
+  const cleanup = onRouteCleanup(() => {
+    if (authContext) { authContext.revert(); authContext = null; }
+  });
+  const engine = window.gsap;
+  const items = qsa<HTMLElement>('[data-auth-anim]', container);
+  const card = qs<HTMLElement>('[data-auth-card]', container);
+  if (!engine || prefersReducedMotion() || (!items.length && !card)) { cleanup(); return; }
+
+  authContext = engine.context(() => {
+    if (items.length) {
+      engine.from(items, { opacity: 0, y: 16, duration: 0.5, ease: 'power3.out', stagger: 0.07, clearProps: 'opacity,transform' });
+    }
+    if (card) {
+      engine.from(card, { opacity: 0, y: 22, scale: 0.985, duration: 0.55, ease: 'power3.out', clearProps: 'opacity,transform' });
+    }
+  }, container);
+}
+
+let authContext: GsapContext | null = null;
 
 function applyTab(container: HTMLElement, next: Tab): void {
   tab = next;
@@ -123,6 +157,19 @@ function nextTarget(route: RouteInfo): string {
 function bindLogin(container: HTMLElement, route: RouteInfo): void {
   qsa('[data-auth-tab]', container).forEach((button) => {
     button.addEventListener('click', () => applyTab(container, button.getAttribute('data-auth-tab') as Tab));
+  });
+
+  qsa<HTMLButtonElement>('[data-toggle-password]', container).forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = button.parentElement?.querySelector<HTMLInputElement>('input');
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.setAttribute('aria-pressed', String(show));
+      button.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+      button.innerHTML = icon(show ? 'i-eye-off' : 'i-eye');
+      input.focus();
+    });
   });
 
   const form = qs<HTMLFormElement>('#auth-form', container);

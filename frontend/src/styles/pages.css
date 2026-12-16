@@ -440,6 +440,27 @@
 .auth-card .btn-block { width: 100%; }
 .auth-api { margin-top: 16px; font-size: .72rem; color: var(--muted-2); text-align: center; }
 .auth-api code { background: none; padding: 0; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--muted-2); font-size: .74rem; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* Toggle tampil/sembunyikan kata sandi (login + pengaturan). */
+.password-wrap { position: relative; display: block; }
+.password-wrap input { padding-right: 42px; }
+.password-toggle {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border: 0; border-radius: 8px;
+  background: none; color: var(--muted); cursor: pointer;
+}
+.password-toggle:hover { background: var(--canvas); color: var(--text); }
+.password-toggle .icon { width: 17px; height: 17px; }
+
+.password-rules { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 4px; padding: 0; list-style: none; }
+.password-rules li {
+  font-size: .72rem; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px;
+}
+.password-rules li.ok { color: var(--success); border-color: var(--success); background: var(--success-soft); }
 
 /* =========================================================
    Dashboard — Control room proyek
@@ -743,3 +764,72 @@
 }
 .orch-narration-label .icon { width: 13px; height: 13px; }
 .orch-narration p:last-child { margin-top: 3px; font-size: .82rem; line-height: 1.55; color: var(--text); }
+
+/* =========================================================
+   Tahap 4 — Tab Denah & visualisasi 3D
+   ========================================================= */
+
+.floorplan-wrap { display: block; }
+.fp-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.fp-floors { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-floor-btn {
+  height: 34px; padding: 0 13px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); color: var(--muted);
+  font-size: .78rem; font-weight: 600; cursor: pointer;
+  transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
+}
+.fp-floor-btn:hover { border-color: var(--cat-yellow); color: var(--text); }
+.fp-floor-btn.active { background: var(--cat-black); border-color: var(--cat-black); color: #fff; }
+.fp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fp-hint { display: flex; align-items: center; gap: 7px; font-size: .78rem; color: var(--muted); margin: 0 0 10px; }
+.fp-hint .icon { width: 15px; height: 15px; color: var(--cat-yellow-strong); }
+
+.fp-stage { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr); gap: 16px; align-items: start; }
+.fp-plan-wrap {
+  position: relative;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 24px, rgba(17,17,17,.045) 24px 25px),
+    repeating-linear-gradient(90deg, transparent 0 24px, rgba(17,17,17,.045) 24px 25px),
+    var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  min-width: 0;
+}
+.fp-svg { display: block; width: 100%; height: auto; }
+.fp-svg .fp-room-label { font-size: .52px; font-weight: 700; fill: var(--text); pointer-events: none; }
+.fp-svg .fp-room-dim { font-size: .4px; fill: var(--muted); pointer-events: none; }
+.fp-svg .fp-dim { font-size: .45px; font-weight: 600; fill: var(--muted); }
+.fp-svg.editing .fp-room { cursor: grab; }
+.fp-svg.editing .fp-room:active { cursor: grabbing; }
+.fp-svg.editing .fp-room:hover rect { stroke-width: .12; }
+.fp-grip { fill: var(--cat-yellow); stroke: var(--cat-black); stroke-width: .05; cursor: nwse-resize; }
+.fp-scale-note { margin-top: 8px; font-size: .7rem; color: var(--muted-2); }
+
+.fp-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.fp-legend { font-size: .76rem; color: var(--muted); }
+.fp-legend strong { display: block; margin-bottom: 6px; color: var(--text); font-size: .78rem; }
+.fp-legend-grid { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.fp-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.fp-legend-item i { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
+
+.fp-room-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.fp-room-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+.fp-room-row input, .fp-room-row select { height: 34px; font-size: .78rem; }
+.fp-save-row { display: flex; flex-direction: column; gap: 8px; }
+
+.fp-viewer { margin-top: 16px; }
+.fp-viewer-status { display: flex; align-items: center; gap: 10px; padding: 18px; color: var(--muted); font-size: .82rem; }
+.fp-3d-canvas { display: block; width: 100%; height: 440px; border-radius: var(--radius-lg); border: 1px solid var(--line); touch-action: none; cursor: grab; }
+.fp-3d-canvas:active { cursor: grabbing; }
+.fp-3d-help {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+  margin-top: 8px; font-size: .72rem; color: var(--muted-2);
+}
+.fp-3d-help span { display: inline-flex; align-items: center; gap: 6px; }
+.fp-3d-help .icon { width: 14px; height: 14px; color: var(--cat-yellow-strong); }
+
+@media (max-width: 980px) {
+  .fp-stage { grid-template-columns: 1fr; }
+  .fp-3d-canvas { height: 340px; }
+}

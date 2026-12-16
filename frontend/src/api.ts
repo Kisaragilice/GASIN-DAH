@@ -11,6 +11,8 @@ import type {
   AnalyzeResponse,
   Approval,
   DashboardData,
+  FloorPlan,
+  FloorsResponse,
   HealthResponse,
   LlmMeta,
   LoginResult,
@@ -139,6 +141,8 @@ export const api = {
     request<LoginResult>('/auth/register', { method: 'POST', body: payload, auth: false }),
   me: () => request<User>('/auth/me'),
   updateProfile: (payload: Partial<User>) => request<User>('/auth/profile', { method: 'PUT', body: payload }),
+  changePassword: (payload: { current_password: string; new_password: string; confirm_password: string }) =>
+    request<null>('/auth/password', { method: 'POST', body: payload }),
 
   dashboard: () => request<DashboardData>('/dashboard'),
 
@@ -160,6 +164,13 @@ export const api = {
   updateStatus: (id: number, payload: { status: string; progress?: number }) =>
     request<Project>(`/projects/${id}/status`, { method: 'PATCH', body: payload }),
   deleteProject: (id: number) => request<{ id: number }>(`/projects/${id}`, { method: 'DELETE' }),
+
+  // Tahap 4 — denah per lantai (generate otomatis dari data proyek).
+  getFloors: (projectId: number) => request<FloorsResponse>(`/projects/${projectId}/floors`),
+  saveFloor: (projectId: number, floorIndex: number, payload: { width_m: number; depth_m: number; ceiling_height_m?: number; rooms: Array<Record<string, unknown>> }) =>
+    request<FloorPlan>(`/projects/${projectId}/floors/${floorIndex}`, { method: 'PUT', body: payload }),
+  regenerateFloors: (projectId: number, force = false) =>
+    request<FloorPlan[]>(`/projects/${projectId}/floors/regenerate`, { method: 'POST', body: { force } }),
 
   analyze: (projectId: number, body: { mode?: 'auto' | 'deterministic'; wait?: boolean } = {}) =>
     request<AnalyzeResponse>(`/projects/${projectId}/analyze`, { method: 'POST', body }),

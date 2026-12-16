@@ -12,6 +12,7 @@ import { openapi } from './docs/openapi.js';
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
 import fileRoutes from './routes/files.js';
+import floorRoutes from './routes/floors.js';
 import analysisRoutes from './routes/analyses.js';
 import knowledgeRoutes from './routes/knowledge.js';
 import toolRoutes from './routes/tools.js';
@@ -84,6 +85,7 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/projects', fileRoutes);
+  app.use('/api/projects', floorRoutes);
   app.use('/api/projects', projectRoutes);
   app.use('/api/analyses', analysisRoutes);
   app.use('/api/knowledge', knowledgeRoutes);

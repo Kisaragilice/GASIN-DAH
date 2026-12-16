@@ -7,6 +7,7 @@ RUN npm ci --no-audit --no-fund
 COPY tsconfig.json ./
 COPY scripts ./scripts
 COPY src ./src
+COPY vendor ./vendor
 RUN npm run build
 
 FROM nginx:1.27-alpine

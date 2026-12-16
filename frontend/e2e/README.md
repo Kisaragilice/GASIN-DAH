@@ -1,4 +1,4 @@
-# Uji E2E (Fase 6 + Tahap 1)
+# Uji E2E (Fase 6, Tahap 1, Tahap 4)
 
 Uji browser end-to-end untuk alur AI Orchestrator: login → proyek → orkestrasi →
 hasil tiap specialist → riwayat/kelanjutan percakapan, di desktop (1440) dan
@@ -7,13 +7,21 @@ mobile (390), tanpa error console dan tanpa overflow horizontal.
 Paket ini sengaja dipisah dari `frontend/package.json` agar `npm ci` di Docker
 build frontend tidak mengunduh browser.
 
-Dua berkas tes:
+Tiga berkas tes:
 
 - `orchestrator.e2e.mjs` — alur Fase 6 (orkestrasi penuh) + guard rute privat.
 - `planning.e2e.mjs` — Tahap 1: prompt dashboard → form dinamis (jenis bangunan
   bebas, ruang dinamis, kualitas kombinasi, prioritas ganda, timeline opsional,
   tanpa input anggaran) → proyek → hapus dengan konfirmasi nama, di 1440, 768,
   dan 390 px; plus sesi yang tetap hidup setelah kembali dari tab lain.
+- `tahap4.e2e.mjs` — Tahap 4: halaman login (segmented Masuk/Daftar, toggle kata
+  sandi) di 1440 dan 390 px; ganti kata sandi menolak sandi lama salah di
+  Pengaturan; tab Denah (generate otomatis, tambah ruang, simpan, status
+  terkustomisasi) dan canvas 3D yang bisa di-orbit; tanpa overflow horizontal.
+
+Catatan: `tahap4.e2e.mjs` menganggap error "Failed to load resource" (mis.
+respons 422 dari uji kata sandi salah) sebagai bagian alur yang diharapkan dan
+hanya menggagalkan tes pada error JavaScript nyata.
 
 ## Menjalankan
 

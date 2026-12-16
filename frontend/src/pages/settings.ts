@@ -48,7 +48,39 @@ export async function renderSettings(container: HTMLElement, route: RouteInfo, u
           <button class="btn btn-secondary" type="button" id="mark-read">${icon('i-check-circle')} Tandai notifikasi dibaca</button>
           <button class="btn btn-ghost danger" type="button" id="logout">${icon('i-logout')} Keluar</button>
         </div>
-        <p class="muted small">Akun demo hanya untuk presentasi. Ganti kata sandi sebelum dipakai publik.</p>
+      </section>
+
+      <section class="card panel" data-anim>
+        <div class="panel-head"><div><h2>Ganti kata sandi</h2><p>Minimal 8 karakter, mengandung huruf dan angka/karakter khusus.</p></div></div>
+        <form id="password-form" class="form-stack" novalidate>
+          <label class="field"><span>Kata sandi saat ini</span>
+            <span class="password-wrap">
+              <input type="password" name="current_password" autocomplete="current-password" required>
+              <button type="button" class="password-toggle" data-toggle-password aria-label="Tampilkan kata sandi" aria-pressed="false">${icon('i-eye')}</button>
+            </span>
+          </label>
+          <div class="field-row">
+            <label class="field"><span>Kata sandi baru</span>
+              <span class="password-wrap">
+                <input type="password" name="new_password" autocomplete="new-password" minlength="8" required>
+                <button type="button" class="password-toggle" data-toggle-password aria-label="Tampilkan kata sandi" aria-pressed="false">${icon('i-eye')}</button>
+              </span>
+            </label>
+            <label class="field"><span>Ulangi kata sandi baru</span>
+              <span class="password-wrap">
+                <input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+                <button type="button" class="password-toggle" data-toggle-password aria-label="Tampilkan kata sandi" aria-pressed="false">${icon('i-eye')}</button>
+              </span>
+            </label>
+          </div>
+          <ul class="password-rules" id="password-rules" aria-live="polite">
+            <li data-rule="len">8+ karakter</li>
+            <li data-rule="mix">huruf + angka/karakter khusus</li>
+            <li data-rule="match">konfirmasi sama</li>
+          </ul>
+          <p class="form-error" id="password-error" role="alert"></p>
+          <button class="btn btn-primary" type="submit" id="password-submit">${icon('i-lock')} Perbarui kata sandi</button>
+        </form>
       </section>
 
       <section class="card panel" data-anim>
@@ -64,6 +96,7 @@ export async function renderSettings(container: HTMLElement, route: RouteInfo, u
 
   bindProfile(container);
   bindAccount(container);
+  bindPassword(container);
   animatePage(container);
 
   void Promise.all([
@@ -129,6 +162,82 @@ function bindAccount(container: HTMLElement): void {
       toast(error instanceof Error ? error.message : 'Gagal menandai notifikasi.', 'error');
     } finally {
       setBusy(button, false);
+    }
+  });
+}
+
+/** Toggle tampil/sembunyi untuk semua input kata sandi di halaman ini. */
+function bindPasswordToggles(container: HTMLElement): void {
+  container.querySelectorAll<HTMLButtonElement>('[data-toggle-password]').forEach((button) => {
+    if (button.dataset.bound) return;
+    button.dataset.bound = '1';
+    button.addEventListener('click', () => {
+      const input = button.parentElement?.querySelector<HTMLInputElement>('input');
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.setAttribute('aria-pressed', String(show));
+      button.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+      button.innerHTML = icon(show ? 'i-eye-off' : 'i-eye');
+      input.focus();
+    });
+  });
+}
+
+/** Form ganti kata sandi dengan validasi keamanan client-side + server. */
+function bindPassword(container: HTMLElement): void {
+  bindPasswordToggles(container);
+  const form = qs<HTMLFormElement>('#password-form', container);
+  const error = qs('#password-error', container);
+  if (!form) return;
+
+  const fields = {
+    current: form.querySelector<HTMLInputElement>('input[name=current_password]'),
+    next: form.querySelector<HTMLInputElement>('input[name=new_password]'),
+    confirm: form.querySelector<HTMLInputElement>('input[name=confirm_password]'),
+  };
+  const rules = {
+    len: qs('[data-rule="len"]', container),
+    mix: qs('[data-rule="mix"]', container),
+    match: qs('[data-rule="match"]', container),
+  };
+
+  const satisfiesMix = (value: string): boolean =>
+    value.length >= 8 && /[A-Za-z]/.test(value) && /[0-9!@#$%^&*()_+\-=[\]{};:"\\|,.<>/?`~]/.test(value);
+
+  const refreshRules = (): void => {
+    const next = fields.next?.value || '';
+    const confirm = fields.confirm?.value || '';
+    rules.len?.classList.toggle('ok', next.length >= 8);
+    rules.mix?.classList.toggle('ok', satisfiesMix(next));
+    rules.match?.classList.toggle('ok', Boolean(next) && next === confirm);
+  };
+  for (const input of Object.values(fields)) {
+    input?.addEventListener('input', refreshRules);
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const current = fields.current?.value || '';
+    const next = fields.next?.value || '';
+    const confirm = fields.confirm?.value || '';
+
+    if (!current) { show(error, 'Kata sandi saat ini wajib diisi.'); return; }
+    if (!satisfiesMix(next)) { show(error, 'Kata sandi baru minimal 8 karakter dan mengandung huruf + angka/karakter khusus.'); return; }
+    if (next !== confirm) { show(error, 'Konfirmasi kata sandi tidak cocok.'); return; }
+
+    const submit = qs<HTMLButtonElement>('#password-submit', container);
+    setBusy(submit, true, 'Menyimpan…');
+    try {
+      await api.changePassword({ current_password: current, new_password: next, confirm_password: confirm });
+      form.reset();
+      refreshRules();
+      show(error, '');
+      toast('Kata sandi diperbarui.', 'success');
+    } catch (err) {
+      show(error, err instanceof Error ? err.message : 'Gagal memperbarui kata sandi.');
+    } finally {
+      setBusy(submit, false);
     }
   });
 }

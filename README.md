@@ -1,15 +1,18 @@
 # Rumah Tumbuh AI
 
-Asisten perencanaan rumah berbasis **4 agen AI** untuk membantu masyarakat
-merancang rumah yang layak, terjangkau, dan aman. Pengguna menuliskan
-kebutuhannya dalam bahasa bebas, sistem mengubahnya menjadi form dinamis
-sesuai jenis bangunan, lalu menjalankan analisis multi-agen: zonasi, estimasi
-RAB, optimasi anggaran, dan quality assurance — dengan keputusan kritis yang
-tetap berada di tangan manusia (*human-in-the-loop*). Anggaran tidak diinput
-pengguna; RAB dihitung sistem.
+Asisten perencanaan rumah dan bangunan berbasis **4 agen AI** untuk membantu
+masyarakat merancang bangunan yang layak, terjangkau, dan aman. Pengguna
+menuliskan kebutuhannya dalam bahasa bebas, sistem mengubahnya menjadi form
+dinamis sesuai jenis bangunan, lalu menjalankan analisis multi-agen: zonasi,
+estimasi RAB, optimasi anggaran, dan quality assurance — dengan keputusan
+kritis yang tetap berada di tangan manusia (*human-in-the-loop*). Anggaran
+tidak diinput pengguna; RAB dihitung sistem. Setiap proyek punya **denah 2D
+interaktif yang bisa dikustomisasi** dan **visualisasi 3D** yang terhubung
+dengan data denah tersebut.
 
-> Tech League / Software Development Competition — prototipe Fase 1.
-> Frontend statis + backend Express + SQLite + LLM lokal (OpenAI-compatible).
+> Tech League / Software Development Competition — prototipe.
+> Frontend statis TypeScript + backend Express + SQLite + LLM lokal
+> (OpenAI-compatible) + Knowledge Engine RAG + inference service GPU.
 
 ## Demo
 
@@ -19,6 +22,7 @@ pengguna; RAB dihitung sistem.
 | API | `http://localhost:4000/api` |
 | Swagger UI | `http://localhost:4000/api/docs` |
 | Akun demo | `demo@rumahtumbuh.ai` / `demo123` |
+| Docker Compose | port publik default `8235` (`WEB_PORT` di `.env`) |
 
 Alur demo yang disarankan:
 
@@ -31,7 +35,10 @@ Alur demo yang disarankan:
 4. Tinjau kartu agen, timeline, dan ringkasan RAB yang terisi dari API.
 5. Buka **Approval** saat analisis meminta keputusan (mis. RAB melebihi
    anggaran), lalu pilih tindakan.
-6. Cek notifikasi di ikon lonceng dan aktivitas terbaru di dashboard.
+6. Buka tab **Denah**: denah lantai dibuat otomatis dari data proyek. Klik
+   **Kustomisasi** untuk menggeser/mengubah ukuran ruang, menambah ruang, lalu
+   **Simpan denah**; klik **Lihat 3D** untuk massa bangunan interaktif.
+7. Cek notifikasi di ikon lonceng dan aktivitas terbaru di dashboard.
 
 ## Fitur Utama
 
@@ -43,6 +50,21 @@ Alur demo yang disarankan:
   atau dihapus. Tanpa input anggaran, karena RAB dihitung sistem.
 - **Form 3 langkah** — lahan & jenis, kebutuhan ruang, kualitas & prioritas;
   membuat proyek nyata lewat `POST /api/projects` lalu memicu analisis.
+- **Denah 2D interaktif + kustomisasi** — tab **Denah** pada detail proyek
+  menampilkan denah per lantai yang digenerate deterministik dari data proyek
+  (lahan, jumlah lantai, daftar ruang). Ruang bisa digeser/diubah ukurannya
+  (drag), ditambahkan, diganti nama/kategori, dan disimpan per lantai
+  (`PUT /api/projects/:id/floors/:index`). Luas yang tidak tercatat dari data
+  proyek ditandai sebagai turunan, bukan dikarang.
+- **Visualisasi 3D** — massa bangunan 3D dari data denah yang sama (Three.js
+  r160, dimuat lazy hanya saat diminta): orbit/zoom/pan mouse dan sentuh,
+  warna per kategori ruang, lantai lain ditampilkan samar menumpuk. Render
+  on-demand (hemat GPU/baterai) dan seluruh resource di-dispose saat pindah
+  rute. Mendukung semua jenis bangunan — denah mengikuti data proyek, bukan
+  hanya rumah tinggal.
+- **Ganti kata sandi** — di halaman Pengaturan dengan validasi keamanan:
+  minimal 8 karakter, huruf + angka/karakter khusus, konfirmasi cocok, dan
+  tidak sama dengan kata sandi lama (`POST /api/auth/password`).
 - **4 agen spesialis** — House Planning, Cost Estimation, Budget Optimization,
   dan Quality Assurance.
 - **15 tool deterministik** — kalkulasi area, kebutuhan material, harga
@@ -67,13 +89,13 @@ Alur demo yang disarankan:
 
 ```text
 Browser
-  │  TypeScript + esbuild → /dist statis + GSAP (vendored)
+  │  TypeScript + esbuild → /dist statis + GSAP (vendored) + Three.js (vendor, lazy chunk)
   ▼
 Frontend statis ──(dev: http://host:4000/api)──┐
   │                                           ▼
   │                                   Express API (Node 24+)
   │                                     ├── JWT auth + rate limit
-  │                                     ├── projects / wizard / files
+  │                                     ├── projects / wizard / files / floors (denah)
   │                                     ├── analyses / approvals
   │                                     ├── notifications / dashboard
   │                                     ├── SQLite (node:sqlite)
@@ -86,7 +108,8 @@ Frontend statis ──(dev: http://host:4000/api)──┐
 Production: nginx menyajikan frontend dan mem-proxy /api ke backend
 ```
 
-Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
+Detail: [`docs/TAHAP4.md`](docs/TAHAP4.md) (login, ganti kata sandi, denah,
+3D), [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 [`docs/TOOL_SPECS.md`](docs/TOOL_SPECS.md),
 [`docs/HUMAN_IN_THE_LOOP.md`](docs/HUMAN_IN_THE_LOOP.md),
 [`docs/KNOWLEDGE_ENGINE.md`](docs/KNOWLEDGE_ENGINE.md),
@@ -100,7 +123,7 @@ Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 
 | Layer | Teknologi |
 | --- | --- |
-| Frontend | TypeScript (strict) + esbuild, CSS design system, GSAP 3.12.5 + ScrollTrigger (vendored) |
+| Frontend | TypeScript (strict) + esbuild, CSS design system, GSAP 3.12.5 + ScrollTrigger (vendored), Three.js r160 (vendored, lazy chunk) |
 | Backend | Node.js 24+, Express 4 |
 | Database | SQLite via `node:sqlite` (`DatabaseSync`) |
 | Auth | JWT (`jsonwebtoken`) + bcrypt |
@@ -120,6 +143,8 @@ Detail: [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md),
 | 4 | Integrasi & deploy | Frontend memakai API nyata (auth, dashboard, proyek, agen, RAB, timeline, approval, notifikasi), polling analisis async, Dockerfile + nginx + Docker Compose, dokumentasi deployment, dan test tambahan. |
 | 4+ | Dokumentasi & handoff | README server/port, riwayat pengerjaan, `AGENTS.md` untuk agen berikutnya, dan `prompts/` diarsipkan dari repo. |
 | 5 | Construction Knowledge Engine (Fase 1) | Snapshot dataset PUPR, indeks SQLite FTS5 + vektor e5-small, pencarian hybrid, lookup kode AHSP, API `/api/knowledge`, CLI build/eval, test, dan dokumentasi. |
+| 6 | Tahap 3 — Infrastruktur AI & Admin | Antrean AI in-process, kuota harian per pengguna, peran user/demo/admin, dashboard admin + monitoring, nginx timeout 480 s, Docker Compose root satu perintah. |
+| 7 | Tahap 4 — UI/UX, akun & visualisasi | Redesign login, ganti kata sandi dengan validasi keamanan, tab Denah (generate otomatis + kustomisasi 2D interaktif), visualisasi 3D Three.js lazy-loaded, bundle di-split (app 269 KB + chunk 3D terpisah), README diperbarui. |
 
 Detail commit:
 
@@ -187,11 +212,13 @@ memanggil model. Berguna untuk demo offline dan pengujian.
 Salin [`backend/.env.example`](backend/.env.example) menjadi `backend/.env`.
 Jangan commit file `.env`.
 
+### Backend (`backend/.env`)
+
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
 | `PORT` | `4000` | Port API |
 | `NODE_ENV` | `development` | `production` saat deploy |
-| `JWT_SECRET` | dev secret | **Wajib diganti** di produksi |
+| `JWT_SECRET` | dev secret | **Wajib diganti** di produksi (min. 32 karakter) |
 | `JWT_EXPIRES_IN` | `7d` | Masa berlaku token |
 | `DATABASE_PATH` | `./data/rumah-tumbuh.db` | Lokasi SQLite |
 | `UPLOAD_DIR` | `./uploads` | Folder unggahan |
@@ -199,21 +226,81 @@ Jangan commit file `.env`.
 | `AI_BASE_URL` | `http://127.0.0.1:1234/v1` | Endpoint OpenAI-compatible |
 | `AI_API_KEY` | — | API key LLM |
 | `AI_MODEL` | `qwen3.5-4b` | Nama model (harus cocok `/v1/models`) |
-| `AI_TIMEOUT_MS` | `60000` | Timeout satu panggilan LLM |
-| `ANALYSIS_BUDGET_MS` | `90000` | Batas total satu analisis |
+| `AI_TIMEOUT_MS` | `180000` | Timeout satu panggilan LLM |
+| `AI_NARRATION_TIMEOUT_MS` | `180000` | Timeout narasi specialist |
+| `ANALYSIS_BUDGET_MS` | `300000` | Batas total satu analisis |
 | `AI_MAX_STEPS` | `3` | Maksimum langkah tool-calling per agen |
 | `AGENT_MODE` | `auto` | `auto` / `llm` / `deterministic` |
+| `ADMIN_EMAILS` | — | Email yang dipromosikan jadi admin saat startup |
+
+### Docker Compose (root)
+
+File [`docker-compose.yml`](docker-compose.yml) menjalankan **web + backend +
+inference** dengan satu perintah. Nilai dibaca dari environment shell atau
+`--env-file` (mis. `.env.docker.example`):
+
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `WEB_PORT` | `8235` | Port publik web (nginx) |
+| `AI_BASE_URL` | `http://inference:5000/v1` | Endpoint LLM untuk container backend |
+| `AI_MODEL` | `qwen3.5-4b-pupr-lora` | Model yang disajikan inference service |
+| `INFERENCE_API_TOKEN` | — | Bearer token opsional untuk inference `/v1/*` |
+| `ADMIN_EMAILS` | — | Bootstrap admin |
+| `RENDER_GID` / `VIDEO_GID` | `987` / `983` | GID host untuk akses GPU `/dev/dri` |
+| `QWEN_TRAINING_DIR` | `/home/server/qwen-training` | Sumber model + adapter LoRA (read-only) |
 
 ## Pengujian
 
+### Backend (wajib sebelum commit)
+
 ```bash
 cd backend
-npm test
+npm test          # 202 test, tidak memanggil LLM asli
 ```
 
-Test mencakup health check, auth guard, alur proyek → analisis deterministik →
-approval → budget/timeline, validasi input, loop tool calling dengan mock LLM,
-fallback output LLM tidak valid, dashboard, dan liveness check.
+Test memakai `DATABASE_PATH=:memory:` dan `AGENT_MODE=deterministic`. Cakupan:
+health check, auth guard, alur proyek → analisis deterministik → approval →
+budget/timeline, validasi input, loop tool calling dengan mock LLM, fallback
+output LLM tidak valid, dashboard, liveness, knowledge engine, specialist,
+orchestrator, export RAB, dokumen, antrean/kuota AI, admin, ganti kata sandi,
+dan generator/API denah (`tests/tahap4.test.js`).
+
+### Frontend
+
+```bash
+cd frontend
+npm run typecheck   # tsc --noEmit (strict)
+npm run build       # esbuild → dist/app.js + dist/chunks/ + styles.css
+npm run check       # typecheck + build
+```
+
+### Uji browser (E2E)
+
+Ada di `frontend/e2e/` sebagai paket terpisah (`planning`, `orchestrator`,
+`tahap4`). Butuh server hidup:
+
+```bash
+cd frontend/e2e
+npm install
+npm run install:browsers
+BASE_URL=http://localhost:8235 npm test
+```
+
+Di host yang tidak bisa menjalankan Chromium (mis. tanpa `libasound2`),
+jalankan lewat image Playwright:
+
+```bash
+docker run --rm --network host \
+  -v "$PWD/frontend/e2e:/e2e" -w /e2e \
+  -e BASE_URL=http://localhost:8235 \
+  mcr.microsoft.com/playwright:v1.66.0-jammy \
+  node --test --test-concurrency=1 ./tahap4.e2e.mjs
+```
+
+`tahap4.e2e.mjs` menguji redesign login (termasuk toggle kata sandi di
+desktop/mobile), penolakan kata sandi lama salah di Pengaturan, serta tab
+Denah: generate otomatis, tambah ruang + simpan, dan canvas 3D yang bisa
+di-orbit.
 
 ## Menjalankan di Server (Docker)
 
@@ -226,7 +313,7 @@ di-expose.
 
 - Docker Engine 24+ dan Docker Compose v2 (`docker compose version`).
 - Git.
-- Port web yang akan dipakai (default `8080`) terbuka di firewall.
+- Port web yang akan dipakai (default `8235`) terbuka di firewall.
 - Server LLM OpenAI-compatible (llama.cpp/LM Studio/Ollama) — opsional jika
   ingin memakai mode deterministik.
 - RAM minimal ±1 GB untuk web+backend; model LLM berjalan terpisah.
@@ -244,19 +331,16 @@ cp backend/.env.example backend/.env
 nano backend/.env
 ```
 
+Catatan: `docker-compose.yml` root sudah men-set `AI_BASE_URL`/`AI_MODEL`
+menjuju service **inference** internal (`http://inference:5000/v1`), jadi nilai
+LLM di `backend/.env` terutama dipakai saat menjalankan backend di luar Docker.
+
 Nilai minimum untuk produksi:
 
 ```env
 NODE_ENV=production
 JWT_SECRET=ganti-dengan-string-acak-panjang
 APP_ORIGIN=*
-
-# LLM OpenAI-compatible. Contoh server LLM di LAN:
-AI_BASE_URL=http://192.168.100.67:1234/v1
-AI_API_KEY=isi-api-key-llm
-AI_MODEL=qwen3.5-4b
-AI_TIMEOUT_MS=60000
-ANALYSIS_BUDGET_MS=90000
 AGENT_MODE=auto
 ```
 
@@ -284,37 +368,40 @@ nano .env
 ```
 
 ```env
-WEB_PORT=8080
+WEB_PORT=8235
 ```
 
-`WEB_PORT` adalah port publik di server. Port internal nginx tetap `80` dan
-backend tetap `4000` (hanya di jaringan Docker).
+`WEB_PORT` adalah port publik di server (default di `.env.docker.example`).
+Port internal nginx tetap `80` dan backend tetap `4000` (hanya di jaringan
+Docker).
 
 ### 4. Build dan jalankan
 
 ```bash
-docker compose up -d --build
-docker compose ps
-docker compose logs -f backend
+docker compose --env-file .env.docker.example up -d --build
+docker compose --env-file .env.docker.example ps
+docker compose --env-file .env.docker.example logs -f backend
 ```
+
+Tanpa `--env-file` juga bisa selama root `.env` berformat `KEY=VALUE`.
 
 Cek kesehatan:
 
 ```bash
-curl http://localhost:8080/api/health
-curl http://localhost:8080/api/live
+curl http://localhost:8235/api/health
+curl http://localhost:8235/api/live
 ```
 
 Buka:
 
-- Web: `http://<IP-SERVER>:8080`
-- Swagger: `http://<IP-SERVER>:8080/api/docs`
+- Web: `http://<IP-SERVER>:8235`
+- Swagger: `http://<IP-SERVER>:8235/api/docs`
 - Login demo: `demo@rumahtumbuh.ai` / `demo123`
 
 Buka firewall (contoh UFW):
 
 ```bash
-sudo ufw allow 8080/tcp
+sudo ufw allow 8235/tcp
 ```
 
 ### 5. Cara mengganti port
@@ -407,7 +494,7 @@ mengubah konfigurasi frontend.
 
 ```caddyfile
 rumah-tumbuh.example.com {
-  reverse_proxy 127.0.0.1:8080
+  reverse_proxy 127.0.0.1:8235
 }
 ```
 
@@ -422,16 +509,48 @@ rumah-tumbuh.example.com {
 | Analisis lambat | Model 4B + tool loop; gunakan `AGENT_MODE=deterministic` untuk demo cepat |
 | Port bentrok | Ganti `WEB_PORT`, lalu `docker compose up -d` |
 | Container backend restart | Cek log dan pastikan volume `rumah-tumbuh-data` dapat ditulis |
+| Tab Denah kosong / "Denah tidak dapat dimuat" | Pastikan `/api/projects/:id/floors` merespons 200; backend lama tanpa `routes/floors.js` harus di-rebuild |
+| Tombol **Lihat 3D** gagal | Butuh WebGL. Browser/GPU headless tanpa WebGL menampilkan pesan; chunk 3D diunduh saat tombol pertama ditekan |
+| Build web gagal `Could not resolve "three"` | `frontend/Dockerfile` harus `COPY vendor ./vendor` sebelum `npm run build` (alias esbuild mengarah ke `vendor/three.module.min.js`) |
+| `Cannot find module 'three'` di `tsc` | Pastikan `src/three.d.ts` ada; tidak perlu memasang `@types/three` |
 
 ## Struktur Repo
 
 ```text
-frontend/   TypeScript (src/), esbuild, GSAP, nginx config, Dockerfile
-backend/    Express API, SQLite, orkestrator AI, tools, knowledge engine, tests, Dockerfile
-docs/       Arsitektur, API, HITL, biaya, LLM lokal, knowledge engine, deployment, kompetisi
-references/ Prototipe UI/UX asli (HTML/CSS) dan dokumen referensi
-AGENTS.md   Handoff & catatan untuk AI agent berikutnya
-docker-compose.yml
+frontend/
+  index.html                shell SPA + sprite SVG + boot screen
+  src/main.ts               bootstrap, guard sesi, dispatch rute
+  src/router.ts             History API routing
+  src/lifecycle.ts          registry cleanup per rute (timer/poll/animasi)
+  src/api.ts                klien fetch bertipe + JWT + timeout
+  src/types.ts              tipe data API (termasuk FloorPlan/FloorRoom)
+  src/animations.ts         GSAP context, animasi halaman & landing
+  src/components/           brand, ui, orchestrator, floorplan, viewer3d
+  src/pages/                landing, login, dashboard, projects, project-detail,
+                            agents, planning, budget, timeline, settings, admin
+  src/styles/               design system CAT (base/shell/components/pages/landing/responsive)
+  src/three.d.ts            deklarasi minimal Three.js (typecheck strict)
+  vendor/                   GSAP + ScrollTrigger + three.module.min.js (vendored)
+  scripts/build.mjs         esbuild (splitting: app + chunk 3D lazy)
+  e2e/                      uji browser Playwright (paket terpisah)
+backend/
+  src/server.js             bootstrap Express + mount route
+  src/db.js                 schema SQLite + seed + migrasi kolom
+  src/routes/               auth, projects, floors, files, analyses, knowledge,
+                            tools, specialists, orchestrator, planning, ai, admin, misc
+  src/ai/                   orchestrator, pipeline, rag, specialists, llm, queue, tools
+  src/construction/         calculator deterministik + floors.js (generator denah)
+  src/knowledge/            Knowledge Engine (embedder, dataset, store, retrieve)
+  src/export/               penulis XLSX + export RAB
+  src/planning/             prompt-to-form
+  src/docs/openapi.js       spesifikasi Swagger
+  tests/                    test API, tahap 2/3/4, specialists, orchestrator, knowledge
+  Dockerfile
+inference/                  FastAPI/ROCm inference service (Qwen3.5-4B + LoRA)
+docs/                       arsitektur, API, HITL, knowledge engine, tools, deployment
+references/                 prototipe UI/UX asli dan dokumen referensi
+AGENTS.md                   handoff & catatan untuk AI agent berikutnya
+docker-compose.yml          web + backend + inference
 ```
 
 `prompts/` berisi prompt pengerjaan per tahap. Folder ini sudah **tidak
@@ -458,8 +577,20 @@ Untuk konteks arsitektur, lanjutkan ke
   fallback SPA (`try_files ... /index.html`, sudah diatur di `frontend/nginx.conf`).
 - Model 4B lokal cepat untuk demo, tetapi kualitas reasoning masih di bawah
   model besar; fallback deterministik menjaga hasil tetap konsisten.
-- Rencana lanjutan: ekspor PDF RAB/denah, kolaborasi tim, notifikasi email,
-  dan marketplace kontraktor.
+- **Denah adalah tata letak blok (strip layout), bukan gambar arsitek.** Ruang
+  tidak berbentuk L atau memiliki bukaan; generator hanya menempatkan pita
+  berukuran sesuai luas. Lantai di atas lantai 1 disalin dari lantai 1 saat
+  pertama dibuat (bisa dikustomisasi terpisah). Jenis pondasi tidak dimodelkan
+  karena data proyek tidak memuat desain pondasi.
+- **Kustomisasi denah belum mengubah angka RAB.** Denah disimpan terpisah di
+  tabel `project_floors`; volume dan harga tetap dari take-off/RAB
+  deterministik. Menyambungkan perubahan denah ke perhitungan butuh aturan
+  konversi geometri → volume pekerjaan yang belum ada.
+- **3D adalah massa bangunan, bukan render arsitektural.** Tidak ada material
+  PBR, bayangan real-time, atau tekstur; tujuannya memberi konteks ruang.
+  Perangkat tanpa WebGL akan melihat pesan kegagalan, bukan crash.
+- Rencana lanjutan: ekspor PDF RAB/denah, denah dengan bukaan/pintu, kolaborasi
+  tim, notifikasi email, dan marketplace kontraktor.
 
 ## Lisensi & Kredit
 

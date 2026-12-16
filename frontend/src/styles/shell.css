@@ -302,3 +302,14 @@
   .popover { right: 12px; left: 12px; width: auto; }
   .popover-user { left: auto; width: 250px; }
 }
+
+/* 390px dan sekitarnya: paneh rapat agar deretan aksi topbar tidak melebihi
+   lebar viewport (breadcrumb sudah disembunyikan link-nya di <=900px). */
+@media (max-width: 430px) {
+  .topbar { padding: 0 10px; gap: 6px; }
+  .topbar-actions { gap: 6px; }
+  .breadcrumb strong { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
+  .approval-link { display: none; }
+  .user-chip { padding: 3px 6px 3px 3px; gap: 4px; }
+  .user-chip > .icon { display: none; }
+}

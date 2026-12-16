@@ -15,12 +15,14 @@ import {
   AnalysisCancelledError, openApprovalDialog, pageHeader, runAnalysisFlow,
 } from '../components/ui.js';
 import { mountOrchestrator } from '../components/orchestrator.js';
+import { mountFloorPlan } from '../components/floorplan.js';
 
-type Tab = 'ringkasan' | 'perencanaan' | 'rab' | 'timeline' | 'ai' | 'orkestrasi' | 'dokumen';
+type Tab = 'ringkasan' | 'perencanaan' | 'denah' | 'rab' | 'timeline' | 'ai' | 'orkestrasi' | 'dokumen';
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'ringkasan', label: 'Ringkasan', icon: 'i-grid' },
   { id: 'perencanaan', label: 'Perencanaan', icon: 'i-plan' },
+  { id: 'denah', label: 'Denah', icon: 'i-layers' },
   { id: 'rab', label: 'RAB', icon: 'i-receipt' },
   { id: 'timeline', label: 'Timeline', icon: 'i-calendar' },
   { id: 'ai', label: 'AI Insights', icon: 'i-bot' },
@@ -150,6 +152,7 @@ function render(container: HTMLElement, project: ProjectDetail, analysis: Analys
 function renderTab(tab: Tab, project: ProjectDetail, analysis: Analysis | null, files: ProjectFile[]): string {
   switch (tab) {
     case 'perencanaan': return planningTab(project, analysis);
+    case 'denah': return floorplanTab();
     case 'rab': return rabTab(project, analysis);
     case 'timeline': return timelineTab(project, analysis);
     case 'ai': return aiTab(analysis);
@@ -205,6 +208,17 @@ function overviewTab(project: ProjectDetail, analysis: Analysis | null): string 
 }
 
 /* ----------------------------- Perencanaan ----------------------------- */
+
+function floorplanTab(): string {
+  return `<div class="floorplan-wrap">
+    <section class="card panel" data-anim>
+      <div class="panel-head">
+        <div><h2>Denah &amp; visualisasi bangunan</h2><p>Denah awal digenerate dari data proyek (lahan, lantai, daftar ruang). Kustomisasi tersimpan per proyek dan dipakai visualisasi 2D maupun 3D.</p></div>
+      </div>
+      <div id="floorplan-host">${skeleton(3)}</div>
+    </section>
+  </div>`;
+}
 
 function planningTab(project: ProjectDetail, analysis: Analysis | null): string {
   const building = project.building_requirements;
@@ -624,6 +638,11 @@ function bindTab(
     // Tanpa callback render ulang: halaman tidak boleh di-render ulang setelah
     // orkestrasi selesai, karena itu menghapus hasil yang baru ditampilkan.
     if (host) mountOrchestrator(host, project.id);
+  }
+
+  if (tab === 'denah') {
+    const host = qs('#floorplan-host', panel);
+    if (host) mountFloorPlan(host, project);
   }
 
   if (tab === 'timeline' && analysis?.timeline) {

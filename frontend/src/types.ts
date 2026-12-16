@@ -774,6 +774,44 @@ export interface LoginResult {
   token: string;
 }
 
+/* ------------------------------------------------------------------ */
+/* Tahap 4 — Denah & visualisasi                                      */
+/* ------------------------------------------------------------------ */
+
+export type RoomCategory = 'living' | 'bedroom' | 'bathroom' | 'kitchen' | 'work' | 'circulation' | 'other';
+
+export interface FloorRoom {
+  key: string;
+  label?: string;
+  category?: RoomCategory;
+  area: number;
+  allocated_area?: number;
+  area_source?: 'project_data' | 'derived';
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+}
+
+export interface FloorPlan {
+  id: number;
+  project_id: number;
+  floor_index: number;
+  width_m: number;
+  depth_m: number;
+  ceiling_height_m: number;
+  rooms: FloorRoom[];
+  is_custom: boolean;
+  updated_at: string;
+}
+
+export interface FloorsResponse {
+  project_id: number;
+  building_type: string | null;
+  land: { length: number | null; width: number | null; area: number | null };
+  floors: FloorPlan[];
+}
+
 export interface AnalyzeResponse {
   analysis_id: number;
   status: string;

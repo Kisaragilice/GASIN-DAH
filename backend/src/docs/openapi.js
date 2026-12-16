@@ -7,7 +7,7 @@ export const openapi = {
   },
   servers: [{ url: 'http://localhost:4000', description: 'Lokal' }],
   tags: [
-    { name: 'Auth' }, { name: 'Projects' }, { name: 'Analysis' }, { name: 'Approvals' }, { name: 'Files' }, { name: 'Knowledge' }, { name: 'Meta' }, { name: 'AI' }, { name: 'Admin' },
+    { name: 'Auth' }, { name: 'Projects' }, { name: 'Analysis' }, { name: 'Approvals' }, { name: 'Files' }, { name: 'Floors' }, { name: 'Knowledge' }, { name: 'Meta' }, { name: 'AI' }, { name: 'Admin' },
   ],
   components: {
     securitySchemes: {
@@ -74,6 +74,15 @@ export const openapi = {
     },
     '/api/auth/me': { get: { tags: ['Auth'], summary: 'Profil saat ini', responses: { 200: { description: 'OK' } } } },
     '/api/auth/profile': { put: { tags: ['Auth'], summary: 'Perbarui profil', responses: { 200: { description: 'OK' } } } },
+    '/api/auth/password': {
+      post: {
+        tags: ['Auth'], summary: 'Ganti kata sandi',
+        description: 'Memverifikasi kata sandi saat ini; kata sandi baru minimal 8 karakter '
+          + 'dengan huruf + angka/karakter khusus, tidak boleh sama dengan yang lama.',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['current_password', 'new_password', 'confirm_password'], properties: { current_password: { type: 'string' }, new_password: { type: 'string', minLength: 8 }, confirm_password: { type: 'string' } } } } } },
+        responses: { 200: { description: 'Kata sandi diperbarui' }, 422: { description: 'Kata sandi saat ini salah / validasi gagal' } },
+      },
+    },
     '/api/auth/verify-status': { post: { tags: ['Auth'], summary: 'Verifikasi status pelajar/mahasiswa', responses: { 200: { description: 'OK' } } } },
     '/api/auth/logout': { post: { tags: ['Auth'], summary: 'Logout (stateless)', responses: { 200: { description: 'OK' } } } },
 
@@ -104,6 +113,33 @@ export const openapi = {
       post: { tags: ['Projects'], summary: 'Simpan langkah wizard 1-4', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'step', in: 'path', required: true, schema: { type: 'integer', minimum: 1, maximum: 4 } }], responses: { 200: { description: 'OK' } } },
     },
     '/api/projects/{id}/steps': { get: { tags: ['Projects'], summary: 'Ambil semua langkah', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
+    '/api/projects/{id}/floors': {
+      get: {
+        tags: ['Floors'], summary: 'Denah semua lantai',
+        description: 'Mengembalikan denah per lantai. Bila belum ada, denah awal digenerate '
+          + 'deterministik dari data proyek (land_info + building_requirements.rooms).',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: '{ project_id, building_type, land, floors[] }' }, 404: { description: 'Proyek tidak ditemukan' } },
+      },
+    },
+    '/api/projects/{id}/floors/{index}': {
+      put: {
+        tags: ['Floors'], summary: 'Simpan kustomisasi denah satu lantai',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'index', in: 'path', required: true, schema: { type: 'integer', minimum: 1, maximum: 8 } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['width_m', 'depth_m', 'rooms'], properties: { width_m: { type: 'number' }, depth_m: { type: 'number' }, ceiling_height_m: { type: 'number' }, rooms: { type: 'array', items: { type: 'object', required: ['key', 'area', 'x', 'y', 'width', 'depth'] } } } } } } },
+        responses: { 200: { description: 'Denah lantai disimpan' }, 404: { description: 'Lantai belum ada' }, 422: { description: 'Validasi gagal' } },
+      },
+    },
+    '/api/projects/{id}/floors/regenerate': {
+      post: {
+        tags: ['Floors'], summary: 'Generate ulang denah dari data proyek',
+        description: 'Menimpa denah (termasuk kustomisasi) dengan hasil generate dari data proyek terbaru. '
+          + 'Bila ada lantai kustom, wajib force=true.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { force: { type: 'boolean' } } } } } },
+        responses: { 200: { description: 'Denah lantai baru' }, 409: { description: 'Ada lantai kustom tanpa force=true' } },
+      },
+    },
     '/api/projects/{id}/analyze': {
       post: {
         tags: ['Analysis'], summary: 'Mulai analisis 4 agen',

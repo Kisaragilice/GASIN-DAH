@@ -211,6 +211,22 @@ CREATE TABLE IF NOT EXISTS system_logs (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Tahap 4: denah per lantai. Data geometri ruang disimpan sebagai JSON
+-- (satu dokumen per lantai) agar mudah divalidasi Zod dan dipakai bersama
+-- oleh visualisasi SVG (denah 2D) maupun 3D.
+CREATE TABLE IF NOT EXISTS project_floors (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  floor_index INTEGER NOT NULL CHECK (floor_index >= 1),
+  width_m REAL,
+  depth_m REAL,
+  rooms TEXT NOT NULL DEFAULT '[]',
+  is_custom INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (project_id, floor_index)
+);
+
 CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_user_time ON ai_usage(user_id, queued_at);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_status ON ai_usage(status, id);
@@ -231,7 +247,7 @@ CREATE INDEX IF NOT EXISTS idx_approval_events_project ON approval_events(projec
 `;
 
 /**
- * Migrasi kolom untuk database yang dibuat sebelum Tahap 2. `CREATE TABLE IF
+ * Migrasi kolom untuk database yang dibuat sebelum Tahap 2/4. `CREATE TABLE IF
  * NOT EXISTS` tidak menambah kolom pada tabel lama, jadi kolom baru diperiksa
  * lewat PRAGMA table_info lalu ditambahkan dengan ALTER TABLE.
  */
@@ -245,6 +261,8 @@ const COLUMN_MIGRATIONS = [
   ['project_files', 'extracted_text', 'TEXT'],
   ['project_files', 'extracted_chars', 'INTEGER NOT NULL DEFAULT 0'],
   ['project_files', 'extracted_at', 'TEXT'],
+  // Tahap 4: DB dev sempat dibuat dengan skema project_floors awal.
+  ['project_floors', 'ceiling_height_m', 'REAL'],
 ];
 
 function migrateColumns(database) {

@@ -179,6 +179,19 @@ disebut di bagian “Baca Dulu”.
   orchestrator + panggil specialist langsung di UI, dan Docker Compose root
   menyatukan web+backend+inference (satu perintah). Test backend **198/198**;
   rincian di `docs/TAHAP3.md`.
+- **Tahap 4 selesai (16 Des 2026) — UI/UX, akun & visualisasi**: halaman
+  login didesain ulang (brand panel + toggle kata sandi + animasi GSAP),
+  `POST /api/auth/password` dengan validasi keamanan (kegagalan kata sandi
+  lama sengaja **422**, bukan 401, agar klien tidak menghapus sesi), tabel
+  `project_floors` + generator denah deterministik
+  (`construction/floors.js`), API `GET/PUT /api/projects/:id/floors`,
+  `POST .../floors/regenerate`, tab **Denah** (SVG interaktif, drag/resize,
+  kustomisasi per lantai), dan visualisasi 3D Three.js r160 yang di-vendor
+  dan dimuat lazy (`chunks/viewer3d-*`, `chunks/three.module.min-*`; app.js
+  turun 1,1 MB → 269 KB). `frontend/Dockerfile` wajib `COPY vendor ./vendor`
+  sebelum build. Test backend **202/202**; E2E `frontend/e2e/tahap4.e2e.mjs`
+  5/5 lulus di 1440 dan 390 px plus regresi planning/orchestrator 7/7.
+  Dokumentasi `docs/TAHAP4.md`.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan
@@ -285,6 +298,7 @@ Masih tersisa:
 | --- | --- |
 | [`README.md`](README.md) | Gambaran produk, cara jalan, deployment, port |
 | [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md) | Alur 4 agen & orkestrator |
+| [`docs/TAHAP4.md`](docs/TAHAP4.md) | Tahap 4: login, ganti kata sandi, denah 2D, 3D |
 | [`docs/FRONTEND_INTEGRATION.md`](docs/FRONTEND_INTEGRATION.md) | Fase 6: integrasi frontend, kontrak, uji E2E |
 | [`docs/ORCHESTRATOR.md`](docs/ORCHESTRATOR.md) | Fase 5: pipeline, penerusan konteks, batasan |
 | [`docs/SPECIALISTS.md`](docs/SPECIALISTS.md) | Fase 4: runtime specialist, kontrak 4 agen, batasan |
@@ -307,6 +321,8 @@ backend/src/db.js                  schema SQLite + seed demo
 backend/src/http.js                envelope sukses/error
 backend/src/middleware/auth.js     verifikasi JWT
 backend/src/routes/projects.js     proyek, wizard, analyze, budget, timeline
+backend/src/routes/floors.js       Tahap 4: API denah per lantai
+backend/src/construction/floors.js Tahap 4: generator denah deterministik
 backend/src/routes/analyses.js     detail analisis, tool trace, approval
 backend/src/routes/misc.js         health, live, dashboard, notifications, meta
 backend/src/ai/orchestrator.js     lifecycle analisis + narasi LLM + fallback
@@ -349,8 +365,11 @@ frontend/src/types.ts              tipe data API
 frontend/src/utils.ts              escape, format, toast, dialog/focus trap, state
 frontend/src/animations.ts         GSAP context, animasi halaman, landing, counter
 frontend/src/components/brand.ts   logo resmi dua varian + tautan beranda
+frontend/src/components/floorplan.ts Tahap 4: tab Denah (SVG 2D + kustomisasi)
+frontend/src/components/viewer3d.ts Tahap 4: visualisasi 3D (Three.js, lazy chunk)
+frontend/src/three.d.ts            deklarasi minimal Three.js untuk tsc strict
 frontend/src/components/orchestrator.ts panel AI Orchestrator (Fase 6)
-frontend/e2e/                      uji browser Playwright (paket terpisah)
+frontend/e2e/                      uji browser Playwright (planning, orchestrator, tahap4)
 frontend/src/components/ui.ts      UI bersama: header, kartu, switcher, approval
 frontend/src/pages/*.ts            landing, login, dashboard, projects,
                                    project-new, project-detail, agents,
@@ -599,7 +618,18 @@ tidak memanggil LLM asli.
     mengubah harga** — tidak ada katalog harga per spesifikasi; hasil menandai
     `quality_pricing: "not_applied"` + asumsi, dan faktor 0,88/1,25 di
     `ai/tools.js` sengaja tidak dipakai.
-18. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
+18. **Denah adalah tata letak blok, bukan gambar arsitek.** Generator
+    menempatkan pita sesuai luas ruang; tidak ada bentuk L, pintu, jendela,
+    atau pondasi. Lantai > 1 menyalin lantai 1 saat pertama dibuat. Kustomisasi
+    denah **tidak** mengubah angka RAB: RAB tetap dari take-off deterministik,
+    dan menyambungkan geometri ke volume pekerjaan butuh aturan baru yang belum
+    ada. Ruang tanpa luas di data proyek ditandai `area_source: 'derived'`.
+19. **Visualisasi 3D butuh WebGL** dan sengaja dimuat lazy (chunk terpisah).
+    Jangan mengimpor `three` secara statis dari modul yang dimuat di bundle
+    utama — itu mengembalikan ±837 KB ke `app.js`. `frontend/Dockerfile` wajib
+    `COPY vendor ./vendor` sebelum `npm run build` karena alias esbuild
+    mengarah ke `vendor/three.module.min.js`.
+20. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
     lebar inline; jangan menambah inline script tanpa memperbarui CSP.
 
 ## Prioritas Pengembangan Berikutnya
