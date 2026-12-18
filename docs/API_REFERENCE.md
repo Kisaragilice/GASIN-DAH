@@ -88,12 +88,13 @@ untuk progres).
 | GET | `/api/projects/:id/analysis` | Analisis terbaru |
 | POST | `/api/projects/:id/analysis/re-run` | Jalankan ulang |
 | GET | `/api/projects/:id/agents` | Status 4 agen |
-| GET | `/api/analyses?limit=&offset=` | Daftar analisis user (berhalaman: `items,total,limit,offset`) |
+| GET | `/api/analyses?limit=&offset=&status=` | Daftar analisis user (berhalaman: `items,total,limit,offset`). `status` opsional, dipisah koma (`queued,running`), dipakai bilah progres global; status tak dikenal → `422 INVALID_STATUS`. |
 | GET | `/api/analyses/:id` | Detail lengkap (agen, tool call, approval, cost) |
 | GET | `/api/analyses/:id/tools` | Jejak tool calling |
 | GET | `/api/analyses/:id/cost` | Token & biaya |
 | GET | `/api/analyses/:id/rab/export` | Export RAB analisis ke `.xlsx` |
 | GET | `/api/analyses/:id/audit` | Jejak audit keputusan manusia |
+| POST | `/api/admin/inference/unload` | (admin) Lepas model AI dari VRAM sekarang; `409 INFERENCE_BUSY` bila ada generasi berjalan |
 
 Analisis async mengembalikan `202` dengan `analysis_id` dan `poll_url`. Gunakan
 `?wait=1` atau `body.wait=true` untuk menunggu sampai selesai.
@@ -110,7 +111,7 @@ yang juga dicatat di log JSON backend.
 | GET | `/api/projects/:id/budget` | RAB, limit, sisa, utilisasi |
 | POST | `/api/projects/:id/budget/estimate` | Estimasi RAB langsung |
 | POST | `/api/projects/:id/budget/optimization` | Saran penghematan + ROI |
-| GET | `/api/projects/:id/rab/export?analysis_id=` | Export RAB aktual ke Excel (sheet Ringkasan, RAB, Rekap Bagian, Temuan, Validasi & Riwayat) |
+| GET | `/api/projects/:id/rab/export?analysis_id=` | Export RAB aktual ke Excel (sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, Validasi & Riwayat) |
 
 ## Timeline & fase
 

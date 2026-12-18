@@ -161,6 +161,8 @@ export function calculateRab(db, {
       // data sumber tidak konsisten. Bukan kesalahan calculator.
       source_inconsistent: lines.filter((l) => l.source_variance && !l.source_variance.consistent).length,
       by_section: breakdown.by_section,
+      // Rekap harga satuan dasar (bahan/upah/alat) untuk sheet export dan UI.
+      basic_prices: summarizeBasicPrices(lines),
       item_count: lines.length,
     },
   });
@@ -388,6 +390,126 @@ function compactTrace(groups) {
     }));
   }
   return out;
+}
+
+const MATERIAL_GROUPS = ['bahan', 'material'];
+const LABOR_GROUPS = ['upah', 'pekerja', 'tenaga'];
+const EQUIPMENT_GROUPS = ['alat', 'peralatan'];
+
+/** Kelompokkan grup komponen AHSP ke jenis harga dasar (bahan/upah/alat). */
+function priceKind(group) {
+  const name = String(group || '').toLowerCase();
+  if (MATERIAL_GROUPS.some((word) => name.includes(word))) return 'bahan';
+  if (LABOR_GROUPS.some((word) => name.includes(word))) return 'upah';
+  if (EQUIPMENT_GROUPS.some((word) => name.includes(word))) return 'alat';
+  return 'lainnya';
+}
+
+/**
+ * Rekap harga satuan dasar (basic price).
+ *
+ * Setiap komponen AHSP dari seluruh baris RAB diagregasi menjadi satu daftar
+ * harga dasar: kode, uraian, satuan, harga satuan, total koefisien, total
+ * kebutuhan, dan biaya. Ini sumber angka untuk sheet "Rekap Harga Dasar".
+ *
+ * Aturan yang disengaja:
+ * - Harga satuan yang sama dipakai apa adanya; bila satu komponen muncul
+ *   dengan lebih dari satu harga (mis. satuan/varian berbeda), harga terbesar
+ *   dipakai sebagai acuan dan perbedaannya dilaporkan lewat `alternatives`.
+ * - Komponen tanpa harga tetap didaftar dengan `harga_satuan: null` dan
+ *   `biaya: null` — bukan 0 — agar lubang data terlihat.
+ * - Semua angka dijumlah dari `trace.components`, bukan dari estimasi.
+ */
+export function summarizeBasicPrices(lines) {
+  const byIdentity = new Map();
+  let componentCount = 0;
+  let missingPriceCount = 0;
+
+  for (const line of lines || []) {
+    const groups = line.trace?.components || {};
+    for (const [group, list] of Object.entries(groups)) {
+      for (const component of list || []) {
+        componentCount += 1;
+        const identity = component.identity || component.uraian || '(tanpa identitas)';
+        const key = `${identity}|${component.unit || ''}|${component.price_code || ''}`;
+        const entry = byIdentity.get(key) || {
+          identity,
+          uraian: component.uraian || identity,
+          unit: component.unit || null,
+          price_code: component.price_code || null,
+          kind: priceKind(group),
+          groups: new Set(),
+          harga_satuan: component.harga_satuan ?? null,
+          harga_satuan_alternatives: new Set(),
+          total_koefisien: 0,
+          total_quantity: 0,
+          biaya: 0,
+          missing_price: false,
+          lines: 0,
+        };
+        entry.groups.add(group || 'lainnya');
+        entry.lines += 1;
+        if (component.harga_satuan === null || component.harga_satuan === undefined) {
+          entry.missing_price = true;
+          missingPriceCount += 1;
+        } else {
+          const price = Number(component.harga_satuan);
+          if (entry.harga_satuan === null) entry.harga_satuan = price;
+          else if (entry.harga_satuan !== price) entry.harga_satuan_alternatives.add(price);
+        }
+        entry.total_koefisien += Number(component.koefisien) || 0;
+        entry.total_quantity += Number(component.quantity) || 0;
+        entry.biaya += Number(component.cost) || 0;
+        byIdentity.set(key, entry);
+      }
+    }
+  }
+
+  const items = [...byIdentity.values()].map((entry) => ({
+    identity: entry.identity,
+    uraian: entry.uraian,
+    kind: entry.kind,
+    kelompok_sumber: [...entry.groups].join(', '),
+    unit: entry.unit,
+    price_code: entry.price_code,
+    harga_satuan: entry.harga_satuan,
+    harga_satuan_alternatif: [...entry.harga_satuan_alternatives],
+    total_koefisien: round(entry.total_koefisien, 4),
+    total_quantity: round(entry.total_quantity, 4),
+    biaya: entry.missing_price ? (entry.biaya > 0 ? round(entry.biaya, 2) : null) : round(entry.biaya, 2),
+    price_available: !entry.missing_price,
+    used_in_lines: entry.lines,
+  })).sort((a, b) => {
+    const costA = a.biaya ?? -1;
+    const costB = b.biaya ?? -1;
+    if (costB !== costA) return costB - costA;
+    return String(a.uraian).localeCompare(String(b.uraian), 'id');
+  });
+
+  const byKind = {};
+  for (const item of items) {
+    const bucket = byKind[item.kind] || { count: 0, biaya: 0, tanpa_harga: 0 };
+    bucket.count += 1;
+    if (item.price_available) bucket.biaya = round(bucket.biaya + (item.biaya || 0), 2);
+    else bucket.tanpa_harga += 1;
+    byKind[item.kind] = bucket;
+  }
+
+  const totalBiaya = round(items.reduce((sum, item) => sum + (item.price_available ? (item.biaya || 0) : 0), 0), 2);
+  const withAlternatives = items.filter((item) => item.harga_satuan_alternatif.length > 0);
+
+  return {
+    items,
+    by_kind: byKind,
+    total_biaya_komponen: totalBiaya,
+    component_count: componentCount,
+    unique_components: items.length,
+    missing_price_count: missingPriceCount,
+    components_with_multiple_prices: withAlternatives.length,
+    price_status: 'unknown',
+    price_year: null,
+    note: 'Harga satuan dasar dibaca dari komponen AHSP data proyek. Tahun berlaku harga tidak tercatat, jadi ini bukan harga pasar terkini.',
+  };
 }
 
 function collectSources(lines) {

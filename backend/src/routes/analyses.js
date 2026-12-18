@@ -33,23 +33,39 @@ function ownedAnalysis(req, id) {
   return row;
 }
 
-/** Daftar analisis milik pengguna (untuk halaman AI Agents). */
+/**
+ * Daftar analisis milik pengguna (untuk halaman AI Agents dan bilah progres
+ * analisis global di shell).
+ *
+ * `?status=` (opsional, dipisah koma) menyaring status, mis.
+ * `?status=queued,running`. Dipakai bilah progres agar tidak perlu mengunduh
+ * seluruh riwayat hanya untuk mencari analisis yang sedang berjalan.
+ */
 router.get('/', wrap(async (req, res) => {
   const { limit, offset } = parsePagination(req.query);
   const db = getDb();
+  const statuses = typeof req.query.status === 'string'
+    ? req.query.status.split(',').map((entry) => entry.trim()).filter(Boolean)
+    : [];
+  const allowed = ['queued', 'running', 'pending', 'waiting_approval', 'completed', 'failed', 'approved', 'changes_requested'];
+  const invalid = statuses.find((entry) => !allowed.includes(entry));
+  if (invalid) throw new ApiError(422, 'INVALID_STATUS', `Status "${invalid}" tidak dikenal`);
+  const statusClause = statuses.length ? ` AND a.status IN (${statuses.map(() => '?').join(', ')})` : '';
+  const statusArgs = statuses.length ? statuses : [];
+
   const total = db.prepare(
     `SELECT COUNT(*) AS n FROM analysis_results a
-     JOIN projects p ON p.id = a.project_id WHERE p.user_id = ?`
-  ).get(req.user.id).n;
+     JOIN projects p ON p.id = a.project_id WHERE p.user_id = ?${statusClause}`
+  ).get(req.user.id, ...statusArgs).n;
   const rows = db.prepare(
     `SELECT a.id, a.project_id, a.status, a.mode, a.progress, a.confidence_score,
             a.summary, a.created_at, a.completed_at, p.name AS project_name,
             (SELECT COUNT(*) FROM approvals ap WHERE ap.analysis_id = a.id AND ap.status = 'pending') AS pending_approvals,
             (SELECT COUNT(*) FROM tool_calls t WHERE t.analysis_id = a.id) AS tool_calls
      FROM analysis_results a JOIN projects p ON p.id = a.project_id
-     WHERE p.user_id = ?
+     WHERE p.user_id = ?${statusClause}
      ORDER BY a.id DESC LIMIT ? OFFSET ?`
-  ).all(req.user.id, limit, offset);
+  ).all(req.user.id, ...statusArgs, limit, offset);
   return ok(res, { items: rows, total, limit, offset }, 'Daftar analisis');
 }));
 

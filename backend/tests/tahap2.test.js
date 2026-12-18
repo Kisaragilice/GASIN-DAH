@@ -314,7 +314,7 @@ test('Human-in-the-loop: approval penuh memvalidasi RAB, angka tetap, dan export
   const names = zip.getEntries().map((entry) => entry.entryName);
   assert.ok(names.includes('xl/workbook.xml'));
   const workbook = zip.readAsText('xl/workbook.xml');
-  for (const sheet of ['Ringkasan', 'RAB', 'Rekap Bagian', 'Temuan', 'Validasi &amp; Riwayat']) {
+  for (const sheet of ['Ringkasan', 'RAB', 'Rekap Bagian', 'Rekap Harga Dasar', 'Temuan', 'Validasi &amp; Riwayat']) {
     assert.ok(workbook.includes(sheet), `sheet ${sheet} ada di workbook`);
   }
   const summary = zip.readAsText('xl/worksheets/sheet1.xml');
@@ -326,9 +326,17 @@ test('Human-in-the-loop: approval penuh memvalidasi RAB, angka tetap, dan export
   const firstLine = detail.body.data.rab_estimate.lines[0];
   assert.ok(rabSheet.includes(firstLine.wbs_code));
   assert.ok(rabSheet.includes('TOTAL RAB'));
-  const temuan = zip.readAsText('xl/worksheets/sheet4.xml');
+  // Sheet "Rekap Harga Dasar" memuat harga satuan komponen AHSP yang dipakai
+  // baris RAB (bahan/upah/alat), termasuk penanda harga yang belum tersedia.
+  const hargaDasar = zip.readAsText('xl/worksheets/sheet4.xml');
+  assert.ok(hargaDasar.includes('Harga Satuan'));
+  const basic = detail.body.data.rab_estimate.basic_prices;
+  assert.ok(basic && Array.isArray(basic.items) && basic.items.length > 0, 'rekap harga dasar tersedia');
+  const pricedItem = basic.items.find((item) => item.price_available);
+  assert.ok(pricedItem && hargaDasar.includes(String(Math.round(pricedItem.harga_satuan))));
+  const temuan = zip.readAsText('xl/worksheets/sheet5.xml');
   assert.ok(temuan.includes('PRICE_YEAR_UNKNOWN') || temuan.includes('PARTIAL_COST_ESTIMATE'));
-  const riwayat = zip.readAsText('xl/worksheets/sheet5.xml');
+  const riwayat = zip.readAsText('xl/worksheets/sheet6.xml');
   assert.ok(riwayat.includes('decided'));
   assert.ok(riwayat.includes('approved'));
 

@@ -431,3 +431,112 @@ input[type="range"]::-moz-range-thumb {
 .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
 .legend li { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted); }
 .legend strong { color: var(--text); font-weight: 600; margin-left: 2px; }
+
+/* --------------------------- Bilah progres analisis --------------------------- */
+/* Melekat di bawah layar, di luar #view: tetap terlihat saat pengguna
+   berpindah halaman atau me-refresh browser selama analisis berjalan. */
+
+.analysis-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 0 max(12px, env(safe-area-inset-left)) env(safe-area-inset-bottom);
+  pointer-events: none;
+}
+.analysis-bar[hidden] { display: none; }
+
+.analysis-bar-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1440px;
+  margin: 0 auto 12px;
+  padding: 10px 14px;
+  background: var(--cat-black);
+  color: #fff;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  text-decoration: none;
+  animation: analysis-bar-in .32s var(--ease) both;
+}
+.analysis-bar-card:hover { background: var(--cat-black-2); }
+.analysis-bar-card:focus-visible { outline: 2px solid var(--cat-yellow); outline-offset: 2px; }
+
+.analysis-bar-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 50%;
+  background: var(--cat-yellow);
+  color: var(--cat-black);
+}
+.analysis-bar-icon .icon { width: 17px; height: 17px; }
+
+.analysis-bar-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.analysis-bar-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.analysis-bar-head strong {
+  font-size: .82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.analysis-bar-stage { font-size: .72rem; color: #b9b9b0; white-space: nowrap; }
+
+.analysis-bar-track {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 99px;
+  background: #2f2f2f;
+  overflow: hidden;
+}
+.analysis-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cat-yellow);
+  transition: width .45s var(--ease);
+}
+/* Antrean/tahap awal: geser tanpa angka pasti. */
+.analysis-bar-track.is-indeterminate .analysis-bar-fill {
+  width: 38% !important;
+  animation: analysis-bar-slide 1.5s var(--ease) infinite;
+}
+
+.analysis-bar-pct {
+  flex: 0 0 auto;
+  font-size: .74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cat-yellow);
+  min-width: 34px;
+  text-align: right;
+}
+
+@keyframes analysis-bar-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes analysis-bar-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-bar-card { animation: none; }
+  .analysis-bar-track.is-indeterminate .analysis-bar-fill { animation: none; }
+  .analysis-bar-fill { transition: none; }
+}
+
+@media (max-width: 560px) {
+  .analysis-bar-card { padding: 9px 11px; gap: 9px; margin-bottom: 8px; }
+  .analysis-bar-icon { width: 26px; height: 26px; flex-basis: 26px; }
+  .analysis-bar-icon .icon { width: 14px; height: 14px; }
+  .analysis-bar-head strong { font-size: .78rem; }
+  .analysis-bar-stage { display: none; }
+}

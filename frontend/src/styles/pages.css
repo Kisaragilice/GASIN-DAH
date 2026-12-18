@@ -833,3 +833,23 @@
   .fp-stage { grid-template-columns: 1fr; }
   .fp-3d-canvas { height: 340px; }
 }
+
+/* ------------------------- Rekap harga dasar (RAB) ------------------------- */
+
+.rab-basic-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rab-basic-card {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card-muted);
+}
+.rab-basic-card span { font-size: .7rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-2); }
+.rab-basic-card strong { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rab-basic-card small { font-size: .7rem; color: var(--muted); }
+.rab-basic-card.is-total { background: var(--cat-black); border-color: var(--cat-black); }
+.rab-basic-card.is-total span { color: #b9b9b0; }
+.rab-basic-card.is-total strong { color: var(--cat-yellow); }
+.rab-basic-card.is-total small { color: #9c9c93; }
+
+@media (max-width: 560px) {
+  .rab-basic-summary { grid-template-columns: 1fr 1fr; }
+}

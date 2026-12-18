@@ -65,20 +65,32 @@ meter.
 Modul murni (tanpa DB), dipakai route dan bisa diuji dengan angka sintetis.
 
 1. `allocateRooms(rooms, targetArea)` — ruang dengan `count > 1` dipecah per
-   instance. Ruang dengan `area` eksplisit memakai nilai itu
-   (`area_source: 'project_data'`); ruang tanpa luas membagi sisa target secara
-   proporsional (`area_source: 'derived'`). Selisih pembulatan dikoreksi pada
-   instance terbesar agar total tepat.
-2. `layoutRooms(instances, width, depth)` — pita (strip layout) bergantian
-   vertikal/horizontal; lebar pita sebanding luas ruang.
+   instance dan diberi sufiks `_1..n`. Ruang dengan `area` eksplisit memakai
+   nilai itu (`area_source: 'project_data'`); ruang tanpa luas membagi sisa
+   target secara proporsional (`area_source: 'derived'`). Selisih pembulatan
+   dikoreksi pada instance terbesar agar total tepat. Kunci instance dijamin
+   **unik** (dua entri wizard dengan `key` sama tidak lagi bertabrakan) karena
+   UI memakai `data-room` = kunci.
+2. `layoutRooms(instances, width, depth)` — slice-and-dice dua arah: potongan
+   dibelah pada sisi terpanjang secara bergantian dengan proporsi mengikuti
+   luas alokasi, ditambah penanganan khusus 3 dan 4 ruang agar tidak berakhir
+   sebagai strip tipis. Ruang selalu berada di dalam `width × depth` dan total
+   luas tergambar sama dengan luas tapak.
 3. `generateFloorPlan(project, floorIndex, floorCount)` — membaca
-   `land_info` dan `building_requirements` (lantai, ruang, plafon). Tanpa
-   dimensi lahan memakai 10 × 8 m; tanpa daftar ruang memakai tata letak dasar
-   tiga ruang. Keduanya menambahkan `notes[]` bahwa hasil **wajib
-   dikustomisasi** — tidak ada angka yang diklaim standar.
+   `land_info` dan `building_requirements` (lantai, ruang, plafon). Dimensi
+   denah = **tapak bangunan** (`lahan × KDB`, diskalakan √KDB agar proporsi
+   lahan terbaca), bukan seluruh lahan; `land` ikut dikembalikan. Tanpa dimensi
+   lahan memakai 10 × 8 m; tanpa daftar ruang memakai tata letak dasar tiga
+   ruang. Keduanya menambahkan `notes[]` bahwa hasil **wajib dikustomisasi** —
+   tidak ada angka yang diklaim standar.
 4. `buildFloorPlans(project, floorCount)` — lantai 1 digenerate dari data;
-   lantai di atasnya salinan lantai 1 (`derived_from_floor: 1`) dan dapat
+   lantai di atasnya **deep copy** lantai 1 (`derived_from_floor: 1`) sehingga
+   menggeser ruang di lantai 2 tidak menggeser lantai 1, dan tetap dapat
    dikustomisasi terpisah.
+
+Catatan pembulatan: nama field lama tetap (`width_m`, `depth_m`) agar UI dan
+data lama tidak rusak, tetapi artinya kini lebar/kedalaman **tapak**, dan
+`land` menyimpan ukuran lahan + KDB yang dipakai.
 
 Kategori ruang ditentukan `categoryForRoom()` dari `key`/`label`
 (`living`, `bedroom`, `bathroom`, `kitchen`, `work`, `circulation`, `other`).
@@ -88,8 +100,8 @@ Kategori yang sama dipakai warna denah 2D dan material 3D agar konsisten.
 
 | Endpoint | Fungsi |
 | --- | --- |
-| `GET /api/projects/:id/floors` | Denah semua lantai. Bila tabel kosong, digenerate deterministik dari data proyek lalu disimpan. |
-| `PUT /api/projects/:id/floors/:index` | Simpan kustomisasi satu lantai (validasi Zod ketat; `is_custom = 1`). |
+| `GET /api/projects/:id/floors` | Denah semua lantai. Bila tabel kosong, digenerate deterministik dari data proyek lalu disimpan. Denah lama yang ruangnya keluar batas dirapatkan (`clampRoomsToBounds`) dan disimpan ulang saat dibaca. |
+| `PUT /api/projects/:id/floors/:index` | Simpan kustomisasi satu lantai (validasi Zod ketat; `is_custom = 1`). Menolak `422 ROOM_OUT_OF_BOUNDS` bila ruang keluar tapak dan `422 DUPLICATE_ROOM_KEY` bila kunci ganda; `area` dihitung ulang dari `width × depth`, dan `area_source` diterima agar penanda luas turunan tidak hilang. |
 | `POST /api/projects/:id/floors/regenerate` | Generate ulang semua lantai. `409 CUSTOM_FLOORS_EXIST` bila ada lantai kustom tanpa `force: true`. |
 
 Semua endpoint memakai `authRequired` dan `getOwnedProject()`
@@ -104,7 +116,16 @@ Semua endpoint memakai `authRequired` dan `getOwnedProject()`
   dimensi lebar/kedalaman, dan penanda "·" untuk ruang berluas turunan.
 - **Mode kustomisasi**: drag untuk memindahkan ruang, seret grip sudut
   kanan-bawah untuk mengubah ukuran. Memakai Pointer Events sehingga bekerja
-  untuk mouse maupun sentuh. Semua posisi di-clamp ke dalam batas denah.
+  untuk mouse maupun sentuh. Transform pointer→meter memakai
+  `svg.getScreenCTM().inverse()`, jadi benar walau SVG diskalakan CSS
+  (sebelumnya memakai asumsi skala yang membuat gerakan 2× terlalu jauh).
+  Posisi di-clamp ke dalam batas denah, dan saat drag hanya atribut elemen yang
+  diubah — bukan `innerHTML` — agar pointer capture tidak lepas di tengah
+  gestur. Grip resize digambar di `<g class="fp-grips">` **setelah** semua
+  ruang supaya tidak tertutup ruang tetangga.
+- Mengubah lebar/kedalaman tapak di editor merapatkan ruang yang jadi keluar
+  batas (`fitRoomsIntoBounds`), sehingga denah tidak pernah tersimpan mustahil.
+  Perubahan yang belum disimpan dikonfirmasi sebelum pindah lantai/keluar mode.
 - Editor samping: lebar/kedalaman/plafon, tambah ruang, ganti nama & kategori,
   hapus ruang, tombol simpan dan buang perubahan.
 - Seluruh listener disambungkan ulang per render (ditandai `data-bound`) dan
@@ -120,8 +141,13 @@ Semua endpoint memakai `authRequired` dan `getOwnedProject()`
   chunk terpisah: `app.js` ±269 KB, `chunks/viewer3d-*.js` ±10 KB, dan
   `chunks/three.module.min-*.js` ±837 KB. Three.js **tidak** masuk bundle
   utama, jadi alur RAB/AI tidak membayar biayanya.
-- Menggambar pelat lantai, blok ruang berwarna per kategori, dinding keliling,
-  label sprite per ruang lantai aktif, dan lantai lain samar menumpuk.
+- Menggambar **seluruh lantai bertumpuk**: tiap lantai mendapat massa setinggi
+  45% plafonnya di atas akumulasi tinggi lantai di bawahnya, lantai aktif
+  ditekankan (opasitas penuh + label ruang), lantai lain transparan. Karena itu
+  bangunan 2+ lantai terbaca sebagai bangunan bertingkat, bukan satu pelat
+  datar. Ruang yang keluar tapak dilewati agar tidak melayang.
+- Konstruktor menerima **semua** lantai + indeks aktif
+  (`new ThreeViewer(host, floors, activeIndex)`).
 - Orbit manual: seret untuk memutar, scroll/pinch untuk zoom, Shift atau
   drag-kanan untuk geser. Tanpa dependensi OrbitControls.
 - **Render on-demand**: satu `requestAnimationFrame` per interaksi; berhenti

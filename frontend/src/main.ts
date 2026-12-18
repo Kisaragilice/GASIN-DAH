@@ -158,8 +158,14 @@ function boot(): void {
     void handleRoute(currentRoute());
   });
   // Sinkronkan kembali saat tab aktif lagi. Sesi bisa berubah di tab lain
-  // (mis. pengguna login/daftar di tab kedua), jadi rute saat ini divalidasi
-  // ulang: token yang ada langsung dipakai, bukan malah dilempar ke login.
+  // (mis. pengguna login/daftar di tab kedua), jadi token divalidasi ulang:
+  // token yang ada langsung dipakai, bukan malah dilempar ke login.
+  //
+  // PENTING: jangan merender ulang rute bila halaman sudah ter-render dan sesi
+  // masih ada. `handleRoute` membongkar `#view` (skeleton + fetch baru),
+  // menggulir ke atas, memutar ulang animasi masuk, dan membatalkan poll
+  // analisis yang sedang berjalan — persis "website refresh sendiri" yang
+  // dilaporkan pengguna saat berpindah tab.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     const route = currentRoute();
@@ -170,6 +176,9 @@ function boot(): void {
       navigate(`/login?next=${encodeURIComponent(next)}`, { replace: true });
       return;
     }
+    // Hanya bangun ulang bila shell/halaman belum ada (mis. tab dipulihkan
+    // dari bfcache dalam keadaan kosong).
+    if (view() && getUser()) return;
     void handleRoute(route);
   });
   void handleRoute(currentRoute());

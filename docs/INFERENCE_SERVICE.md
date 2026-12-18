@@ -75,14 +75,42 @@ LAN dibutuhkan, isi `INFERENCE_API_TOKEN` agar `/v1/*` menuntut
 
 ### `GET /health`
 
-Selalu 200; status internal di body (`loading | ready | error`). Tidak pernah
-mengklaim `ready` sebelum model benar-benar termuat.
+Selalu 200; status internal di body (`loading | ready | idle | error`). Tidak
+pernah mengklaim `ready` sebelum model benar-benar termuat.
 
 ```json
 { "status": "ready", "model": "qwen3.5-4b-pupr-lora",
   "adapter_path": "/work/output/qwen35-4b-qlora-pupr-school/adapter",
-  "load_seconds": 39.9, "cuda": true, "device": "AMD Radeon RX 6600 XT" }
+  "load_seconds": 39.9, "cuda": true, "device": "AMD Radeon RX 6600 XT",
+  "idle": { "unload_after_seconds": 300, "last_request_at": "2026-12-16T22:01:00Z",
+            "idle_since": null, "unloads": 0, "last_unload_reason": null,
+            "model_resident": true } }
 ```
+
+### Idle unload (VRAM)
+
+Model dilepas dari VRAM + RAM setelah `IDLE_UNLOAD_SECONDS` (default **300 s**)
+tanpa permintaan. Alasannya praktis: RX 6600 XT hanya 8 GB, dan model 4-bit +
+adapter menahan sebagian besar VRAM saat menganggur.
+
+- Monitor idle berjalan di thread sendiri dan **melewati** lantai saat ada
+  generasi berjalan atau menunggu di antrean.
+- Pelepasan memakai lock generasi yang sama, jadi tidak pernah memotong request
+  aktif; bila lock tidak didapat dalam 0,1 s, unload ditunda ke putaran
+  berikutnya.
+- Setelah dilepas, `status` menjadi `idle`, model = `None`, dan
+  `torch.cuda.empty_cache()` + `ipc_collect()` dipanggil.
+- Permintaan `/v1/chat/completions` berikutnya memuat ulang model otomatis
+  (menunggu maksimal `RELOAD_WAIT_SECONDS`, default 180 s) lalu melanjutkan
+  normal. Bila muat ulang gagal, jawabannya `503`, bukan jawaban palsu.
+- Healthcheck compose menganggap `ready` **dan** `idle` sehat; backend
+  (`LLMClient.inferenceHealth`) melaporkan `idle` sebagai `available: true`.
+- Pelepasan manual: `POST /admin/unload` di service, atau lewat backend
+  `POST /api/admin/inference/unload` (admin). Bila masih ada permintaan
+  berjalan/menunggu, jawabannya `409` dengan `released: false`.
+- Set `IDLE_UNLOAD_SECONDS=0` untuk mematikan perilaku ini (model tetap di VRAM).
+  Konsekuensi yang perlu diketahui: request pertama setelah idle membayar waktu
+  muat ulang (±30–40 s), jadi jangan set terlalu pendek untuk demo.
 
 ### `GET /v1/models`
 
@@ -110,6 +138,8 @@ jawaban pura-pura.
 | `MAX_PROMPT_TOKENS` | `6144` | batas panjang prompt |
 | `TEMPERATURE` | `0.2` | sampling default |
 | `API_TOKEN` | kosong | bila diisi, `/v1/*` wajib Bearer |
+| `IDLE_UNLOAD_SECONDS` | `300` | lepas model dari VRAM setelah idle; `0` = mati |
+| `RELOAD_WAIT_SECONDS` | `180` | lama menunggu muat ulang sebelum 503 |
 | `HOST`/`PORT` | `0.0.0.0`/`5000` | bind (port publik diatur compose) |
 | `QWEN_TRAINING_DIR` | `/home/server/qwen-training` | mount models+output (read-only) |
 

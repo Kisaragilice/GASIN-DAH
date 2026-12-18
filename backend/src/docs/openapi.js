@@ -126,8 +126,12 @@ export const openapi = {
       put: {
         tags: ['Floors'], summary: 'Simpan kustomisasi denah satu lantai',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'index', in: 'path', required: true, schema: { type: 'integer', minimum: 1, maximum: 8 } }],
-        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['width_m', 'depth_m', 'rooms'], properties: { width_m: { type: 'number' }, depth_m: { type: 'number' }, ceiling_height_m: { type: 'number' }, rooms: { type: 'array', items: { type: 'object', required: ['key', 'area', 'x', 'y', 'width', 'depth'] } } } } } } },
-        responses: { 200: { description: 'Denah lantai disimpan' }, 404: { description: 'Lantai belum ada' }, 422: { description: 'Validasi gagal' } },
+        description: 'Geometri adalah sumber kebenaran: `area` dihitung ulang server dari '
+          + '`width × depth`. Ruang yang keluar tapak ditolak (ROOM_OUT_OF_BOUNDS) dan '
+          + 'kunci ruang ganda ditolak (DUPLICATE_ROOM_KEY), karena UI memakai key sebagai '
+          + 'identitas DOM. `area_source` diterima agar penanda luas turunan tetap tersimpan.',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['width_m', 'depth_m', 'rooms'], properties: { width_m: { type: 'number' }, depth_m: { type: 'number' }, ceiling_height_m: { type: 'number' }, rooms: { type: 'array', items: { type: 'object', required: ['key', 'area', 'x', 'y', 'width', 'depth'], properties: { key: { type: 'string' }, label: { type: 'string' }, category: { type: 'string' }, area: { type: 'number' }, area_source: { type: 'string', enum: ['project_data', 'derived'] }, x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, depth: { type: 'number' } } } } } } } } },
+        responses: { 200: { description: 'Denah lantai disimpan' }, 404: { description: 'Lantai belum ada' }, 422: { description: 'Validasi gagal, ROOM_OUT_OF_BOUNDS, atau DUPLICATE_ROOM_KEY' } },
       },
     },
     '/api/projects/{id}/floors/regenerate': {
@@ -174,7 +178,7 @@ export const openapi = {
     '/api/projects/{id}/files/{fileId}/download': { get: { tags: ['Files'], summary: 'Unduh file', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'fileId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'File' } } } },
     '/api/projects/{id}/files/{fileId}/reprocess': { post: { tags: ['Files'], summary: 'Ekstrak ulang teks dokumen', description: 'Mengisi extraction_status, extracted_text, extracted_chars, dan extraction_excerpt. Format didukung: PDF (best-effort), DOCX, XLSX, TXT/MD/CSV; gambar/DWG/DXF hanya metadata.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'fileId', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'Metadata file + extraction_excerpt' } } } },
 
-    '/api/analyses': { get: { tags: ['Analysis'], summary: 'Daftar analisis pengguna (paginasi)', parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
+    '/api/analyses': { get: { tags: ['Analysis'], summary: 'Daftar analisis pengguna (paginasi)', description: 'Query `status` opsional, dipisah koma (mis. `queued,running`), dipakai bilah progres analisis di shell. Status tak dikenal → 422 INVALID_STATUS.', parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }, { name: 'status', in: 'query', schema: { type: 'string' }, example: 'queued,running' }], responses: { 200: { description: 'OK' }, 422: { description: 'INVALID_STATUS' } } } },
     '/api/analyses/{id}': { get: { tags: ['Analysis'], summary: 'Detail analisis + agen + tool calls + approval + audit trail', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK (termasuk rab_status, documents_used, audit_trail)' } } } },
     '/api/analyses/{id}/tools': { get: { tags: ['Analysis'], summary: 'Jejak tool calling', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/analyses/{id}/rab/export': { get: { tags: ['Analysis'], summary: 'Export RAB analisis tertentu ke Excel (.xlsx)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'File .xlsx' }, 404: { description: 'RAB belum tersedia' } } } },
@@ -523,6 +527,22 @@ export const openapi = {
           { name: 'offset', in: 'query', schema: { type: 'integer' } },
         ],
         responses: { 200: { description: '{ items, total, limit, offset }' }, 403: { description: 'Hanya admin' }, 422: { description: 'Level tidak valid' } },
+      },
+    },
+    '/api/admin/inference/unload': {
+      post: {
+        tags: ['Admin'],
+        summary: 'Lepas model AI dari VRAM sekarang (khusus admin)',
+        description: 'Inference service juga melepas model otomatis setelah IDLE_UNLOAD_SECONDS '
+          + 'tanpa permintaan; endpoint ini untuk pelepasan segera. Kegagalan tidak pernah '
+          + 'dilaporkan sebagai sukses — `released` diambil dari jawaban service.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: '{ released, status, idle_unload_seconds }' },
+          403: { description: 'Hanya admin' },
+          409: { description: 'INFERENCE_BUSY: masih ada generasi berjalan/menunggu' },
+          502: { description: 'Inference tidak menjawab/tidak mendukung' },
+        },
       },
     },
   },

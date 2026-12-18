@@ -326,6 +326,9 @@ export function toLegacyCostEstimate(envelope) {
     // bergantung pada proyek pengguna).
     volume_source: result.volume_source ?? null,
     takeoff: result.takeoff ?? null,
+    // Rekap harga satuan dasar (bahan/upah/alat) dari komponen AHSP; dipakai
+    // sheet "Rekap Harga Dasar" dan panel rekap di UI. Angka dari calculator.
+    basic_prices: result.basic_prices ?? null,
     assumptions: envelope.assumptions,
     missing_information: envelope.missing_information,
     warnings: envelope.warnings,

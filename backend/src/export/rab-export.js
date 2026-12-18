@@ -139,6 +139,50 @@ export function buildRabWorkbook({ project, analysis, auditTrail = [], generated
     sectionRows.push([sectionName, entry.count ?? '—', currency(entry.subtotal ?? null), entry.unavailable ?? '—']);
   }
 
+  /* --------------------------- Rekap harga dasar ------------------------- */
+  // Sumber: komponen AHSP yang benar-benar dipakai baris RAB
+  // (`rab.basic_prices`, dihitung ulang dari trace komponen), bukan katalog
+  // harga umum. Baris tanpa harga tetap muncul dengan biaya kosong agar lubang
+  // data terlihat, bukan disembunyikan sebagai nol.
+  const basicPrices = rab.basic_prices || null;
+  const basicRows = [[
+    header('Kode'), header('Uraian'), header('Jenis'), header('Satuan'),
+    header('Harga Satuan'), header('Total Koefisien'), header('Total Kebutuhan'),
+    header('Biaya'), header('Harga Lain'), header('Dipakai di Baris'),
+  ]];
+  for (const item of Array.isArray(basicPrices?.items) ? basicPrices.items : []) {
+    basicRows.push([
+      item.price_code || item.identity || '—',
+      item.uraian || '—',
+      item.kind || '—',
+      item.unit || '—',
+      item.harga_satuan === null || item.harga_satuan === undefined ? 'HARGA BELUM TERSEDIA' : currency(item.harga_satuan),
+      item.total_koefisien ?? '—',
+      item.total_quantity ?? '—',
+      item.price_available ? currency(item.biaya) : '—',
+      Array.isArray(item.harga_satuan_alternatif) && item.harga_satuan_alternatif.length
+        ? item.harga_satuan_alternatif.map((price) => idr(price)).join(' / ')
+        : '—',
+      item.used_in_lines ?? '—',
+    ]);
+  }
+  if (basicPrices) {
+    basicRows.push([]);
+    basicRows.push([section('Ringkasan harga dasar')]);
+    basicRows.push([header('Jenis'), header('Jumlah Komponen'), header('Total Biaya'), header('Tanpa Harga')]);
+    for (const [kind, bucket] of Object.entries(basicPrices.by_kind || {})) {
+      basicRows.push([
+        kind,
+        bucket.count ?? '—',
+        currency(bucket.biaya ?? null),
+        bucket.tanpa_harga ?? '—',
+      ]);
+    }
+    basicRows.push([section('TOTAL KOMPONEN'), basicPrices.unique_components ?? '—', boldCurrency(basicPrices.total_biaya_komponen ?? null), basicPrices.missing_price_count ?? '—']);
+    basicRows.push([]);
+    basicRows.push([basicPrices.note || '—']);
+  }
+
   /* --------------------------- Temuan & peringatan ----------------------- */
   const findingRows = [[
     header('Sumber'), header('Kode'), header('Tingkat'), header('Penjelasan'),
@@ -225,6 +269,12 @@ export function buildRabWorkbook({ project, analysis, auditTrail = [], generated
       freezeHeader: true,
     },
     { name: 'Rekap Bagian', columns: [44, 14, 20, 24], rows: sectionRows, freezeHeader: true },
+    {
+      name: 'Rekap Harga Dasar',
+      columns: [16, 46, 12, 10, 20, 16, 18, 20, 26, 18],
+      rows: basicRows,
+      freezeHeader: true,
+    },
     {
       name: 'Temuan',
       columns: [18, 30, 10, 55, 45, 50, 38, 50],

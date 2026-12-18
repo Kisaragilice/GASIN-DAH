@@ -6,6 +6,7 @@ import {
   escapeHtml, icon, initials, qs, qsa, relativeTime, toast,
 } from './utils.js';
 import { brandMarkup } from './components/brand.js';
+import { startAnalysisBar, stopAnalysisBar } from './components/analysis-bar.js';
 
 interface NavItem {
   route: RouteName;
@@ -152,10 +153,14 @@ export function mountShell(user: User): void {
           <span>TypeScript · GSAP · Express · SQLite</span>
         </footer>
       </div>
-    </div>`;
+    </div>
+    <div id="analysis-bar" class="analysis-bar" role="status" aria-live="polite" hidden></div>`;
 
   bindShellEvents();
   void refreshQuota();
+  // Lanjutkan pemantauan analisis yang mungkin sudah berjalan sebelum
+  // halaman dimuat/refresh.
+  startAnalysisBar();
 }
 
 async function refreshQuota(): Promise<void> {
@@ -297,6 +302,7 @@ function bindShellEvents(): void {
   });
 
   qs('#logout-btn')?.addEventListener('click', () => {
+    stopAnalysisBar();
     clearSession();
     closePopovers();
     toast('Kamu telah keluar.', 'info');

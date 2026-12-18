@@ -137,9 +137,9 @@ test('generator denah: kategori ruang dan alokasi luas deterministik', () => {
   assert.equal(rooms.find((room) => room.key === 'a_1').area_source, 'derived');
 });
 
-test('generator denah: plan proyek seed 12x10 KDB default 2 lantai', () => {
+test('generator denah: tapak mengikuti KDB, tanpa ruang keluar batas', () => {
   const project = {
-    land_info: { length: 12, width: 10, area: 120 },
+    land_info: { length: 12, width: 10, area: 120, kdb: 0.6 },
     building_requirements: {
       floors: 2,
       rooms: [
@@ -152,26 +152,48 @@ test('generator denah: plan proyek seed 12x10 KDB default 2 lantai', () => {
   };
   const floors = buildFloorPlans(project, 2);
   assert.equal(floors.length, 2);
-  assert.equal(floors[0].width_m, 12);
-  assert.equal(floors[0].depth_m, 10);
+  // Denah menggambarkan tapak (lahan x KDB), bukan seluruh lahan.
+  assert.ok(Math.abs(floors[0].width_m * floors[0].depth_m - 120 * 0.6) < 0.5, 'luas tapak = lahan x KDB');
+  assert.ok(floors[0].width_m < 12 && floors[0].depth_m < 10);
   assert.ok(floors[0].rooms.length >= 7);
-  // Denah muat dalam lahan: total ruang (78 m2) di bawah luas lahan 120 m2.
+
+  // Setiap ruang harus berada di dalam tapak — ini bug utama versi lama.
+  for (const room of floors[0].rooms) {
+    assert.ok(room.x >= 0 && room.y >= 0, `${room.key} origin negatif`);
+    assert.ok(room.x + room.width <= floors[0].width_m + 0.05, `${room.key} keluar lebar: ${room.x}+${room.width} > ${floors[0].width_m}`);
+    assert.ok(room.y + room.depth <= floors[0].depth_m + 0.05, `${room.key} keluar kedalaman: ${room.y}+${room.depth} > ${floors[0].depth_m}`);
+  }
+  // Tata letak mengisi tapak, bukan menyisakan separuh kosong.
   const placedArea = floors[0].rooms.reduce((sum, room) => sum + room.width * room.depth, 0);
-  assert.ok(placedArea <= 120 + 1, `placed ${placedArea}`);
-  // Lantai atas salinan lantai 1.
+  const footprint = floors[0].width_m * floors[0].depth_m;
+  assert.ok(Math.abs(placedArea - footprint) < footprint * 0.02, `placed ${placedArea} vs tapak ${footprint}`);
+
+  // Lantai atas salinan lantai 1 yang independen (bukan referensi bersama).
   assert.equal(floors[1].floor_index, 2);
   assert.equal(floors[1].derived_from_floor, 1);
   assert.deepEqual(floors[1].rooms, floors[0].rooms);
+  floors[1].rooms[0].x += 1;
+  assert.notEqual(floors[0].rooms[0].x, floors[1].rooms[0].x, 'lantai tidak boleh berbagi objek ruang');
+
+  // Ruang dengan kunci sama tidak boleh bertabrakan (UI mencari lewat key).
+  const duplicateKeys = allocateRooms([
+    { key: 'kamar', label: 'Kamar', count: 1 },
+    { key: 'kamar', label: 'Kamar', count: 1 },
+  ], 40);
+  assert.equal(duplicateKeys.length, 2);
+  assert.equal(new Set(duplicateKeys.map((room) => room.key)).size, 2);
 
   // Tanpa data ruang -> fallback ber-of notes, tetap menghasilkan denah.
   const empty = generateFloorPlan({ land_info: { length: 10, width: 8 }, building_requirements: {} }, 1, 1);
   assert.ok(empty.notes.length >= 1);
   assert.ok(empty.rooms.length >= 1);
 
-  // Tanpa dimensi lahan -> default 10x8 + catatan wajib kustomisasi.
+  // Tanpa dimensi lahan -> lahan default 10x8, denah tetap tapak (KDB 0,6),
+  // dan pengguna diberi catatan bahwa denah wajib dikustomisasi.
   const noLand = generateFloorPlan({ land_info: {}, building_requirements: {} }, 1, 1);
-  assert.equal(noLand.width_m, 10);
-  assert.equal(noLand.depth_m, 8);
+  assert.equal(noLand.land.length, 10);
+  assert.equal(noLand.land.width, 8);
+  assert.ok(Math.abs(noLand.width_m * noLand.depth_m - 80 * 0.6) < 0.5);
   assert.ok(noLand.notes.some((note) => note.includes('kustomisasi')));
 });
 
@@ -201,9 +223,16 @@ test('API denah: generate otomatis, kustomisasi, regenerate, dan otorisasi', asy
   const first = await request(`/api/projects/${projectId}/floors`, { token });
   assert.equal(first.status, 200);
   assert.equal(first.body.data.floors.length, 2);
-  assert.equal(first.body.data.floors[0].width_m, 10);
+  // Lahan 10x8 dengan KDB default 0,6 -> tapak ~7,75 x 6,20 m.
+  assert.ok(first.body.data.floors[0].width_m < 10, 'lebar denah adalah tapak, bukan lahan');
+  assert.ok(first.body.data.floors[0].width_m * first.body.data.floors[0].depth_m <= 80 * 0.6 + 0.5);
   assert.equal(first.body.data.floors[0].is_custom, false);
   assert.ok(first.body.data.floors[0].rooms.length >= 3);
+  // Tidak ada ruang di luar tapak pada hasil generate.
+  for (const room of first.body.data.floors[0].rooms) {
+    assert.ok(room.x + room.width <= first.body.data.floors[0].width_m + 0.05);
+    assert.ok(room.y + room.depth <= first.body.data.floors[0].depth_m + 0.05);
+  }
   // Persisten: GET kedua tidak generate ulang.
   const second = await request(`/api/projects/${projectId}/floors`, { token });
   assert.equal(second.body.data.floors[0].id, first.body.data.floors[0].id);
@@ -218,6 +247,7 @@ test('API denah: generate otomatis, kustomisasi, regenerate, dan otorisasi', asy
       rooms: [{
         key: room.key, label: 'Tamu (diubah)', category: room.category,
         area: room.area, x: room.x, y: room.y, width: room.width, depth: room.depth,
+        area_source: room.area_source,
       }],
     },
   });
@@ -239,6 +269,28 @@ test('API denah: generate otomatis, kustomisasi, regenerate, dan otorisasi', asy
     body: { width_m: 10, depth_m: 8, rooms: [{ key: 'a', area: -5, x: 0, y: 0, width: 2, depth: 2 }] },
   });
   assert.equal(bad.status, 422);
+
+  // Ruang di luar tapak ditolak: server tidak menyimpan geometri mustahil.
+  const outside = await request(`/api/projects/${projectId}/floors/1`, {
+    method: 'PUT', token,
+    body: { width_m: 10, depth_m: 8, rooms: [{ key: 'a', area: 25, x: 9, y: 0, width: 5, depth: 5 }] },
+  });
+  assert.equal(outside.status, 422);
+  assert.equal(outside.body.error.code, 'ROOM_OUT_OF_BOUNDS');
+
+  // Kunci ruang duplikat ditolak (UI memakai key sebagai identitas DOM).
+  const dupes = await request(`/api/projects/${projectId}/floors/1`, {
+    method: 'PUT', token,
+    body: {
+      width_m: 10, depth_m: 8,
+      rooms: [
+        { key: 'a', area: 4, x: 0, y: 0, width: 2, depth: 2 },
+        { key: 'a', area: 4, x: 2, y: 0, width: 2, depth: 2 },
+      ],
+    },
+  });
+  assert.equal(dupes.status, 422);
+  assert.equal(dupes.body.error.code, 'DUPLICATE_ROOM_KEY');
 
   // Lantai di luar 1..8 dan lantai belum ada.
   assert.equal((await request(`/api/projects/${projectId}/floors/9`, { method: 'PUT', token, body: { width_m: 10, depth_m: 8, rooms: [{ key: 'a', area: 5, x: 0, y: 0, width: 2, depth: 2 }] } })).status, 422);

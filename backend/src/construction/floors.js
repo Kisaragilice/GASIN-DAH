@@ -2,10 +2,10 @@
  * Generator denah deterministik (Tahap 4).
  *
  * Denah awal dibangun dari data proyek yang sudah ada (land_info +
- * building_requirements.rooms) dengan pembagian pita (strip layout)
- * sederhana. Semua angka diturunkan dari data proyek — luas yang tidak
- * tercatat dibagi proporsional dan ditandai `area_source: 'derived'`,
- * bukan dikarang sebagai standar.
+ * building_requirements.rooms) dan ditata dengan slice-and-dice di dalam
+ * **tapak bangunan** (lahan × KDB) — bukan memenuhi seluruh lahan. Semua angka
+ * diturunkan dari data proyek: luas yang tidak tercatat dibagi proporsional
+ * dan ditandai `area_source: 'derived'`, bukan dikarang sebagai standar.
  *
  * Modul ini murni (tanpa DB) agar bisa diuji dengan angka sintetis dan
  * dipakai routes/floors.js.
@@ -51,6 +51,11 @@ function round2(value) {
   return Math.round(value * 100) / 100;
 }
 
+/** Angka untuk pesan catatan; dua desimal tanpa nol berlebih. */
+function format(value) {
+  return Number.isFinite(value) ? String(round2(value)) : '—';
+}
+
 /**
  * Pecah ruang ber-`count` menjadi instance individual dan alokasikan luas.
  * Ruang dengan `area` eksplisit dipakai apa adanya (`project_data`); ruang
@@ -59,12 +64,24 @@ function round2(value) {
  */
 export function allocateRooms(rooms, targetArea) {
   const instances = [];
+  const usedKeys = new Set();
   for (const room of rooms) {
     const count = Math.max(1, Math.min(30, Number(room.count) || 1));
     const area = Number(room.area);
+    const baseKey = String(room.key || room.type || 'ruang');
     for (let i = 0; i < count; i += 1) {
+      // Kunci wajib unik: UI mencari ruang lewat `data-room`, jadi dua entri
+      // wizard dengan kunci sama (mis. `kamar` count 1 dua kali) akan membuat
+      // ruang kedua tidak bisa digeser/diubah. Beri sufiks saat bentrok.
+      let key = count > 1 ? `${baseKey}_${i + 1}` : baseKey;
+      let suffix = 2;
+      while (usedKeys.has(key)) {
+        key = `${baseKey}_${suffix}`;
+        suffix += 1;
+      }
+      usedKeys.add(key);
       instances.push({
-        key: count > 1 ? `${room.key || room.type || 'ruang'}_${i + 1}` : String(room.key || room.type || 'ruang'),
+        key,
         label: count > 1 ? `${room.label || room.key || 'Ruang'} ${i + 1}` : String(room.label || room.key || 'Ruang'),
         area: Number.isFinite(area) && area > 0 ? area : null,
         category: categoryForRoom(room),
@@ -92,39 +109,83 @@ export function allocateRooms(rooms, targetArea) {
 }
 
 /**
- * Tata ruang ke dalam pita: setiap instance menempati satu pita dengan
- * lebar sebanding luasnya,orientation bergantian (pita vertikal lalu
- * horizontal) agar tidak menghasilkan strip setipis garis.
- * Origin (0,0) = sudut barat laut denah; satuan meter.
+ * Tata ruang dengan algoritma *slice-and-dice* (squarified-lite).
+ *
+ * Setiap potongan dibelah pada sumbu terpanjang secara bergantian, sehingga
+ * rasio ruang mendekati target dan tidak ada sisa lahan. Ini menggantikan
+ * "pita" vertikal/horizontal lama yang mengabaikan D setelah pita pertama
+ * (ruang kedua dan seterusnya dapat meluber ke luar denah) dan menaruh sisa
+ * luas ke ruang terakhir.
+ *
+ * Proporsi tiap belahan mengikuti alokasi `room.area` (target), lalu luas
+ * geometri dibulatkan dan `area_source` + `allocated_area` tetap dibawa.
  */
 export function layoutRooms(instances, width, depth) {
-  const placed = [];
-  const totalArea = instances.reduce((sum, room) => sum + (Number(room.area) || 0), 0);
-  if (!instances.length || width <= 0 || depth <= 0 || totalArea <= 0) return placed;
+  if (!instances.length || width <= 0 || depth <= 0) return [];
+  const valid = instances.filter((room) => (Number(room.area) || 0) > 0);
+  if (!valid.length) return [];
 
-  let x = 0;
-  let y = 0;
-  let vertical = true; // pita vertikal tumbuh sepanjang sumbu X, lalu horizontal
+  const out = [];
 
-  for (const room of instances) {
-    const ratio = (Number(room.area) || 0) / totalArea;
-
-    if (vertical) {
-      const bandWidth = Math.min(width - x, width * ratio);
-      if (bandWidth <= 0.05) break;
-      placed.push(roomShape(room, x, y, bandWidth, depth));
-      x = round2(x + bandWidth);
-      if (width - x <= 0.05) { vertical = false; x = 0; y = round2(y + depth); }
-    } else {
-      const bandDepth = Math.min(depth - y, depth * ratio);
-      if (bandDepth <= 0.05) break;
-      placed.push(roomShape(room, x, y, width, bandDepth));
-      y = round2(y + bandDepth);
-      if (depth - y <= 0.05) { vertical = true; y = 0; x = round2(x + width); }
+  const slice = (rooms, x, y, w, d) => {
+    if (!rooms.length) return;
+    if (rooms.length === 1) {
+      out.push(roomShape(rooms[0], x, y, w, d));
+      return;
     }
-  }
+    const total = rooms.reduce((sum, room) => sum + (Number(room.area) || 0), 0);
 
-  return placed;
+    // Empat ruang terakhir disusun 2x2 bila denahnya mendekati persegi: ini
+    // menghindari baris akhir yang sangat tipis.
+    if (rooms.length === 4 && Math.abs(w - d) <= Math.max(w, d) * 0.45) {
+      slice(rooms.slice(0, 2), x, y, w, d / 2);
+      slice(rooms.slice(2, 4), x, y + d / 2, w, d / 2);
+      return;
+    }
+    if (rooms.length === 3) {
+      // Satu ruang memakan setengah denah, dua sisanya dibagi separuh lainnya.
+      const [first, ...rest] = rooms;
+      const firstRatio = clamp((Number(first.area) || 0) / total, 0.3, 0.7);
+      if (w >= d) {
+        const w1 = w * firstRatio;
+        slice([first], x, y, w1, d);
+        slice(rest, x + w1, y, w - w1, d);
+      } else {
+        const d1 = d * firstRatio;
+        slice([first], x, y, w, d1);
+        slice(rest, x, y + d1, w, d - d1);
+      }
+      return;
+    }
+
+    const horizontal = w >= d;
+    // Belah pada sekitar 62% sisi terpanjang agar dua kelompok dapat berisi
+    // lebih dari satu ruang tanpa jadi strip tipis.
+    const minimumGroup = 2;
+    const head = rooms.slice(0, Math.min(minimumGroup, rooms.length - 1));
+    const tail = rooms.slice(head.length);
+    const headRatio = clamp(
+      head.reduce((sum, room) => sum + (Number(room.area) || 0), 0) / total,
+      0.25,
+      0.75,
+    );
+    if (horizontal) {
+      const w1 = round2(w * headRatio);
+      slice(head, x, y, w1, d);
+      slice(tail, x + w1, y, round2(w - w1), d);
+    } else {
+      const d1 = round2(d * headRatio);
+      slice(head, x, y, w, d1);
+      slice(tail, x, y + d1, w, round2(d - d1));
+    }
+  };
+
+  slice(valid, 0, 0, round2(width), round2(depth));
+  return out.filter((room) => room.width > 0.05 && room.depth > 0.05);
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
 }
 
 function roomShape(room, x, y, w, d) {
@@ -150,6 +211,7 @@ function roomShape(room, x, y, w, d) {
  * @param {number} floorCount total lantai proyek
  */
 export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
+  void floorCount;
   const land = project?.land_info || {};
   const building = project?.building_requirements || {};
   const notes = [];
@@ -158,11 +220,21 @@ export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
   if (!hasLandDims) {
     notes.push('Dimensi lahan belum diisi — denah memakai ukuran umum 10 × 8 m sebagai titik awal dan wajib dikustomisasi.');
   }
-  const width = round2(Number(land.length) || DEFAULT_WIDTH_M);
-  const depth = round2(Number(land.width) || DEFAULT_DEPTH_M);
+  const landWidth = round2(Number(land.length) || DEFAULT_WIDTH_M);
+  const landDepth = round2(Number(land.width) || DEFAULT_DEPTH_M);
   const ceilingHeight = round2(Number(building.ceiling_height_m) || DEFAULT_CEILING_HEIGHT_M);
   const kdb = Math.min(0.9, Math.max(0.3, Number(land.kdb) || 0.6));
-  const footprint = round2(width * depth * kdb);
+
+  // Denah menggambarkan TAPAK BANGUNAN (lahan × KDB), bukan seluruh lahan.
+  // Versi sebelumnya menata ruang memenuhi seluruh lahan, sehingga luas tiap
+  // ruang tergambar ±1/KDB kali lipat dari alokasinya dan denah tidak lagi
+  // cocok dengan volume RAB (yang memakai luas bangunan). Skala akar KDB
+  // menjaga proporsi lahan tetap terlihat.
+  const scale = Math.sqrt(kdb);
+  const width = round2(landWidth * scale);
+  const depth = round2(landDepth * scale);
+  const footprint = round2(width * depth);
+  notes.push(`Tapak bangunan ${width} × ${depth} m (${format(landWidth)} × ${format(landDepth)} m lahan × KDB ${format(kdb)}); luas tapak ${format(footprint)} m².`);
 
   const declared = Array.isArray(building.rooms)
     ? building.rooms.filter((room) => room && typeof room === 'object')
@@ -181,6 +253,7 @@ export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
       depth_m: depth,
       ceiling_height_m: ceilingHeight,
       building_area_m2: footprint,
+      land: { length: landWidth, width: landDepth, kdb },
       notes,
       rooms: layoutRooms(fallback.map((room) => ({ ...room, area_source: 'derived' })), width, depth),
     };
@@ -189,13 +262,13 @@ export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
   const instances = allocateRooms(declared, footprint);
   const totalRoomArea = instances.reduce((sum, room) => sum + (room.area || 0), 0);
   if (totalRoomArea > footprint * 1.02) {
-    notes.push(`Total luas ruang (${round2(totalRoomArea)} m²) melebihi footprint lahan × KDB (${footprint} m²); denah mengikuti total ruang — periksa lebar lahan/KDB.`);
+    notes.push(`Total luas ruang yang diminta (${format(totalRoomArea)} m²) melebihi luas tapak (${format(footprint)} m²); ruang digambar proporsional agar tetap muat — periksa daftar ruang atau KDB.`);
   }
 
   const rooms = layoutRooms(instances, width, depth);
   const placedArea = round2(rooms.reduce((sum, room) => sum + room.width * room.depth, 0));
-  if (Math.abs(placedArea - totalRoomArea) > 1) {
-    notes.push('Beberapa pita terpotong batas lahan sehingga luas tergamba berbeda dari alokasi; sesuaikan lewat kustomisasi.');
+  if (rooms.length < instances.length) {
+    notes.push(`${instances.length - rooms.length} ruang tidak tergambar karena ukuran tapak terlalu kecil; kurangi jumlah ruang atau perbesar lahan.`);
   }
 
   return {
@@ -204,6 +277,7 @@ export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
     depth_m: depth,
     ceiling_height_m: ceilingHeight,
     building_area_m2: placedArea,
+    land: { length: landWidth, width: landDepth, kdb },
     notes,
     rooms,
   };
@@ -213,6 +287,10 @@ export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
  * Denah untuk seluruh lantai proyek. Lantai 1 digenerate dari data; lantai
  * di atasnya disalin dari lantai 1 (ditandai `derived_from_floor: 1`) dan
  * dapat dikustomisasi terpisah per lantai.
+ *
+ * Salinan harus DALAM (deep): versi sebelumnya memakai `{ ...base }`, sehingga
+ * array `rooms` beserta objek ruangnya dipakai bersama semua lantai — menggeser
+ * ruang di lantai 2 ikut menggesernya di lantai 1.
  */
 export function buildFloorPlans(project, floorCount) {
   const count = Math.max(1, Math.min(8, Number(floorCount) || Number(project?.building_requirements?.floors) || 1));
@@ -221,9 +299,10 @@ export function buildFloorPlans(project, floorCount) {
   for (let index = 2; index <= count; index += 1) {
     floors.push({
       ...base,
+      rooms: base.rooms.map((room) => ({ ...room })),
+      notes: [...base.notes, 'Lantai ini disalin dari denah lantai 1; gunakan tombol Kustomisasi untuk mengubah.'],
       floor_index: index,
       derived_from_floor: 1,
-      notes: [...base.notes, 'Lantai ini disalin dari denah lantai 1; gunakan tombol Kustomisasi untuk mengubah.'],
     });
   }
   return floors;

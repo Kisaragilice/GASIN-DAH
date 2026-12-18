@@ -192,6 +192,32 @@ disebut di bagian “Baca Dulu”.
   sebelum build. Test backend **202/202**; E2E `frontend/e2e/tahap4.e2e.mjs`
   5/5 lulus di 1440 dan 390 px plus regresi planning/orchestrator 7/7.
   Dokumentasi `docs/TAHAP4.md`.
+- **Iterasi 16 Des 2026 — perbaikan yang dilaporkan pemilik**:
+  1. *Denah keluar batas*: generator dulu menggambar ruang di seluruh lahan
+     sehingga pita terakhir melimpah ke luar (ruang pada 12 × 10 m keluar area)
+     dan lantai 2 berbagi objek ruang lantai 1. Kini denah = **tapak
+     (lahan × KDB)**, tata letak slice-and-dice, kunci ruang dijamin unik, deep
+     copy antar lantai, server menolak `ROOM_OUT_OF_BOUNDS` /
+     `DUPLICATE_ROOM_KEY`, dan denah lama yang telanjur meluber dirapatkan saat
+     dibaca.
+  2. *Drag denah 2× terlalu jauh*: transform pointer memakai faktor skala yang
+     salah; kini `getScreenCTM().inverse()`. Drag tidak lagi merender ulang
+     seluruh SVG (pointer capture tidak lepas), grip resize dipindah ke lapisan
+     teratas, dan `fitRoomsIntoBounds` menjaga tapak yang diperkecil.
+  3. *3D hanya satu lantai datar*: `ThreeViewer` menerima semua lantai dan
+     menggambar massa bertumpuk per lantai (potongan 45% plafon), lantai aktif
+     ditekankan.
+  4. *Tidak ada indikator progres analisis setelah pindah halaman*: bilah
+     progres global di shell (`components/analysis-bar.ts`) memantau
+     `?status=queued,running`, bertahan lintas rute/refresh, dan analisis yatim
+     akibat restart ditandai `failed` oleh `recoverStaleAnalyses()`.
+  5. *Ringkasan harga bahan/upah/alat belum ada*: `summarizeBasicPrices()` →
+     `rab.extra.basic_prices`, panel "Rekap harga dasar" di tab RAB, dan sheet
+     "Rekap Harga Dasar" di export Excel.
+  6. *VRAM tetap terpakai saat idle*: inference melepas model setelah
+     `IDLE_UNLOAD_SECONDS` (300 s) dan memuat ulang otomatis; status `/health`
+     `idle` dianggap sehat oleh healthcheck compose dan backend.
+  Test backend **202/202**; E2E 12/12 (3 berkas) di 1440/768/390 px.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan
@@ -443,6 +469,14 @@ Catatan: `docker-compose.yml` di HEAD memetakan `8235:80` secara hardcoded
 
 - Web publik: `8235` (lihat `ports` di `docker-compose.yml`) → ubah di sana
   bila perlu.
+
+### Storage server
+
+`docker image prune -f` dan container `Exited` yang tak terpakai aman dibersihkan.
+`docker system prune -a` **jangan** dijalankan: image proyek lain di server yang
+sama (pixora, waspadain, lrcmis, llama.cpp, image Playwright lama) akan terhapus
+dan harus di-pull/di-build ulang. Volume Docker juga **tidak** boleh
+di-prune — berisi SQLite dan upload proyek.
 - Backend internal: `4000`, tidak di-expose. Jangan ubah kecuali juga mengubah
   `docker-compose.yml` dan `frontend/nginx.conf`.
 - Dev: frontend `5500`, backend `4000`.
@@ -619,18 +653,49 @@ tidak memanggil LLM asli.
     `quality_pricing: "not_applied"` + asumsi, dan faktor 0,88/1,25 di
     `ai/tools.js` sengaja tidak dipakai.
 18. **Denah adalah tata letak blok, bukan gambar arsitek.** Generator
-    menempatkan pita sesuai luas ruang; tidak ada bentuk L, pintu, jendela,
-    atau pondasi. Lantai > 1 menyalin lantai 1 saat pertama dibuat. Kustomisasi
+    menempatkan ruang dengan slice-and-dice (bukan pita berjalan) di dalam
+    **tapak bangunan** = lahan × KDB (skala linear √KDB, jadi proporsi lahan
+    tetap terbaca), bukan di seluruh lahan; tidak ada bentuk L, pintu, jendela,
+    atau pondasi. Validasi server menolak ruang yang keluar tapak
+    (`ROOM_OUT_OF_BOUNDS`) dan kunci ruang duplikat (`DUPLICATE_ROOM_KEY`), serta
+    merapatkan denah lama yang telanjur keluar batas saat dibaca. Lantai > 1
+    menyalin lantai 1 secara **deep copy** saat pertama dibuat. Kustomisasi
     denah **tidak** mengubah angka RAB: RAB tetap dari take-off deterministik,
     dan menyambungkan geometri ke volume pekerjaan butuh aturan baru yang belum
-    ada. Ruang tanpa luas di data proyek ditandai `area_source: 'derived'`.
+    ada. Ruang tanpa luas di data proyek ditandai `area_source: 'derived'` dan
+    penanda itu kini ikut tersimpan (schema PUT menerimanya).
 19. **Visualisasi 3D butuh WebGL** dan sengaja dimuat lazy (chunk terpisah).
+    Seluruh lantai digambar bertumpuk (massa plafon dipotong 45%) dengan lantai
+    aktif ditekankan, sehingga jumlah lantai terbaca; lantai di luar
+    `activeIndex` dibuat transparan.
     Jangan mengimpor `three` secara statis dari modul yang dimuat di bundle
     utama — itu mengembalikan ±837 KB ke `app.js`. `frontend/Dockerfile` wajib
     `COPY vendor ./vendor` sebelum `npm run build` karena alias esbuild
     mengarah ke `vendor/three.module.min.js`.
 20. **Nginx CSP** mengizinkan `style-src 'unsafe-inline'` karena ada style
     lebar inline; jangan menambah inline script tanpa memperbarui CSP.
+21. **Bilah progres analisis ada di shell, bukan di halaman.** `#analysis-bar`
+    (`components/analysis-bar.ts`) melekat di bawah layar dan **tidak**
+    memakai `onRouteCleanup` — registry itu dikosongkan setiap navigasi,
+    sedangkan bilah ini harus bertahan lintas rute dan refresh. Polling memakai
+    `GET /api/analyses?status=queued,running` (2,5 s), berhenti sendiri saat
+    tidak ada analisis aktif (atau setelah 15 menit tanpa perubahan) dan saat
+    logout. Analisis yatim (`queued`/`running` sisa restart) ditandai `failed`
+    oleh `recoverStaleAnalyses()` di `db.js` saat start, jadi bilah tidak
+    berputar selamanya.
+22. **Idle unload VRAM (inference).** Model dilepas dari VRAM setelah
+    `IDLE_UNLOAD_SECONDS` (default 300 s) tanpa permintaan; permintaan
+    berikutnya memuat ulang otomatis (menunggu sampai `RELOAD_WAIT_SECONDS`).
+    Status `/health` menjadi `idle` — healthcheck compose menganggap `ready`
+    **dan** `idle` sehat, dan `LLMClient.inferenceHealth()` melaporkan `idle`
+    sebagai `available: true` (bukan mati). Pelepasan manual:
+    `POST /api/admin/inference/unload` (admin).
+23. **Rekap harga dasar** (`rab.extra.basic_prices`) diagregasi dari komponen
+    AHSP tiap baris RAB: kode, uraian, jenis (bahan/upah/alat), satuan, harga
+    satuan, total kebutuhan, biaya. Komponen tanpa harga tetap didaftar dengan
+    `price_available: false` dan biaya kosong (bukan 0). Dipakai panel tab RAB
+    dan sheet "Rekap Harga Dasar" pada export Excel. Tahun harga tetap tidak
+    tercatat (`price_status: unknown`).
 
 ## Prioritas Pengembangan Berikutnya
 
