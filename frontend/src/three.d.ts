@@ -82,6 +82,7 @@ declare module 'three' {
 
   export class LineBasicMaterial extends Material {
     constructor(parameters?: LineBasicMaterialParameters);
+    opacity: number;
   }
 
   export class LineSegments extends Object3D {
@@ -109,6 +110,7 @@ declare module 'three' {
 
   export class PerspectiveCamera extends Object3D {
     constructor(fov?: number, aspect?: number, near?: number, far?: number);
+    fov: number;
     aspect: number;
     updateProjectionMatrix(): void;
     lookAt(x: number, y: number, z: number): void;
@@ -123,12 +125,13 @@ declare module 'three' {
   }
 
   export class WebGLRenderer {
-    constructor(parameters?: { canvas?: HTMLCanvasElement; antialias?: boolean; alpha?: boolean });
+    constructor(parameters?: { canvas?: HTMLCanvasElement; antialias?: boolean; alpha?: boolean; powerPreference?: string });
     domElement: HTMLCanvasElement;
     setPixelRatio(value: number): void;
     setSize(width: number, height: number, updateStyle?: boolean): void;
     render(scene: Scene, camera: PerspectiveCamera): void;
     dispose(): void;
+    forceContextLoss(): void;
     outputColorSpace: string;
   }
 

@@ -77,6 +77,9 @@ export async function animateLandingScene(view: HTMLElement): Promise<LandingSce
 
   let disposed = false;
   let handle: LandingSceneHandle | null = null;
+  // Progres terakhir selalu disimpan agar scene yang selesai dimuat belakangan
+  // (mis. halaman di-refresh di tengah) langsung berada di tahap yang benar.
+  let latestProgress = 0;
   // Daftarkan SEBELUM await import: bila pengguna pindah rute saat modul Three
   // masih diunduh, cleanup menandai disposed dan modul tidak akan membuat scene
   // di DOM yang sudah dibuang (sebelumnya bisa bocor WebGL context).
@@ -85,23 +88,10 @@ export async function animateLandingScene(view: HTMLElement): Promise<LandingSce
     handle?.dispose();
   });
 
-  const { LandingScene } = await import('./components/landing-scene.js');
-  if (disposed) {
-    // Rute sudah berubah saat import selesai — jangan buat scene.
-    return noop;
-  }
-
-  const scene = new LandingScene(host);
-  handle = {
-    dispose() {
-      disposed = true;
-      scene.dispose();
-    },
-  };
-
   // Re-kirim scrub sesuai posisi scroll awal (mis. halaman di-refresh di tengah).
   const stageItems = Array.from(stageHost.querySelectorAll<HTMLElement>('[data-scene-stage]'));
   const setActive = (progress: number): void => {
+    latestProgress = progress;
     let activeIndex = 0;
     stageItems.forEach((item, index) => {
       const from = Number(item.dataset.from ?? 0);
@@ -111,14 +101,30 @@ export async function animateLandingScene(view: HTMLElement): Promise<LandingSce
       if (index === activeIndex) item.setAttribute('data-active', '');
       else item.removeAttribute('data-active');
     });
-    scene.update(progress);
+    scene?.update(progress);
   };
+  let scene: LandingSceneHandle & { update(progress: number): void } | null = null;
 
   // Tandai batas tiap tahap untuk sinkronisasi teks (dipakai setActive).
   stageItems.forEach((item, index) => {
     item.dataset.from = String(index / stageItems.length);
   });
   setActive(0);
+
+  const { LandingScene } = await import('./components/landing-scene.js');
+  if (disposed) {
+    // Rute sudah berubah saat import selesai — jangan buat scene.
+    return noop;
+  }
+
+  const instance = new LandingScene(host, () => instance.update(latestProgress));
+  scene = instance;
+  handle = {
+    dispose() {
+      disposed = true;
+      instance.dispose();
+    },
+  };
 
   sceneContext = engine.context(() => {
     const proxy = { value: 0 };
@@ -148,8 +154,6 @@ export function mountStaticScene(view: HTMLElement): void {
   const host = qs<HTMLElement>('#land3d-host', view);
   const stageHost = qs<HTMLElement>('#land-scene-stage', view);
   if (!host || !stageHost) return;
-  const hostBox = host.getBoundingClientRect();
-  if (hostBox.width < 2 || hostBox.height < 2) return;
 
   // Mode statis: host mengisi area kartu, bukan full-bleed. Sembunyikan petunjuk
   // "gulir" karena scene tidak di-drive oleh scroll di viewport sempit.
@@ -158,32 +162,36 @@ export function mountStaticScene(view: HTMLElement): void {
 
   const stageItems = Array.from(stageHost.querySelectorAll<HTMLElement>('[data-scene-stage]'));
   let active = 0;
-  // Tiap tahap memetakan ke progres pertumbuhan bangunan (0..1) supaya
-  // ilustrasi 3D di mobile tetap cocok dengan cerita tahap yang dipilih.
-  const syncSceneProgress = (): void => {
-    const span = Math.max(1, stageItems.length - 1);
-    scene?.update(active / span);
-  };
+  // Progres 0 untuk "Lahan", 0,25 "Lantai 1", 0,5 "Lantai 2", 0,75 "Lantai 3".
+  // Tahap bangunan di `landing-scene.ts` dipetakan tepat ke nilai ini sehingga
+  // setiap tombol menampilkan jumlah lantai yang sesuai.
+  const progressFor = (index: number): number => index / Math.max(1, stageItems.length);
+  let scene: { dispose(): void; update(progress: number): void } | null = null;
+  let disposed = false;
   const render = (): void => {
     stageItems.forEach((item, index) => {
       if (index === active) item.setAttribute('data-active', '');
       else item.removeAttribute('data-active');
     });
-    syncSceneProgress();
+    scene?.update(progressFor(active));
   };
-  // Satu scene statis per halaman; di-dispose saat rute berubah. Bersihkan
-  // juga bila rute berpindah sebelum modul Three selesai diunduh.
-  let disposed = false;
-  let scene: { dispose(): void; update(progress: number): void } | null = null;
+  // Di-dispose saat rute berubah; juga aman bila rute berpindah sebelum modul
+  // Three selesai diunduh.
   onRouteCleanup(() => {
     disposed = true;
     scene?.dispose();
   });
-  void import('./components/landing-scene.js').then(({ LandingScene }) => {
-    if (disposed) return;
-    scene = new LandingScene(host);
-    render();
-  });
+  void import('./components/landing-scene.js')
+    .then(({ LandingScene }) => {
+      if (disposed) return;
+      const instance = new LandingScene(host, render);
+      scene = instance;
+      render();
+    })
+    .catch(() => {
+      // Fallback 2D sudah ditangani di dalam LandingScene; jangan sampai
+      // promise yang gagal membuat sisa halaman berhenti bekerja.
+    });
   render();
 
   const arrows = qs<HTMLElement>('.land-scene-arrows', view);

@@ -319,7 +319,12 @@
 .land-scene-arrow .icon { width: 16px; height: 16px; }
 .land-scene-arrow:hover { border-color: var(--cat-black); }
 /* Mode statis (mobile/reduced motion): host mengisi area kartu, bukan full-bleed. */
-.land3d-host-static { position: relative; inset: auto; height: 300px; border-radius: var(--radius); overflow: hidden; }
+.land-scene-section.is-static .land-scene-sticky {
+  min-height: auto;
+  padding-top: clamp(26px, 4vw, 52px);
+  padding-bottom: clamp(26px, 4vw, 52px);
+}
+.land3d-host-static { position: relative; inset: auto; height: clamp(300px, 46vh, 500px); border-radius: var(--radius); overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .land-scene-hint .icon { animation: none; }
 }
