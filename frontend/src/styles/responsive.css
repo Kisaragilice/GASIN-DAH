@@ -112,17 +112,42 @@
   .land-header-actions .btn-ghost { display: none; }
   .land-blueprint-badge { margin-left: 14px; }
   .land-blueprint-foot { padding-right: 4px; }
-  /* Scene 3D mobile: jadi kartu vertikal di atas konten, scroll dinonaktifkan. */
+  /* Scene 3D mobile: tetap mengikuti scroll (pin full-viewport), kartu teks
+     menumpang di bagian bawah dengan latar semi-transparan. */
   .land-scene-sticky {
     grid-template-columns: 1fr;
+    align-content: end;
+    justify-items: stretch;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 0 12px 16px;
+  }
+  .land3d-host { position: absolute; inset: 0; height: auto; min-height: 0; }
+  .land-scene-copy {
+    grid-column: 1;
+    max-width: none;
+    margin: 0;
+    padding: 14px 16px;
+    background: rgba(255, 255, 255, .86);
+  }
+  .land-scene-stage { min-height: 112px; }
+  .land-scene-stage-item strong { font-size: 1.12rem; }
+  .land-scene-stage-item p { font-size: .8rem; line-height: 1.5; }
+  .land-scene-hint { margin-top: 8px; font-size: .68rem; }
+  /* Mode statis (prefers-reduced-motion): kembali menjadi kartu vertikal. */
+  .land-scene-section.is-static .land-scene-sticky {
     align-content: center;
     min-height: auto;
     padding-top: 26px;
     padding-bottom: 26px;
   }
-  .land3d-host { position: relative; height: 46vh; min-height: 280px; }
-  .land3d-host.land3d-host-static { height: 300px; min-height: 240px; }
-  .land-scene-copy { grid-column: 1; max-width: none; margin: 0; }
+  .land-scene-section.is-static .land3d-host,
+  .land3d-host.land3d-host-static {
+    position: relative;
+    inset: auto;
+    height: 300px;
+    min-height: 240px;
+  }
 }
 
 @media (max-width: 560px) {

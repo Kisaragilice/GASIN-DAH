@@ -64,9 +64,9 @@ export function cleanupAnimations(): void {
  */
 export async function animateLandingScene(view: HTMLElement): Promise<LandingSceneHandle> {
   const noop: LandingSceneHandle = { dispose() {} };
-  // Pin & scroll-scrub hanya desktop: viewport sempit memakai layout kartu
-  // statis (lihat responsive.css).
-  if (prefersReducedMotion() || window.matchMedia('(max-width: 760px)').matches) {
+  // Pin & scroll-scrub aktif di desktop dan mobile; hanya reduced-motion yang
+  // memakai kartu statis (fallback tombol geser di `mountStaticScene`).
+  if (prefersReducedMotion()) {
     return noop;
   }
   const engine = window.gsap;
@@ -74,6 +74,9 @@ export async function animateLandingScene(view: HTMLElement): Promise<LandingSce
   const host = qs<HTMLElement>('#land3d-host', view);
   const stageHost = qs<HTMLElement>('#land-scene-stage', view);
   if (!engine || !triggers || !host || !stageHost) return noop;
+  // Adress bar mobile yang muncul/bersembunyi saat scroll tidak boleh memicu
+  // refresh pin di tengah animasi (menyebabkan lompatan posisi).
+  if (typeof triggers.config === 'function') triggers.config({ ignoreMobileResize: true });
 
   let disposed = false;
   let handle: LandingSceneHandle | null = null;

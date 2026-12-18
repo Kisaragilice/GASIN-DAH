@@ -1,12 +1,19 @@
 /**
  * Deklarasi minimal untuk Three.js r160 (vendor/three.module.min.js, di-impor
- * lewat alias esbuild `three`). Hanya API yang dipakai viewer3d.ts yang
- * dideklarasikan — cukup untuk typecheck strict tanpa dependensi @types.
+ * lewat alias esbuild `three`). Hanya API yang dipakai landing-scene.ts dan
+ * viewer3d.ts yang dideklarasikan — cukup untuk typecheck strict tanpa
+ * dependensi @types.
  */
 declare module 'three' {
   export class Color {
     constructor(color?: number | string);
     set(value: number | string): this;
+  }
+
+  export class Vector2 {
+    x: number;
+    y: number;
+    set(x: number, y: number): this;
   }
 
   export class Vector3 {
@@ -45,8 +52,24 @@ declare module 'three' {
     constructor(width?: number, height?: number, depth?: number);
   }
 
+  export class PlaneGeometry extends BufferGeometry {
+    constructor(width?: number, height?: number);
+  }
+
   export class CircleGeometry extends BufferGeometry {
     constructor(radius?: number, segments?: number);
+  }
+
+  export class CylinderGeometry extends BufferGeometry {
+    constructor(radiusTop?: number, radiusBottom?: number, height?: number, radialSegments?: number);
+  }
+
+  export class SphereGeometry extends BufferGeometry {
+    constructor(radius?: number, widthSegments?: number, heightSegments?: number);
+  }
+
+  export class ConeGeometry extends BufferGeometry {
+    constructor(radius?: number, height?: number, radialSegments?: number);
   }
 
   /** Geometri tepi dari shape 3D (dipakai untuk garis batas lahan). */
@@ -59,13 +82,42 @@ declare module 'three' {
   }
 
   export class MeshLambertMaterialParameters {
-    color?: number;
+    color?: number | string;
+    map?: Texture;
     transparent?: boolean;
     opacity?: number;
   }
 
   export class MeshLambertMaterial extends Material {
     constructor(parameters?: MeshLambertMaterialParameters);
+  }
+
+  export class MeshBasicMaterialParameters {
+    color?: number | string;
+    transparent?: boolean;
+    opacity?: number;
+    depthWrite?: boolean;
+  }
+
+  export class MeshBasicMaterial extends Material {
+    constructor(parameters?: MeshBasicMaterialParameters);
+  }
+
+  export class MeshStandardMaterialParameters {
+    color?: number | string;
+    map?: Texture;
+    roughness?: number;
+    metalness?: number;
+    emissive?: number | string;
+    emissiveIntensity?: number;
+    transparent?: boolean;
+    opacity?: number;
+    depthWrite?: boolean;
+    flatShading?: boolean;
+  }
+
+  export class MeshStandardMaterial extends Material {
+    constructor(parameters?: MeshStandardMaterialParameters);
   }
 
   export class Mesh extends Object3D {
@@ -75,7 +127,7 @@ declare module 'three' {
   }
 
   export class LineBasicMaterialParameters {
-    color?: number;
+    color?: number | string;
     transparent?: boolean;
     opacity?: number;
   }
@@ -92,6 +144,11 @@ declare module 'three' {
 
   export class Texture {
     colorSpace?: string;
+    wrapS: number;
+    wrapT: number;
+    repeat: Vector2;
+    anisotropy: number;
+    needsUpdate: boolean;
     dispose(): void;
   }
 
@@ -120,6 +177,10 @@ declare module 'three' {
     constructor(skyColor?: number, groundColor?: number, intensity?: number);
   }
 
+  export class AmbientLight extends Object3D {
+    constructor(color?: number | string, intensity?: number);
+  }
+
   export class DirectionalLight extends Object3D {
     constructor(color?: number, intensity?: number);
   }
@@ -133,7 +194,13 @@ declare module 'three' {
     dispose(): void;
     forceContextLoss(): void;
     outputColorSpace: string;
+    toneMapping: number;
+    toneMappingExposure: number;
   }
 
   export const SRGBColorSpace: string;
+  export const RepeatWrapping: number;
+  export const ACESFilmicToneMapping: number;
+  export const DoubleSide: number;
+  export const BackSide: number;
 }

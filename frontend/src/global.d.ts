@@ -29,6 +29,7 @@ interface GsapScrollTriggerStatic {
   create(vars: Record<string, unknown>): GsapScrollTriggerInstance;
   refresh(soft?: boolean): void;
   getAll(): GsapScrollTriggerInstance[];
+  config?(vars: Record<string, unknown>): void;
 }
 
 interface Window {

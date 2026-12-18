@@ -487,8 +487,9 @@ export async function renderLanding(
   animateLanding(container);
   // Scene 3D dipasang setelah animasi dasar. Handle disambungkan ke registry
   // cleanup rute di `animations.ts` agar GPU dilepas saat pindah halaman.
-  // Viewport sempit memakai fallback statis (satu render + tombol geser).
-  if (window.matchMedia('(max-width: 760px)').matches || prefersReducedMotion()) {
+  // Reduced motion memakai fallback statis; viewport sempit tetap mengikuti
+  // scroll dengan scene 3D (lihat `animateLandingScene`).
+  if (prefersReducedMotion()) {
     mountStaticScene(container);
   } else {
     void animateLandingScene(container);
