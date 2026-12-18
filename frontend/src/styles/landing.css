@@ -219,6 +219,110 @@
 .land-blueprint-badge strong { display: block; font-size: .76rem; line-height: 1.1; }
 .land-blueprint-badge small { font-size: .66rem; color: #5c4a00; }
 
+/* Scene 3D — bangunan tumbuh mengikuti scroll */
+.land-scene-section {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.land-scene-sticky {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: center;
+  min-height: 100vh;
+  padding: 0 clamp(18px, 4vw, 56px);
+  background-color: #fff;
+  background-image:
+    linear-gradient(rgba(17, 17, 17, .03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(17, 17, 17, .03) 1px, transparent 1px);
+  background-size: 34px 34px;
+  overflow: hidden;
+}
+.land3d-host { position: absolute; inset: 0; z-index: 0; }
+.land3d-host canvas { width: 100% !important; height: 100% !important; display: block; }
+.land-scene-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 520px;
+  margin-left: auto;
+  padding: clamp(20px, 2.6vw, 30px);
+  background: rgba(255, 255, 255, .82);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(4px);
+}
+.land-scene-section.is-static .land-scene-hint { display: none; }
+.land-scene-eyebrow { margin-bottom: 14px; }
+.land-scene-stage { position: relative; min-height: 150px; }
+.land-scene-stage-item {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .4s var(--ease), transform .4s var(--ease);
+  pointer-events: none;
+}
+.land-scene-stage-item[data-active] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.land-scene-no {
+  display: block;
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--cat-yellow-strong);
+  letter-spacing: .08em;
+  margin-bottom: 6px;
+}
+.land-scene-stage-item strong {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  margin-bottom: 8px;
+}
+.land-scene-stage-item p {
+  color: var(--muted);
+  font-size: .92rem;
+  line-height: 1.6;
+}
+.land-scene-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 18px;
+  font-size: .72rem;
+  color: var(--muted-2);
+}
+.land-scene-hint .icon { width: 14px; height: 14px; animation: land-bob 1.6s ease-in-out infinite; }
+@keyframes land-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+.land-scene-arrows { display: flex; gap: 8px; margin-top: 14px; }
+.land-scene-arrow {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+.land-scene-arrow .icon { width: 16px; height: 16px; }
+.land-scene-arrow:hover { border-color: var(--cat-black); }
+/* Mode statis (mobile/reduced motion): host mengisi area kartu, bukan full-bleed. */
+.land3d-host-static { position: relative; inset: auto; height: 300px; border-radius: var(--radius); overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .land-scene-hint .icon { animation: none; }
+}
+
 /* Section umum */
 .land-section {
   padding: clamp(40px, 4.6vw, 68px) clamp(18px, 4vw, 56px);

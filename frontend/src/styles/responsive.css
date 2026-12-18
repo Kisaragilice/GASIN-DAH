@@ -112,6 +112,16 @@
   .land-header-actions .btn-ghost { display: none; }
   .land-blueprint-badge { margin-left: 14px; }
   .land-blueprint-foot { padding-right: 4px; }
+  /* Scene 3D mobile: jadi kartu vertikal di atas konten, scroll dinonaktifkan. */
+  .land-scene-sticky {
+    grid-template-columns: 1fr;
+    align-content: center;
+    min-height: auto;
+    padding-top: 26px;
+    padding-bottom: 26px;
+  }
+  .land3d-host { position: relative; height: 46vh; min-height: 280px; }
+  .land-scene-copy { max-width: none; margin: 0; }
 }
 
 @media (max-width: 560px) {

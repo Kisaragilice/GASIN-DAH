@@ -1,4 +1,5 @@
 import { formatNumber, prefersReducedMotion, qs, qsa } from './utils.js';
+import { onRouteCleanup } from './lifecycle.js';
 
 /**
  * Animasi GSAP.
@@ -12,7 +13,13 @@ import { formatNumber, prefersReducedMotion, qs, qsa } from './utils.js';
  */
 
 let context: GsapContext | null = null;
+let sceneContext: GsapContext | null = null;
 let counterTweens: Array<{ kill(): void }> = [];
+
+/** Handle scene 3D landing; di-dispose saat rute berubah. */
+export interface LandingSceneHandle {
+  dispose(): void;
+}
 
 function gsap(): Window['gsap'] {
   return window.gsap;
@@ -37,6 +44,153 @@ export function cleanupAnimations(): void {
     context.revert();
     context = null;
   }
+  // Scene 3D punya context GSAP sendiri (ScrollTrigger pin); wajib di-revert
+  // terpisah agar pin/trigger tidak bocor setelah pindah rute.
+  if (sceneContext) {
+    sceneContext.revert();
+    sceneContext = null;
+  }
+}
+
+/**
+ * Scene 3D landing: dipasang di dalam sticky container dan di-drive oleh
+ * ScrollTrigger scrub. Tiga alasan dipisah dari `animateLanding`:
+ * 1. Modul Three.js di-impor dinamis di sini, bukan di bundle utama.
+ * 2. Scene butuh `update(progress)` per scrub, bukan sekadar animasi sekali.
+ * 3. Dispose GPU harus dijamin lewat registry cleanup rute.
+ *
+ * Mengembalikan handle berisi `dispose()`; juga terdaftar di `onRouteCleanup`
+ * sehingga pindah rute otomatis melepas WebGL context.
+ */
+export async function animateLandingScene(view: HTMLElement): Promise<LandingSceneHandle> {
+  const noop: LandingSceneHandle = { dispose() {} };
+  // Pin & scroll-scrub hanya desktop: viewport sempit memakai layout kartu
+  // statis (lihat responsive.css).
+  if (prefersReducedMotion() || window.matchMedia('(max-width: 760px)').matches) {
+    return noop;
+  }
+  const engine = window.gsap;
+  const triggers = window.ScrollTrigger;
+  const host = qs<HTMLElement>('#land3d-host', view);
+  const stageHost = qs<HTMLElement>('#land-scene-stage', view);
+  if (!engine || !triggers || !host || !stageHost) return noop;
+
+  let disposed = false;
+  let handle: LandingSceneHandle | null = null;
+  // Daftarkan SEBELUM await import: bila pengguna pindah rute saat modul Three
+  // masih diunduh, cleanup menandai disposed dan modul tidak akan membuat scene
+  // di DOM yang sudah dibuang (sebelumnya bisa bocor WebGL context).
+  onRouteCleanup(() => {
+    disposed = true;
+    handle?.dispose();
+  });
+
+  const { LandingScene } = await import('./components/landing-scene.js');
+  if (disposed) {
+    // Rute sudah berubah saat import selesai — jangan buat scene.
+    return noop;
+  }
+
+  const scene = new LandingScene(host);
+  handle = {
+    dispose() {
+      disposed = true;
+      scene.dispose();
+    },
+  };
+
+  // Re-kirim scrub sesuai posisi scroll awal (mis. halaman di-refresh di tengah).
+  const stageItems = Array.from(stageHost.querySelectorAll<HTMLElement>('[data-scene-stage]'));
+  const setActive = (progress: number): void => {
+    let activeIndex = 0;
+    stageItems.forEach((item, index) => {
+      const from = Number(item.dataset.from ?? 0);
+      if (progress >= from) activeIndex = index;
+    });
+    stageItems.forEach((item, index) => {
+      if (index === activeIndex) item.setAttribute('data-active', '');
+      else item.removeAttribute('data-active');
+    });
+    scene.update(progress);
+  };
+
+  // Tandai batas tiap tahap untuk sinkronisasi teks (dipakai setActive).
+  stageItems.forEach((item, index) => {
+    item.dataset.from = String(index / stageItems.length);
+  });
+  setActive(0);
+
+  sceneContext = engine.context(() => {
+    const proxy = { value: 0 };
+    engine.to(proxy, {
+      value: 1,
+      ease: 'none',
+      onUpdate: () => setActive(proxy.value),
+      scrollTrigger: {
+        trigger: stageHost.closest('.land-scene-section') ?? stageHost,
+        start: 'top top',
+        end: '+=220%',
+        scrub: 0.6,
+        pin: '.land-scene-sticky',
+        pinSpacing: true,
+      },
+    });
+  }, view);
+
+  return handle;
+}
+
+/**
+ * Statistik statis untuk viewport sempit: canvas statis (satu render) +
+ * tombol geser antar tahap. Dipasang sebagai fallback `animateLandingScene`.
+ */
+export function mountStaticScene(view: HTMLElement): void {
+  const host = qs<HTMLElement>('#land3d-host', view);
+  const stageHost = qs<HTMLElement>('#land-scene-stage', view);
+  if (!host || !stageHost) return;
+  const hostBox = host.getBoundingClientRect();
+  if (hostBox.width < 2 || hostBox.height < 2) return;
+
+  // Mode statis: host mengisi area kartu, bukan full-bleed. Sembunyikan petunjuk
+  // "gulir" karena scene tidak di-drive oleh scroll di viewport sempit.
+  host.classList.add('land3d-host-static');
+  host.closest('.land-scene-section')?.classList.add('is-static');
+
+  const stageItems = Array.from(stageHost.querySelectorAll<HTMLElement>('[data-scene-stage]'));
+  let active = 0;
+  const render = (): void => {
+    stageItems.forEach((item, index) => {
+      if (index === active) item.setAttribute('data-active', '');
+      else item.removeAttribute('data-active');
+    });
+  };
+  // Satu scene statis per halaman; di-dispose saat rute berubah. Bersihkan
+  // juga bila rute berpindah sebelum modul Three selesai diunduh.
+  let disposed = false;
+  let scene: { dispose(): void } | null = null;
+  onRouteCleanup(() => {
+    disposed = true;
+    scene?.dispose();
+  });
+  void import('./components/landing-scene.js').then(({ LandingScene }) => {
+    if (disposed) return;
+    const instance = new LandingScene(host);
+    scene = instance;
+    instance.update(1);
+  });
+  render();
+
+  const arrows = qs<HTMLElement>('.land-scene-arrows', view);
+  if (!arrows) return;
+  arrows.hidden = false;
+  arrows.querySelector<HTMLButtonElement>('[data-scene-prev]')?.addEventListener('click', () => {
+    active = (active - 1 + stageItems.length) % stageItems.length;
+    render();
+  });
+  arrows.querySelector<HTMLButtonElement>('[data-scene-next]')?.addEventListener('click', () => {
+    active = (active + 1) % stageItems.length;
+    render();
+  });
 }
 
 /** Animasi masuk halaman workspace. */

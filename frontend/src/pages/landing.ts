@@ -1,13 +1,15 @@
 import type { RouteInfo } from '../router.js';
 import type { User } from '../types.js';
-import { escapeHtml, icon } from '../utils.js';
-import { animateLanding } from '../animations.js';
+import { escapeHtml, icon, prefersReducedMotion } from '../utils.js';
+import { animateLanding, animateLandingScene, mountStaticScene } from '../animations.js';
 import { brandMarkup } from '../components/brand.js';
 
 /**
  * Landing publik sebelum login.
  *
- * Seluruh klaim mengacu pada implementasi nyata di backend:
+ * Struktur mengikuti pola "cerita bertingkat" oneworthservice.com: nomor tahap
+ * (`/01`, `/02`), satu sticky scene 3D yang mengikuti scroll, dan section yang
+ * dibuka per klaim. Klaim tetap mengacu pada implementasi nyata di backend:
  * - 4 agen berurutan dengan 15 tool deterministik (`backend/src/ai/tools.js`).
  * - Zonasi: KDB maks. 60%, KLB maks. 1,2, KDH min. 20%, setback 3/1,5/2 m.
  * - RAB: kontingensi 8%, MEP Rp350.000/m², katalog material + upah.
@@ -62,6 +64,14 @@ const LANDING_NAV = [
   { href: '#rab', label: 'RAB' },
   { href: '#kualitas', label: 'Kualitas' },
   { href: '#approval', label: 'Approval' },
+];
+
+/** Tahap scroll scene 3D: teks yang tampil bersama lantai yang tumbuh. */
+const SCENE_STAGES = [
+  { at: 0.02, label: 'Lahan', text: 'Dimensi lahan dan KDB dibaca. Ruang mulai dialokasikan di tapak bangunan.' },
+  { at: 0.34, label: 'Lantai 1', text: 'House Planning menata ruang; zonasi KDB/KLB/KDH sudah lolos.' },
+  { at: 0.62, label: 'Lantai 2', text: 'Cost Estimation menghitung volume dan RAB dari kuantitas tiap lantai.' },
+  { at: 0.86, label: 'Lantai 3', text: 'QA menutup celah spesifikasi dan kepatuhan. Keputusan kritis menunggu manusia.' },
 ];
 
 export async function renderLanding(
@@ -189,6 +199,29 @@ export async function renderLanding(
         <div class="land-problem-strip land-reveal">
           <span>${icon('i-info')} Yang hilang bukan alat gambar, melainkan <strong>satu sumber kebenaran</strong> untuk lahan, biaya, kualitas, dan persetujuan.</span>
           <a href="#cara-kerja">Lihat cara kerjanya ${icon('i-arrow-right')}</a>
+        </div>
+      </section>
+
+      <!-- Scene 3D pinned: bangunan tumbuh mengikuti scroll. -->
+      <section class="land-scene-section" aria-label="Bangunan tumbuh mengikuti scroll">
+        <div class="land-scene-sticky">
+          <div class="land3d-host" id="land3d-host" aria-hidden="true"></div>
+          <div class="land-scene-copy">
+            <p class="eyebrow land-scene-eyebrow">Satu alur, empat tahap</p>
+            <div class="land-scene-stage" id="land-scene-stage">
+              ${SCENE_STAGES.map((stage, index) => `
+                <div class="land-scene-stage-item" data-scene-stage="${index}" ${index === 0 ? 'data-active' : ''}>
+                  <span class="land-scene-no">/0${index + 1}</span>
+                  <strong>${stage.label}</strong>
+                  <p>${stage.text}</p>
+                </div>`).join('')}
+            </div>
+            <p class="land-scene-hint">${icon('i-chev-down')} Gulir untuk melihat bangunan tumbuh.</p>
+            <div class="land-scene-arrows" hidden>
+              <button type="button" class="land-scene-arrow" data-scene-prev aria-label="Tahap sebelumnya">${icon('i-chev-left')}</button>
+              <button type="button" class="land-scene-arrow" data-scene-next aria-label="Tahap berikutnya">${icon('i-chev-right')}</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -452,4 +485,12 @@ export async function renderLanding(
     </footer>`;
 
   animateLanding(container);
+  // Scene 3D dipasang setelah animasi dasar. Handle disambungkan ke registry
+  // cleanup rute di `animations.ts` agar GPU dilepas saat pindah halaman.
+  // Viewport sempit memakai fallback statis (satu render + tombol geser).
+  if (window.matchMedia('(max-width: 760px)').matches || prefersReducedMotion()) {
+    mountStaticScene(container);
+  } else {
+    void animateLandingScene(container);
+  }
 }

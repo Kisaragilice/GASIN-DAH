@@ -9,15 +9,7 @@ declare module 'three' {
     set(value: number | string): this;
   }
 
-  export class Object3D {
-    position: Vector3;
-    rotation: Euler;
-    scale: Vector3;
-    add(...objects: Object3D[]): this;
-    traverse(callback: (object: Object3D) => void): void;
-  }
-
-  export class Vector3 extends Object3D {
+  export class Vector3 {
     x: number;
     y: number;
     z: number;
@@ -30,11 +22,20 @@ declare module 'three' {
     z: number;
   }
 
-  export class Group extends Object3D {}
+  export class Object3D {
+    position: Vector3;
+    rotation: Euler;
+    scale: Vector3;
+    visible: boolean;
+    add(...objects: Object3D[]): this;
+    traverse(callback: (object: Object3D) => void): void;
+  }
 
   export class Scene extends Object3D {
     background: Color | null;
   }
+
+  export class Group extends Object3D {}
 
   export class BufferGeometry {
     dispose(): void;
@@ -46,6 +47,11 @@ declare module 'three' {
 
   export class CircleGeometry extends BufferGeometry {
     constructor(radius?: number, segments?: number);
+  }
+
+  /** Geometri tepi dari shape 3D (dipakai untuk garis batas lahan). */
+  export class EdgesGeometry extends BufferGeometry {
+    constructor(geometry?: BufferGeometry, thresholdAngle?: number);
   }
 
   export class Material {
@@ -65,6 +71,21 @@ declare module 'three' {
   export class Mesh extends Object3D {
     constructor(geometry?: BufferGeometry, material?: Material | Material[]);
     geometry: BufferGeometry;
+    material: Material | Material[];
+  }
+
+  export class LineBasicMaterialParameters {
+    color?: number;
+    transparent?: boolean;
+    opacity?: number;
+  }
+
+  export class LineBasicMaterial extends Material {
+    constructor(parameters?: LineBasicMaterialParameters);
+  }
+
+  export class LineSegments extends Object3D {
+    constructor(geometry?: BufferGeometry, material?: Material | Material[]);
     material: Material | Material[];
   }
 
