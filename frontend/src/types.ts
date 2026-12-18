@@ -329,7 +329,40 @@ export interface RabEstimate {
   /** `project_takeoff` = volume dari data proyek; `reference_catalog` = RAB acuan. */
   volume_source?: 'project_takeoff' | 'reference_catalog' | null;
   takeoff?: RabTakeoff | null;
+  /** Rekap harga satuan dasar dari komponen AHSP baris RAB (bahan/upah/alat). */
+  basic_prices?: RabBasicPrices | null;
   confidence?: number;
+}
+
+/** Satu harga satuan dasar yang dipakai baris RAB. */
+export interface RabBasicPrice {
+  identity: string;
+  uraian: string;
+  kind: 'bahan' | 'upah' | 'alat' | 'lainnya' | string;
+  kelompok_sumber?: string;
+  unit: string | null;
+  price_code: string | null;
+  harga_satuan: number | null;
+  /** Harga berbeda yang muncul untuk komponen sama (mis. varian/satuan lain). */
+  harga_satuan_alternatif: number[];
+  total_koefisien: number;
+  total_quantity: number;
+  biaya: number | null;
+  price_available: boolean;
+  used_in_lines: number;
+}
+
+export interface RabBasicPrices {
+  items: RabBasicPrice[];
+  by_kind: Record<string, { count: number; biaya: number; tanpa_harga: number }>;
+  total_biaya_komponen: number;
+  component_count: number;
+  unique_components: number;
+  missing_price_count: number;
+  components_with_multiple_prices: number;
+  price_status: string;
+  price_year: number | null;
+  note: string;
 }
 
 export interface OptimizationSuggestion {

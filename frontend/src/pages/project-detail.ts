@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import type { RouteInfo } from '../router.js';
 import { buildUrl, navigate } from '../router.js';
 import type {
-  Analysis, Approval, BuildingRequirements, ProjectDetail, ProjectFile, Timeline,
+  Analysis, Approval, BuildingRequirements, ProjectDetail, ProjectFile, RabEstimate, Timeline,
 } from '../types.js';
 import {
   emptyState, escapeHtml, formatBytes, formatNumber, icon, money, moneyShort, openDialog,
@@ -334,6 +334,8 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
         }).join('')}</tbody></table></div>` : '<p class="muted">Rekap bagian tidak tersedia.</p>'}
     </section>
 
+    ${basicPriceBlock(rab.basic_prices)}
+
     <section class="card panel span-2" data-anim>
       <div class="panel-head"><div><h2>Optimasi anggaran</h2><p>Budget Optimization Agent.</p></div></div>
       ${optimization ? `
@@ -375,6 +377,59 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
       ${rab.assumptions?.length ? `<ul class="bullet-list assumptions">${rab.assumptions.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
     </section>
   </div>`;
+}
+
+const KIND_LABEL: Record<string, string> = { bahan: 'Bahan', upah: 'Upah', alat: 'Alat', lainnya: 'Lainnya' };
+
+/**
+ * Rekap harga satuan dasar (bahan/upah/alat) dari komponen AHSP.
+ * Angka berasal dari calculator deterministik; komponen tanpa harga tetap
+ * ditampilkan dengan tanda "—" agar lubang data terlihat, bukan disembunyikan.
+ */
+function basicPriceBlock(basic: RabEstimate['basic_prices']): string {
+  if (!basic || !Array.isArray(basic.items) || !basic.items.length) {
+    return `<section class="card panel span-2" data-anim>
+      <div class="panel-head"><div><h2>Rekap harga dasar</h2><p>Harga satuan bahan, upah, dan alat dari komponen AHSP.</p></div></div>
+      <p class="muted">Rekap harga dasar belum tersedia untuk analisis ini. Jalankan ulang analisis agar komponen AHSP ikut dihitung, atau lihat baris yang belum berharga pada tabel rincian.</p>
+    </section>`;
+  }
+
+  const kinds = Object.keys(basic.by_kind || {});
+  const shown = basic.items.slice(0, 80);
+  return `<section class="card panel span-2" data-anim id="rekap-harga-dasar">
+    <div class="panel-head"><div><h2>Rekap harga dasar</h2>
+      <p>${formatNumber(basic.unique_components)} komponen unik dari ${formatNumber(basic.component_count)} pemakaian, dikelompokkan per jenis.</p></div>
+      <span class="pill tone-neutral">${formatNumber(basic.missing_price_count)} tanpa harga</span></div>
+    <div class="rab-basic-summary">
+      ${kinds.map((kind) => `
+        <div class="rab-basic-card">
+          <span>${escapeHtml(KIND_LABEL[kind] || kind)}</span>
+          <strong>${money(Number(basic.by_kind[kind]?.biaya) || 0)}</strong>
+          <small>${formatNumber(Number(basic.by_kind[kind]?.count) || 0)} komponen${Number(basic.by_kind[kind]?.tanpa_harga) ? ` · ${formatNumber(Number(basic.by_kind[kind].tanpa_harga))} tanpa harga` : ''}</small>
+        </div>`).join('')}
+      <div class="rab-basic-card is-total">
+        <span>Total komponen</span>
+        <strong>${money(Number(basic.total_biaya_komponen) || 0)}</strong>
+        <small>harga satuan dasar, bukan total RAB</small>
+      </div>
+    </div>
+    ${basic.components_with_multiple_prices ? `<p class="muted small">${formatNumber(basic.components_with_multiple_prices)} komponen muncul dengan lebih dari satu harga satuan di data sumber; harga terbesar dipakai sebagai acuan dan harga lain ditampilkan di kolom "Harga lain".</p>` : ''}
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Kode</th><th>Uraian</th><th>Jenis</th><th>Satuan</th><th class="num">Harga satuan</th><th class="num">Total kebutuhan</th><th class="num">Biaya</th><th>Harga lain</th></tr></thead>
+      <tbody>${shown.map((item) => `<tr>
+        <td>${escapeHtml(item.price_code || item.identity || '—')}</td>
+        <td>${escapeHtml(item.uraian || '—')}</td>
+        <td><span class="pill tone-neutral">${escapeHtml(KIND_LABEL[item.kind] || item.kind || '—')}</span></td>
+        <td>${escapeHtml(item.unit || '—')}</td>
+        <td class="num">${item.price_available ? money(item.harga_satuan) : '<span class="pill tone-warning">belum ada harga</span>'}</td>
+        <td class="num">${formatNumber(Number(item.total_quantity) || 0, 2)}</td>
+        <td class="num">${item.price_available ? money(item.biaya) : '—'}</td>
+        <td>${item.harga_satuan_alternatif?.length ? escapeHtml(item.harga_satuan_alternatif.map((price) => money(price)).join(' / ')) : '—'}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    ${basic.items.length > shown.length ? `<p class="muted small">Menampilkan ${shown.length} dari ${formatNumber(basic.items.length)} komponen (diurutkan menurut biaya terbesar). Export Excel memuat seluruhnya di sheet "Rekap Harga Dasar".</p>` : ''}
+    <p class="muted small">${escapeHtml(basic.note || '')}</p>
+  </section>`;
 }
 
 function breakdownBlock(breakdown: Record<string, number | undefined>, total: number): string {

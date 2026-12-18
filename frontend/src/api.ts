@@ -175,7 +175,7 @@ export const api = {
   analyze: (projectId: number, body: { mode?: 'auto' | 'deterministic'; wait?: boolean } = {}) =>
     request<AnalyzeResponse>(`/projects/${projectId}/analyze`, { method: 'POST', body }),
   getAnalysis: (projectId: number) => request<Analysis>(`/projects/${projectId}/analysis`),
-  listAnalyses: (params: { limit?: number; offset?: number } = {}) =>
+  listAnalyses: (params: { limit?: number; offset?: number; status?: string } = {}) =>
     request<Paginated<AnalysisSummary>>(`/analyses${queryString(params)}`),
   analysisDetail: (analysisId: number) => request<Analysis>(`/analyses/${analysisId}`),
   getBudget: (projectId: number) => request<{ total_estimate: number; budget_limit: number; remaining: number | null; utilization_pct: number | null; over_budget: boolean; rab_status?: string; rab: Analysis['rab_estimate']; optimization: Analysis['optimization'] }>(`/projects/${projectId}/budget`),

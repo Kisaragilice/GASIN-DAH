@@ -504,6 +504,8 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
     rounding: rab.extra?.rounding ?? null,
     counts: rab.extra?.counts ?? null,
     by_section: sections,
+    // Rekap harga dasar (bahan/upah/alat) dari komponen AHSP baris RAB.
+    basic_prices: rab.extra?.basic_prices ?? null,
     source_inconsistent: rab.extra?.source_inconsistent ?? 0,
     grand_total: grandTotal,
     tax_rate: taxRate ?? null,

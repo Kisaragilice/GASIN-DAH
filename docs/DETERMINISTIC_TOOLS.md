@@ -327,8 +327,18 @@ AHSP proyek konsisten; jadi ini cacat lokal, bukan data yang rusak total.
 - Export `GET /api/projects/:id/rab/export` dan
   `GET /api/analyses/:id/rab/export` menghasilkan `.xlsx` asli (ZIP
   SpreadsheetML tanpa dependensi besar) dari `analysis_results` aktual dengan
-  sheet Ringkasan, RAB, Rekap Bagian, Temuan, dan Validasi & Riwayat. Angka
-  tidak dihitung ulang dan tidak diubah.
+  sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, dan Validasi &
+  Riwayat. Angka tidak dihitung ulang dan tidak diubah.
+- `summarizeBasicPrices(lines)` (dipanggil di `calculateRab`, hasil di
+  `extra.basic_prices`) mengagregasi komponen AHSP setiap baris menjadi rekap
+  harga satuan dasar: kode, uraian, jenis (`bahan`/`upah`/`alat`/`lainnya`
+  ditentukan dari nama grup komponen), satuan, harga satuan, total koefisien,
+  total kebutuhan, dan biaya. Aturannya: komponen dengan lebih dari satu harga
+  memakai harga terbesar sebagai acuan dan sisanya masuk
+  `harga_satuan_alternatif`; komponen tanpa harga tetap didaftar dengan
+  `price_available: false` dan `biaya: null` (bukan 0). Rekap ini ikut ke
+  `toLegacyCostEstimate` sebagai `basic_prices` sehingga muncul di tab RAB dan
+  sheet export.
 - Dokumen unggahan diekstrak (`backend/src/files/extract.js`) dan masuk
   konteks analisis (`backend/src/ai/documents.js`) sebagai `sources` kind
   `project_document`; teks dokumen tidak pernah menjadi sumber angka RAB.

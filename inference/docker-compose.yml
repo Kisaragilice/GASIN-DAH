@@ -32,6 +32,9 @@ services:
       MAX_NEW_TOKENS: "768"
       MAX_PROMPT_TOKENS: "6144"
       TEMPERATURE: "0.2"
+      # Lepas model dari VRAM setelah 300 s tanpa permintaan; permintaan
+      # berikutnya memuat ulang otomatis. Set 0 untuk mematikan.
+      IDLE_UNLOAD_SECONDS: "300"
       # Optional: bila diisi, endpoint /v1/* butuh header Authorization: Bearer <token>.
       API_TOKEN: ${INFERENCE_API_TOKEN:-}
       # Kurangi fragmentasi alokator di VRAM 8 GB.
@@ -48,7 +51,8 @@ services:
     networks:
       - gasin-inference
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request,json,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:5000/health')); sys.exit(0 if d.get('status')=='ready' else 1)"]
+      # `idle` = model sehat tetapi sengaja dilepas dari VRAM (idle unload).
+      test: ["CMD", "python3", "-c", "import urllib.request,json,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:5000/health')); sys.exit(0 if d.get('status') in ('ready','idle') else 1)"]
       interval: 30s
       timeout: 10s
       retries: 5

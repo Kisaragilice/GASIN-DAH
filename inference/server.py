@@ -38,6 +38,13 @@ REPETITION_PENALTY = float(os.environ.get("REPETITION_PENALTY", "1.1"))
 API_TOKEN = os.environ.get("API_TOKEN", "")
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "5000"))
+# Idle unload: lepas model dari VRAM setelah sekian detik tanpa request.
+# 300 s sesuai arahan pemilik; 0 mematikan fitur (model tetap di VRAM).
+IDLE_UNLOAD_SECONDS = int(os.environ.get("IDLE_UNLOAD_SECONDS", "300"))
+# Interval pemeriksa idle; kecil supaya unload tepat waktu tanpa polling mahal.
+IDLE_CHECK_INTERVAL = max(5.0, min(30.0, IDLE_UNLOAD_SECONDS / 10 if IDLE_UNLOAD_SECONDS else 30.0))
+# Lama menunggu model dimuat ulang sebelum menjawab 503 ke backend.
+RELOAD_WAIT_SECONDS = float(os.environ.get("RELOAD_WAIT_SECONDS", "180"))
 
 MODEL_ID = os.environ.get("MODEL_ID", "qwen3.5-4b-pupr-lora")
 
@@ -46,21 +53,36 @@ MODEL_ID = os.environ.get("MODEL_ID", "qwen3.5-4b-pupr-lora")
 # gfx1032) berarti request paralelit akan tworsting VRAM dan saling memperlambat.
 GENERATE_LOCK = threading.Lock()
 QUEUE_LOCK = threading.Lock()
+# Serialisasi muat/lepas model: unload tidak boleh jalan di tengah muat ulang.
+MODEL_LOCK = threading.Lock()
+READY_EVENT = threading.Event()
 
 _state = {
     "queue_active": 0,
     "queue_waiting": 0,
-    "status": "loading",       # loading | ready | error
+    "status": "loading",       # loading | ready | unloading | idle | error
     "detail": None,
     "loaded_at": None,
     "load_seconds": None,
     "requests": 0,
     "errors": 0,
     "last_error": None,
+    # Idle unload (lihat monitor_idle).
+    "last_request_at": None,   # timestamp time.time() request terakhir
+    "idle_since": None,        # kapan model terakhir dilepas dari VRAM
+    "unloads": 0,
+    "unload_reason": None,
+    "idle_unload_seconds": IDLE_UNLOAD_SECONDS,
 }
 
 model = None
 tokenizer = None
+
+
+def _iso(epoch: float | None) -> str | None:
+    if not epoch:
+        return None
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
 
 
 def log(msg: str) -> None:
@@ -115,6 +137,9 @@ def load_model() -> None:
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
     t0 = time.time()
+    _state["status"] = "loading"
+    _state["detail"] = "memuat model"
+    READY_EVENT.clear()
     tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -149,9 +174,13 @@ def load_model() -> None:
         log("adapter tidak dikonfigurasi; memakai base model saja")
     model.eval()
     _state["status"] = "ready"
+    _state["detail"] = None
     _state["loaded_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     _state["load_seconds"] = round(time.time() - t0, 1)
+    _state["idle_since"] = None
+    _state["last_request_at"] = time.time()
     mem = torch.cuda.memory_allocated() / 1e9 if torch.cuda.is_available() else 0
+    READY_EVENT.set()
     log(f"siap dalam {_state['load_seconds']}s; VRAM {mem:.2f} GB")
 
 
@@ -161,13 +190,97 @@ def background_load() -> None:
     except Exception as exc:  # noqa: BLE001 - service harus tetap hidup untuk health check
         _state["status"] = "error"
         _state["last_error"] = f"{type(exc).__name__}: {exc}"
+        READY_EVENT.set()  # lepaskan penunggu; mereka akan menerima 503
         log(f"GAGAL memuat model: {_state['last_error']}")
+
+
+def unload_model(reason: str) -> bool:
+    """Lepas model + tokenizer dari VRAM dan RAM.
+
+    Dipanggil saat idle (lihat monitor_idle) atau lewat POST /admin/unload.
+    Kembalian False bila tidak ada model yang benar-benar dilepas (mis. sedang
+    dipakai untuk generasi), supaya pemanggil tidak salah melaporkan sukses.
+    """
+    global model, tokenizer
+    if model is None:
+        return False
+    # Jangan pernah melepas model di tengah generasi: generate memakai lock yang
+    # sama, jadi acquire di sini menunggu sampai request aktif selesai.
+    if not GENERATE_LOCK.acquire(timeout=0.1):
+        log("unload ditunda: generasi sedang berjalan")
+        return False
+    try:
+        if model is None:
+            return False
+        with MODEL_LOCK:
+            model = None
+            tokenizer = None
+            READY_EVENT.clear()
+            import gc
+
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                torch.cuda.ipc_collect()
+            freed = None
+            try:
+                free, total = torch.cuda.mem_get_info()
+                freed = {
+                    "vram_free_gb": round(free / 1e9, 2),
+                    "vram_total_gb": round(total / 1e9, 2),
+                }
+            except Exception:  # noqa: BLE001 - mem_get_info tidak tersedia di semua backend
+                freed = None
+            _state["status"] = "idle"
+            _state["detail"] = "model dilepas dari VRAM karena tidak ada permintaan"
+            _state["idle_since"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            _state["unloads"] += 1
+            _state["unload_reason"] = reason
+            log(f"model dilepas dari VRAM ({reason}); {freed}")
+            return True
+    finally:
+        GENERATE_LOCK.release()
+
+
+def ensure_model_loaded(wait_seconds: float) -> bool:
+    """Muat ulang model bila sudah di-unload. True bila siap dipakai."""
+    if model is not None and _state["status"] == "ready":
+        return True
+    if _state["status"] == "error":
+        return False
+    with MODEL_LOCK:
+        if model is None and _state["status"] == "idle":
+            log("permintaan masuk saat model idle; memuat ulang")
+            _state["status"] = "loading"
+            _state["detail"] = "memuat ulang setelah idle"
+            threading.Thread(target=background_load, daemon=True).start()
+    # Tunggu muat selesai (sekali muat bisa puluhan detik).
+    return READY_EVENT.wait(timeout=wait_seconds) and _state["status"] == "ready"
+
+
+def monitor_idle() -> None:
+    """Lepas model dari VRAM setelah tidak ada permintaan selama batas waktu."""
+    if IDLE_UNLOAD_SECONDS <= 0:
+        log("idle unload dimatikan (IDLE_UNLOAD_SECONDS=0)")
+        return
+    log(f"idle unload aktif: {IDLE_UNLOAD_SECONDS}s tanpa permintaan")
+    while True:
+        time.sleep(IDLE_CHECK_INTERVAL)
+        if _state["status"] != "ready" or _state["queue_active"] or _state["queue_waiting"]:
+            continue
+        last = _state["last_request_at"]
+        if last is None:
+            continue
+        if time.time() - last >= IDLE_UNLOAD_SECONDS:
+            unload_model(f"idle {IDLE_UNLOAD_SECONDS}s")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     thread = threading.Thread(target=background_load, daemon=True)
     thread.start()
+    if IDLE_UNLOAD_SECONDS > 0:
+        threading.Thread(target=monitor_idle, daemon=True).start()
     yield
 
 
@@ -211,6 +324,16 @@ def health():
         "adapter_path": ADAPTER_PATH if ADAPTER_PATH and os.path.isdir(ADAPTER_PATH) else None,
         "loaded_at": _state["loaded_at"],
         "load_seconds": _state["load_seconds"],
+        # Idle unload: model dilepas dari VRAM bila tidak dipakai; permintaan
+        # berikutnya memuat ulang otomatis.
+        "idle": {
+            "unload_after_seconds": IDLE_UNLOAD_SECONDS,
+            "last_request_at": _iso(_state["last_request_at"]),
+            "idle_since": _state["idle_since"],
+            "unloads": _state["unloads"],
+            "last_unload_reason": _state["unload_reason"],
+            "model_resident": model is not None,
+        },
         "requests": _state["requests"],
         "errors": _state["errors"],
         "last_error": _state["last_error"],
@@ -246,12 +369,38 @@ def models():
     }
 
 
+@app.post("/admin/unload")
+def admin_unload(request: Request):
+    """Lepas model dari VRAM sekarang (dipakai backend/admin saat menonaktifkan AI)."""
+    check_auth(request)
+    if _state["queue_active"] or _state["queue_waiting"]:
+        return JSONResponse(
+            status_code=409,
+            content={"released": False, "reason": "masih ada permintaan berjalan atau menunggu"},
+        )
+    released = unload_model("manual")
+    return {
+        "released": released,
+        "status": _state["status"],
+        "idle_unload_seconds": IDLE_UNLOAD_SECONDS,
+    }
+
+
 @app.post("/v1/chat/completions")
 def chat(request: Request, body: ChatRequest):
     check_auth(request)
-    require_ready()
+    # Catat lebih awal agar monitor idle tahu ada permintaan masuk.
+    _state["last_request_at"] = time.time()
     if body.stream:
         raise HTTPException(status_code=400, detail="Streaming belum didukung; pakai stream=false")
+    # Model mungkin sudah dilepas karena idle; muat ulang lalu lanjut normal.
+    if _state["status"] == "idle":
+        if not ensure_model_loaded(RELOAD_WAIT_SECONDS):
+            raise HTTPException(
+                status_code=503,
+                detail="Model sedang dimuat ulang setelah idle; coba lagi sebentar",
+            )
+    require_ready()
 
     messages = [{"role": m.role, "content": m.content} for m in body.messages]
     try:
@@ -296,6 +445,7 @@ def chat(request: Request, body: ChatRequest):
         with QUEUE_LOCK:
             _state["queue_active"] = max(0, _state["queue_active"] - 1)
         GENERATE_LOCK.release()
+    _state["last_request_at"] = time.time()
     completion = tokenizer.decode(generated[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
     prompt_tokens = int(inputs["input_ids"].shape[1])
     completion_tokens = int(generated.shape[1] - inputs["input_ids"].shape[1])

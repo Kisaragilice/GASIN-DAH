@@ -138,7 +138,13 @@ for (const viewport of [
       await page.waitForURL('**/projects', { timeout: 30000 });
       // Toast memuat nama proyek, jadi periksa tautan proyeknya, bukan teks bebas.
       await page.waitForSelector('.project-card, .project-row, [data-project-id]', { timeout: 15000 }).catch(() => null);
-      const linkCount = await page.$$eval('a[href*="/projects/"]', (nodes) => nodes.filter((node) => (node.textContent ?? '').includes('E2E Dinamis')).length);
+      // Dibatasi ke daftar proyek: bilah progres analisis global juga berupa
+      // <a href="/projects/..."> dan memuat nama proyek, jadi selektor lebar
+      // akan cocok dengannya.
+      const linkCount = await page.$$eval(
+        '#view a[href*="/projects/"]',
+        (nodes) => nodes.filter((node) => (node.textContent ?? '').includes('E2E Dinamis')).length,
+      );
       assert.equal(linkCount, 0, 'proyek harus hilang dari daftar');
 
       assert.equal(await horizontalOverflow(page), 0, 'tidak boleh ada overflow horizontal');

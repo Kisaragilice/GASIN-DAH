@@ -108,7 +108,10 @@ export class LLMClient {
       }
       return {
         reachable: true,
-        available: body.status === 'ready',
+        // `idle` = service sehat, model sengaja dilepas dari VRAM setelah tidak
+        // dipakai. Permintaan berikutnya memicu muat ulang otomatis, jadi ini
+        // tetap "tersedia" (bukan mati) dan wajib dibedakan di UI.
+        available: body.status === 'ready' || body.status === 'idle',
         status: body.status ?? 'unknown',
         model: body.model ?? null,
         loaded_at: body.loaded_at ?? null,
@@ -123,6 +126,7 @@ export class LLMClient {
         gpu: body.gpu ?? null,
         system: body.system ?? null,
         queue: body.queue ?? null,
+        idle: body.idle ?? null,
       };
     } catch (error) {
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';

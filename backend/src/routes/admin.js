@@ -167,6 +167,35 @@ router.get('/overview', wrap(async (req, res) => {
   }, 'Ringkasan monitoring admin');
 }));
 
+/**
+ * Lepas model AI dari VRAM sekarang.
+ *
+ * Inference service juga melepas model otomatis setelah `IDLE_UNLOAD_SECONDS`
+ * tanpa permintaan (default 300 s); endpoint ini untuk kasus darurat atau saat
+ * admin ingin memastikan VRAM benar-benar kosong tanpa menunggu timer.
+ * Kegagalan tidak pernah dilaporkan sebagai sukses: `released` diambil dari
+ * jawaban service.
+ */
+router.post('/inference/unload', wrap(async (req, res) => {
+  const llm = new LLMClient({ timeoutMs: 10000 });
+  if (!llm.configured) throw new ApiError(409, 'AI_NOT_CONFIGURED', 'AI_BASE_URL belum dikonfigurasi');
+  const response = await fetch(`${llm.inferenceBase()}/admin/unload`, {
+    method: 'POST',
+    headers: llm.apiKey ? { Authorization: `Bearer ${llm.apiKey}` } : {},
+    signal: AbortSignal.timeout(15000),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(
+      response.status === 409 ? 409 : 502,
+      response.status === 409 ? 'INFERENCE_BUSY' : 'INFERENCE_ERROR',
+      body?.reason || body?.detail || `Inference menolak pelepasan model (HTTP ${response.status})`,
+      body || undefined,
+    );
+  }
+  return ok(res, body, body?.released ? 'Model dilepas dari VRAM' : 'Tidak ada model yang dilepas');
+}));
+
 router.get('/users', wrap(async (req, res) => {
   const db = getDb();
   const rows = db.prepare(

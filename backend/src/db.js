@@ -327,7 +327,29 @@ export function initDb() {
   db.exec(SCHEMA);
   migrateColumns(db);
   seed(db);
+  recoverStaleAnalyses(db);
   return db;
+}
+
+/**
+ * Tandai analisis yang tertinggal `running`/`queued` sebagai gagal.
+ *
+ * Antrean AI berjalan in-process: bila server restart (deploy, crash, OOM)
+ * saat analisis berjalan, baris `analysis_results` tetap `running` selamanya
+ * sehingga bilah progres di UI berputar tanpa akhir. Di sini semua baris
+ * non-final dinilai yatim, karena baru dipanggil saat proses start dan belum
+ * ada worker yang memegangnya. Keputusan ini transparan (`error` diisi), bukan
+ * dihapus, agar riwayat pengguna tetap utuh.
+ */
+function recoverStaleAnalyses(database) {
+  database.prepare(
+    `UPDATE analysis_results
+     SET status = 'failed',
+         progress = 100,
+         error = COALESCE(NULLIF(error, ''), 'Analisis terhenti karena server dimulai ulang. Jalankan ulang analisis.'),
+         completed_at = COALESCE(completed_at, datetime('now'))
+     WHERE status IN ('queued', 'running')`
+  ).run();
 }
 
 function seed(database) {

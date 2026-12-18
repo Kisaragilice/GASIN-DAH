@@ -4,6 +4,7 @@ import type {
 } from '../types.js';
 import { buildUrl, navigate, projectUrl } from '../router.js';
 import { onRouteCleanup } from '../lifecycle.js';
+import { notifyAnalysisStarted } from './analysis-bar.js';
 import {
   areaOf, closeDialog, escapeHtml, formatNumber, icon, moneyShort, openDialog, statusPill, toast,
 } from '../utils.js';
@@ -157,6 +158,9 @@ export async function runAnalysisFlow(projectId: number, onProgress?: (analysis:
   const release = onRouteCleanup(() => { cancelled = true; });
   try {
     await api.analyze(projectId, { mode: 'auto' });
+    // Bilah progres global ikut menyala; ia bertahan lintas rute dan refresh,
+    // jadi pengguna tetap tahu analisis berjalan meski meninggalkan halaman ini.
+    notifyAnalysisStarted(projectId);
     // Analisis `auto` memanggil LLM per agen (±25 s masing-masing di GPU 8 GB)
     // plus perhitungan deterministik, jadi batas 3 menit terlalu ketat.
     const deadline = Date.now() + 360000;

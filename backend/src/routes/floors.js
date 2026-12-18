@@ -25,6 +25,9 @@ const roomSchema = z.object({
   label: z.string().max(120).optional(),
   category: z.enum(ROOM_CATEGORIES).optional(),
   area: z.number().positive().max(10000),
+  // `area_source` dibawa agar penanda "luas turunan" tidak hilang setiap kali
+  // denah disimpan (sebelumnya Zod `.strict()` menolaknya dan flag tereset).
+  area_source: z.enum(['project_data', 'derived']).optional(),
   x: z.number().min(0).max(200),
   y: z.number().min(0).max(200),
   width: z.number().positive().max(200),
@@ -66,6 +69,41 @@ function loadFloors(projectId) {
     .map(serializeFloor);
 }
 
+/**
+ * Tarik ruang yang keluar batas denah ke dalam tapak.
+ *
+ * Denah lama (sebelum generator berbasis tapak dan validasi batas) bisa memuat
+ * ruang dengan `x + width > width_m`, sehingga ruang tampak menembus dinding di
+ * 2D dan melayang di luar pelat 3D. Geometri dinormalkan saat dibaca agar
+ * pengguna tidak melihat denah rusak lebih dulu. Kembalian `true` berarti ada
+ * perubahan dan perlu dipersist.
+ */
+function clampRoomsToBounds(floor) {
+  const maxX = Number(floor.width_m) || 0;
+  const maxY = Number(floor.depth_m) || 0;
+  let changed = false;
+  for (const room of floor.rooms) {
+    if (!Number.isFinite(room.x) || !Number.isFinite(room.width)) continue;
+    const width = Math.min(Math.max(Number(room.width) || 0, 0.5), maxX);
+    const depth = Math.min(Math.max(Number(room.depth) || 0, 0.5), maxY);
+    const x = Math.min(Math.max(Number(room.x) || 0, 0), Math.max(0, maxX - width));
+    const y = Math.min(Math.max(Number(room.y) || 0, 0), Math.max(0, maxY - depth));
+    if (width !== room.width || depth !== room.depth || x !== room.x || y !== room.y) {
+      room.width = round2(width);
+      room.depth = round2(depth);
+      room.x = round2(x);
+      room.y = round2(y);
+      room.area = round2(room.width * room.depth);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function round2(value) {
+  return Math.round(value * 100) / 100;
+}
+
 function upsertFloor(projectId, floor) {
   getDb().prepare(
     `INSERT INTO project_floors (project_id, floor_index, width_m, depth_m, ceiling_height_m, rooms, is_custom)
@@ -99,6 +137,13 @@ router.get('/:id/floors', wrap(async (req, res) => {
       for (const floor of generated) upsertFloor(project.id, floor);
     });
     floors = loadFloors(project.id);
+  } else {
+    // Normalisasi denah lama yang ruangnya keluar batas (lihat clampRoomsToBounds).
+    transaction((db) => {
+      for (const floor of floors) {
+        if (clampRoomsToBounds(floor)) upsertFloor(project.id, floor);
+      }
+    });
   }
 
   return ok(res, {
@@ -108,6 +153,7 @@ router.get('/:id/floors', wrap(async (req, res) => {
       length: project.land_info?.length ?? null,
       width: project.land_info?.width ?? null,
       area: project.land_info?.area ?? null,
+      kdb: Number.isFinite(Number(project.land_info?.kdb)) ? Number(project.land_info.kdb) : null,
     },
     floors,
   }, 'Denah proyek');
@@ -127,7 +173,26 @@ router.put('/:id/floors/:index', wrap(async (req, res) => {
 
   // Setelah pengguna menggambar, geometri (width × depth) adalah sumber
   // kebenaran: luas diselaraskan agar angka di UI tidak bertentangan dengan
-  // gambar. Hindari menyimpan `area` hasil alokasi yang berbeda dari kotaknya.
+  // gambar. Ruang yang keluar dari batas denah DITOLAK (bukan disimpan
+  // diam-diam) karena akan tampil menembus dinding di 2D maupun 3D.
+  const overflow = input.rooms.find((room) => (
+    room.x + room.width > input.width_m + 0.01 || room.y + room.depth > input.depth_m + 0.01
+  ));
+  if (overflow) {
+    throw new ApiError(
+      422,
+      'ROOM_OUT_OF_BOUNDS',
+      `Ruang "${overflow.label || overflow.key}" keluar dari batas denah ${input.width_m} × ${input.depth_m} m`,
+    );
+  }
+  const keys = new Set();
+  for (const room of input.rooms) {
+    if (keys.has(room.key)) {
+      throw new ApiError(422, 'DUPLICATE_ROOM_KEY', `Kunci ruang "${room.key}" dipakai lebih dari sekali`);
+    }
+    keys.add(room.key);
+  }
+
   const rooms = input.rooms.map((room) => ({
     ...room,
     area: Math.round(room.width * room.depth * 100) / 100,
