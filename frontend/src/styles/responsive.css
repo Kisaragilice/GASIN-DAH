@@ -121,7 +121,8 @@
     padding-bottom: 26px;
   }
   .land3d-host { position: relative; height: 46vh; min-height: 280px; }
-  .land-scene-copy { max-width: none; margin: 0; }
+  .land3d-host.land3d-host-static { height: 300px; min-height: 240px; }
+  .land-scene-copy { grid-column: 1; max-width: none; margin: 0; }
 }
 
 @media (max-width: 560px) {

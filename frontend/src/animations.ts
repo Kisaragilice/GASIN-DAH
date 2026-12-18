@@ -158,25 +158,31 @@ export function mountStaticScene(view: HTMLElement): void {
 
   const stageItems = Array.from(stageHost.querySelectorAll<HTMLElement>('[data-scene-stage]'));
   let active = 0;
+  // Tiap tahap memetakan ke progres pertumbuhan bangunan (0..1) supaya
+  // ilustrasi 3D di mobile tetap cocok dengan cerita tahap yang dipilih.
+  const syncSceneProgress = (): void => {
+    const span = Math.max(1, stageItems.length - 1);
+    scene?.update(active / span);
+  };
   const render = (): void => {
     stageItems.forEach((item, index) => {
       if (index === active) item.setAttribute('data-active', '');
       else item.removeAttribute('data-active');
     });
+    syncSceneProgress();
   };
   // Satu scene statis per halaman; di-dispose saat rute berubah. Bersihkan
   // juga bila rute berpindah sebelum modul Three selesai diunduh.
   let disposed = false;
-  let scene: { dispose(): void } | null = null;
+  let scene: { dispose(): void; update(progress: number): void } | null = null;
   onRouteCleanup(() => {
     disposed = true;
     scene?.dispose();
   });
   void import('./components/landing-scene.js').then(({ LandingScene }) => {
     if (disposed) return;
-    const instance = new LandingScene(host);
-    scene = instance;
-    instance.update(1);
+    scene = new LandingScene(host);
+    render();
   });
   render();
 

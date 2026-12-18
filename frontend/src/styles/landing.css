@@ -243,6 +243,7 @@
 .land3d-host { position: absolute; inset: 0; z-index: 0; }
 .land3d-host canvas { width: 100% !important; height: 100% !important; display: block; }
 .land-scene-copy {
+  grid-column: 2;
   position: relative;
   z-index: 1;
   max-width: 520px;

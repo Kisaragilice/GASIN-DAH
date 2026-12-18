@@ -242,9 +242,13 @@ export class LandingScene {
       });
     }
 
-    // Kamera mengorbit otomatis + zoom mendekat saat progres naik.
+    // Kamera mengorbit otomatis + zoom mendekat saat progres naik. Pada
+    // viewport potret (mobile) aspect sempit membuat bangunan terpotong; jauhkan
+    // kamera proporsional terhadap aspect agar seluruh massa masuk frame.
+    const aspect = this.camera?.aspect || 1;
+    const fit = Math.max(1, 1.2 / Math.max(aspect, 0.4));
     const angle = -0.6 + this.progress * Math.PI * 0.9;
-    const distance = this.orbitRadius - this.progress * 6;
+    const distance = (this.orbitRadius - this.progress * 6) * fit;
     const height = 9 + this.progress * 4;
     this.camera?.position.set(
       Math.cos(angle) * distance,
