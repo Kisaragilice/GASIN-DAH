@@ -677,6 +677,10 @@ tidak memanggil LLM asli.
     per jawaban dan satu generasi serentak; jangan integrasikan ke UI polling
     tanpa timeout panjang (`AI_TIMEOUT_MS`). Direktori `~/qwen-training` hanya
     dibaca (mount read-only); jangan training ulang atau mengubah adapter.
+    Workaround RX 580 memakai `inference/docker-compose.vulkan.yml` (lihat
+    `docs/INFERENCE_SERVICE.md`); jangan berjalan bersamaan dengan PyTorch atau
+    proses GPU lain. Jika GPU jatuh dari bus (`PCI error`/`device lost from
+    bus`), `docker restart` tidak cukup — perlu reboot host.
 12. **Deterministic tools (Fase 3)**: AHSP nasional (`ahsp_coefficient`) belum
     punya harga sehingga harga satuan nasional `unavailable` sampai ada harga
     input; satuan pekerjaan dibaca dari judul AHSP (judul tanpa pola `1 m3`

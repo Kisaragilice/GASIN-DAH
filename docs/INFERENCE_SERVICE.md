@@ -501,3 +501,17 @@ Healthcheck kontainer Vulkan memakai `/health`; pastikan `docker ps` menunjukkan
 Rollback ke jalur PyTorch RX 6600 XT =
 `docker compose -f inference/docker-compose.vulkan.yml down` lalu
 `docker start gasin-dah-inference`. `AI_BASE_URL` tidak perlu diubah.
+
+### Jika GPU RX 580 jatuh dari bus (PCI error)
+
+Pada uji orkestrasi 19 Des 2026, `amdgpu` mencatat `ring comp_1.3.0 timeout`,
+`PCI error: detected callback`, `device lost from bus`, lalu
+`pci_channel_io_perm_failure` setelah soft/bus reset gagal. Akibatnya
+`llama-server` dan proses lain yang menyentuh GPU (`vulkaninfo`) tertahan di
+state `D`, `/health` Vulkan tidak menjawab, dan backend melaporkan
+`ai.reachable: false` (`fetch failed`). `docker restart` tidak memulihkan
+karena perangkat sudah hilang dari bus; **perlu reboot host** (atau reset PCI
+oleh root dengan akses konsol). Pastikan tidak ada container/proses lain yang
+memakai GPU yang sama saat model Vulkan berjalan — polling Vulkan berkala dari
+proyek lain dapat memicu timeout bersamaan. Selama GPU belum pulih, alur
+deterministik (`construction/`, take-off, RAB) tetap berfungsi.
