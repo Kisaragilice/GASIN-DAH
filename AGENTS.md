@@ -236,6 +236,43 @@ disebut di bagian “Baca Dulu”.
      menghormati `prefers-reduced-motion`.
   Frontend `npm run check` lulus; backend test 202/202; verifikasi browser
   Playwright 1440/768/390 px tanpa error console dan tanpa overflow horizontal.
+- **Iterasi 19 Des 2026 (lanjutan) — 9 perbaikan pemilik + foto profil**:
+  1. Tombol export Excel RAB di `.panel-head .row-actions` kini wrap dan
+     full-width di layar sempit (tidak terpotong di mobile).
+  2. Semua tombol/tautan aksi mendapat umpan balik tekan: CSS `:active` +
+     `bindPressFeedback()` global (class `.is-pressed` pada pointerdown, hanya
+     transform/filter) di `frontend/src/main.ts`.
+  3. Scroll landing diringankan: ScrollTrigger reveal per grup diganti
+     IntersectionObserver + satu tween GSAP; parallax scroll hanya panel
+     blueprint; progress/header memakai satu listener rAF; `scroll-behavior:
+     smooth` global dihapus; `backdrop-filter` di overlay scene 3D dihapus;
+     will-change permanen pada kartu dihapus; pixel ratio scene 3D maks 1,35;
+     scrub pin 0,25 dan jarak 180%.
+  4. Istilah teknis publik dibersihkan (footer shell hanya GitHub, landing
+     memakai bahasa awam; info teknis tetap di dashboard admin).
+  5. Halaman login didesain ulang: brand panel gelap + kartu terang, toggle
+     sandi, ringkasan manfaat; tidak lagi menampilkan URL API.
+  6. Footer landing ringkas (brand + tautan + GitHub
+     `https://github.com/Kisaragilice/GASIN-DAH`) dan footer shell hanya hak cipta + GitHub.
+  7. GSAP dioptimalkan untuk masuk halaman, reveal, counter, dan scene 3D;
+     konten tidak lagi kosong saat menunggu animasi.
+  8. Salinan landing memakai bahasa natural/profesional (tanpa singkatan
+     teknis dan nama agen Inggris).
+  9. Workaround GPU RX 580: `inference/docker-compose.vulkan.yml` kini
+     bergabung ke network `rumah-tumbuh-ai` dengan alias `inference` sehingga
+     backend memakai llama.cpp Vulkan tanpa ubah env; PyTorch dihentikan dulu.
+     Detail di `docs/INFERENCE_SERVICE.md`.
+  - **Foto profil kustom**: kolom `users.avatar` (+ migrasi otomatis), unggah
+    `POST /api/auth/avatar`, hapus `DELETE /api/auth/avatar`, sajian publik
+    `GET /api/avatar/:file` (nama file acak, cache immutable). Validasi magic
+    bytes JPG/PNG/WebP/GIF/BMP (SVG ditolak), batas 5 MB (`AVATAR_MAX_BYTES`),
+    file di `UPLOAD_DIR/avatars`; profil mengembalikan `avatar`/`avatar_url`.
+    UI di Pengaturan (pilih/pratinjau/hapus) dan avatar tampil di chip topbar,
+    popover, serta shell (`components/avatar.ts`, `syncShellUser`).
+  - Test backend **203/203** (termasuk validasi unggah/saji/hapus avatar);
+    frontend `npm run check` lulus; dokumentasi OpenAPI/API_REFERENCE/
+    INFERENCE_SERVICE diperbarui.
+
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan

@@ -1,11 +1,13 @@
 import { api } from '../api.js';
 import type { RouteInfo } from '../router.js';
 import { navigate } from '../router.js';
-import type { HealthResponse, LlmMeta, NotificationItem, User } from '../types.js';
+import type { HealthResponse, NotificationItem, User } from '../types.js';
 import {
-  escapeHtml, icon, initials, qs, qsa, relativeTime, setBusy, skeleton, toast,
+  escapeHtml, icon, qs, qsa, relativeTime, setBusy, skeleton, toast,
 } from '../utils.js';
 import { pageHeader } from '../components/ui.js';
+import { avatarMarkup } from '../components/avatar.js';
+import { syncShellUser } from '../layout.js';
 import { animatePage } from '../animations.js';
 
 export async function renderSettings(container: HTMLElement, route: RouteInfo, user: User): Promise<void> {
@@ -20,6 +22,19 @@ export async function renderSettings(container: HTMLElement, route: RouteInfo, u
     <div class="settings-grid">
       <section class="card panel" data-anim>
         <div class="panel-head"><div><h2>Profil</h2><p>Data akun yang dipakai di seluruh workspace.</p></div></div>
+        <div class="avatar-editor">
+          <span id="avatar-preview">${avatarMarkup(user, 'avatar-lg')}</span>
+          <div class="avatar-editor-copy">
+            <strong>Foto profil</strong>
+            <p class="field-note">JPG, PNG, WebP, GIF, atau BMP · maksimal 5 MB.</p>
+            <div class="avatar-actions">
+              <label class="btn btn-ghost btn-sm avatar-pick" for="avatar-input">${icon('i-download')} Pilih foto</label>
+              <input id="avatar-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" hidden>
+              <button class="btn btn-ghost btn-sm danger" type="button" id="avatar-remove" ${user.avatar ? '' : 'disabled'}>Hapus foto</button>
+            </div>
+            <p class="form-error" id="avatar-error" role="alert"></p>
+          </div>
+        </div>
         <form id="profile-form" class="form-stack">
           <label class="field"><span>Nama lengkap</span><input name="name" value="${escapeHtml(user.name)}" required minlength="2"></label>
           <label class="field"><span>Email</span><input type="email" name="email" value="${escapeHtml(user.email)}" readonly aria-describedby="email-note"></label>
@@ -84,7 +99,7 @@ export async function renderSettings(container: HTMLElement, route: RouteInfo, u
       </section>
 
       <section class="card panel" data-anim>
-        <div class="panel-head"><div><h2>Status sistem</h2><p>Koneksi backend, database, dan model AI.</p></div></div>
+        <div class="panel-head"><div><h2>Status layanan</h2><p>Kesiapan layanan yang mendukung workspace.</p></div></div>
         <div id="system-status">${skeleton(2)}</div>
       </section>
 
@@ -95,6 +110,7 @@ export async function renderSettings(container: HTMLElement, route: RouteInfo, u
     </div>`;
 
   bindProfile(container);
+  bindAvatar(container);
   bindAccount(container);
   bindPassword(container);
   animatePage(container);
@@ -123,13 +139,9 @@ function bindProfile(container: HTMLElement): void {
         level: String(data.get('level') || ''),
       });
       api.setUser(updated);
+      syncShellUser(updated);
       show(error, '');
       toast('Profil diperbarui.', 'success');
-      // Perbarui label shell tanpa memuat ulang seluruh halaman.
-      const avatar = qs('#user-menu-btn .avatar');
-      if (avatar) avatar.textContent = initials(updated.name);
-      const nameNode = qs('#user-menu-btn .user-chip-text strong');
-      if (nameNode) nameNode.textContent = updated.name;
     } catch (err) {
       show(error, err instanceof Error ? err.message : 'Gagal menyimpan profil.');
     } finally {
@@ -142,6 +154,68 @@ function show(node: Element | null, message: string): void {
   if (!node) return;
   node.textContent = message;
   node.classList.toggle('show', Boolean(message));
+}
+
+
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Unggah/ hapus foto profil maksimal 5 MB; avatar shell langsung ikut berubah. */
+function bindAvatar(container: HTMLElement): void {
+  const input = qs<HTMLInputElement>('#avatar-input', container);
+  const remove = qs<HTMLButtonElement>('#avatar-remove', container);
+  const error = qs('#avatar-error', container);
+  if (!input) return;
+
+  const refresh = (updated: User): void => {
+    api.setUser(updated);
+    syncShellUser(updated);
+    const preview = qs('#avatar-preview', container);
+    if (preview) preview.innerHTML = avatarMarkup(updated, 'avatar-lg');
+    if (remove) remove.disabled = !updated.avatar;
+  };
+
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    show(error, '');
+    if (!/^image\/(jpeg|png|webp|gif|bmp)$/i.test(file.type)) {
+      show(error, 'Format foto harus JPG, PNG, WebP, GIF, atau BMP.');
+      input.value = '';
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      show(error, 'Ukuran foto maksimal 5 MB.');
+      input.value = '';
+      return;
+    }
+    const pick = qs<HTMLElement>('.avatar-pick', container);
+    pick?.classList.add('is-busy');
+    try {
+      const updated = await api.uploadAvatar(file);
+      refresh(updated);
+      toast('Foto profil diperbarui.', 'success');
+    } catch (err) {
+      show(error, err instanceof Error ? err.message : 'Gagal mengunggah foto profil.');
+    } finally {
+      pick?.classList.remove('is-busy');
+      input.value = '';
+    }
+  });
+
+  remove?.addEventListener('click', async () => {
+    show(error, '');
+    setBusy(remove, true, 'Menghapus…');
+    try {
+      const updated = await api.deleteAvatar();
+      refresh(updated);
+      toast('Foto profil dihapus.', 'success');
+    } catch (err) {
+      show(error, err instanceof Error ? err.message : 'Gagal menghapus foto profil.');
+    } finally {
+      setBusy(remove, false);
+      if (remove) remove.disabled = !api.getUser()?.avatar;
+    }
+  });
 }
 
 function bindAccount(container: HTMLElement): void {
@@ -246,38 +320,22 @@ async function loadSystem(container: HTMLElement): Promise<void> {
   const node = qs('#system-status', container);
   if (!node) return;
   try {
-    const [health, llm] = await Promise.all([
-      api.health().catch((error: unknown) => ({ error } as { error: unknown })),
-      api.metaLlm().catch((error: unknown) => ({ error } as { error: unknown })),
-    ]);
-    node.innerHTML = `
-      ${healthBlock(health as HealthResponse | { error: unknown })}
-      ${llmBlock(llm as LlmMeta | { error: unknown })}`;
+    const health = await api.health().catch((error: unknown) => ({ error } as { error: unknown }));
+    node.innerHTML = healthBlock(health as HealthResponse | { error: unknown });
   } catch (error) {
     node.innerHTML = `<p class="muted">${escapeHtml(error instanceof Error ? error.message : 'Status tidak tersedia.')}</p>`;
   }
 }
 
 function healthBlock(value: HealthResponse | { error: unknown }): string {
-  if ('error' in value) return `<p class="inline-alert tone-danger">${icon('i-alert')} Backend tidak dapat dihubungi.</p>`;
+  if ('error' in value) return `<p class="inline-alert tone-danger">${icon('i-alert')} Layanan tidak dapat dihubungi.</p>`;
   const health = value as HealthResponse;
+  const aiAvailable = Boolean(health.ai?.available);
   return `<dl class="fact-list">
-    <div><dt>Backend</dt><dd><span class="pill tone-${health.status === 'ok' ? 'success' : 'warning'}">${escapeHtml(health.status)}</span></dd></div>
-    <div><dt>Database</dt><dd>${escapeHtml(health.database)}</dd></div>
-    <div><dt>Mode agen</dt><dd>${escapeHtml(health.agent_mode)}</dd></div>
-    <div><dt>AI</dt><dd><span class="pill tone-${health.ai?.available ? 'success' : 'neutral'}">${health.ai?.available ? 'Tersedia' : 'Tidak aktif'}</span></dd></div>
+    <div><dt>Layanan utama</dt><dd><span class="pill tone-${health.status === 'ok' ? 'success' : 'warning'}">${health.status === 'ok' ? 'Berjalan normal' : 'Perlu dicek'}</span></dd></div>
+    <div><dt>Penyimpanan</dt><dd>${health.database === 'ok' ? 'Tersedia' : 'Gangguan'}</dd></div>
+    <div><dt>Asisten AI</dt><dd><span class="pill tone-${aiAvailable ? 'success' : 'warning'}">${aiAvailable ? 'Siap dipakai' : 'Belum aktif'}</span></dd></div>
   </dl>`;
-}
-
-function llmBlock(value: LlmMeta | { error: unknown }): string {
-  if ('error' in value) return '<p class="muted small">Konfigurasi LLM tidak tersedia.</p>';
-  const llm = value as LlmMeta;
-  return `<dl class="fact-list">
-    <div><dt>Model</dt><dd><code>${escapeHtml(llm.model)}</code></dd></div>
-    <div><dt>Base URL</dt><dd><code>${escapeHtml(llm.base_url)}</code></dd></div>
-    <div><dt>Mode</dt><dd>${escapeHtml(llm.mode)}</dd></div>
-  </dl>
-  <p class="muted small">Integrasi model lokal tidak diaktifkan pada tahap ini. Analisis tetap berjalan deterministik.</p>`;
 }
 
 async function loadNotifications(container: HTMLElement): Promise<void> {

@@ -3,9 +3,10 @@ import type { NotificationItem, User } from './types.js';
 import type { RouteInfo, RouteName } from './router.js';
 import { navigate } from './router.js';
 import {
-  escapeHtml, icon, initials, qs, qsa, relativeTime, toast,
+  escapeHtml, icon, qs, qsa, relativeTime, toast,
 } from './utils.js';
 import { brandMarkup } from './components/brand.js';
+import { avatarMarkup } from './components/avatar.js';
 import { startAnalysisBar, stopAnalysisBar } from './components/analysis-bar.js';
 
 interface NavItem {
@@ -106,7 +107,7 @@ export function mountShell(user: User): void {
             <strong id="quota-text">—</strong>
             <div class="meter"><span id="quota-fill" style="width:0%"></span></div>
           </div>
-          <div class="sidebar-note">Workspace v2 · TypeScript</div>
+          <div class="sidebar-note">Rumah Tumbuh AI</div>
         </div>
       </aside>
 
@@ -130,16 +131,16 @@ export function mountShell(user: User): void {
             <button type="button" class="icon-btn has-dot" id="notif-btn" aria-label="Notifikasi" aria-expanded="false" aria-haspopup="dialog">${icon('i-bell')}</button>
             <a class="btn btn-primary btn-sm" href="/projects/new">${icon('i-plus')} Proyek baru</a>
             <button type="button" class="user-chip" id="user-menu-btn" aria-label="Menu akun" aria-expanded="false">
-              <span class="avatar">${escapeHtml(initials(user.name))}</span>
-              <span class="user-chip-text"><strong>${escapeHtml(user.name)}</strong><small>${escapeHtml(user.level || user.role)}</small></span>
+              ${avatarMarkup(user)}
+              <span class="user-chip-text"><strong data-user-name>${escapeHtml(user.name)}</strong><small data-user-level>${escapeHtml(user.level || user.role)}</small></span>
               ${icon('i-chev-down', 'icon icon-sm')}
             </button>
           </div>
           <div class="popover" id="notif-panel" hidden role="dialog" aria-label="Notifikasi"></div>
           <div class="popover popover-user" id="user-panel" hidden>
             <div class="popover-user-head">
-              <span class="avatar">${escapeHtml(initials(user.name))}</span>
-              <div><strong>${escapeHtml(user.name)}</strong><small>${escapeHtml(user.email)}</small></div>
+              ${avatarMarkup(user)}
+              <div><strong data-user-name>${escapeHtml(user.name)}</strong><small data-user-email>${escapeHtml(user.email)}</small></div>
             </div>
             <a href="/settings" class="popover-item">${icon('i-user')} Profil & pengaturan</a>
             <button type="button" class="popover-item" id="logout-btn">${icon('i-logout')} Keluar</button>
@@ -150,7 +151,7 @@ export function mountShell(user: User): void {
 
         <footer class="footer">
           <span>© 2026 Rumah Tumbuh AI</span>
-          <span>TypeScript · GSAP · Express · SQLite</span>
+          <a href="https://github.com/Kisaragilice/GASIN-DAH" target="_blank" rel="noopener noreferrer">GitHub ${icon('i-arrow-right', 'icon icon-sm')}</a>
         </footer>
       </div>
     </div>
@@ -210,11 +211,22 @@ export function updateShell(route: RouteInfo, user: User, crumb?: string): void 
     else link.removeAttribute('aria-current');
   });
 
-  const userBtn = qs('#user-menu-btn');
-  if (userBtn && !qs('#user-menu-btn .avatar')?.textContent) {
-    userBtn.querySelector('.avatar')!.textContent = initials(user.name);
-  }
+  syncShellUser(user);
   closeDrawer();
+}
+
+/** Perbarui avatar/nama di seluruh shell tanpa memuat ulang halaman. */
+export function syncShellUser(user: User): void {
+  shellUser = user;
+  qsa('[data-avatar]').forEach((node) => {
+    const container = document.createElement('span');
+    container.innerHTML = avatarMarkup(user);
+    const next = container.firstElementChild;
+    if (next) node.replaceWith(next);
+  });
+  qsa('[data-user-name]').forEach((node) => { node.textContent = user.name; });
+  qsa('[data-user-level]').forEach((node) => { node.textContent = user.level || user.role; });
+  qsa('[data-user-email]').forEach((node) => { node.textContent = user.email; });
 }
 
 export function updateApprovalBadge(count: number): void {

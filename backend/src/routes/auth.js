@@ -1,10 +1,53 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import multer from 'multer';
 import { z } from 'zod';
 import { getDb } from '../db.js';
 import { ApiError, ok, validate, wrap } from '../http.js';
 import { authRequired, publicUser, signToken } from '../middleware/auth.js';
 import { config } from '../config.js';
+import { logSystem } from '../logger.js';
+
+const AVATAR_DIR = path.join(config.uploadDir, 'avatars');
+fs.mkdirSync(AVATAR_DIR, { recursive: true });
+
+// Foto profil dibatasi 5 MB (bisa diubah lewat AVATAR_MAX_BYTES).
+const avatarMaxBytes = (() => {
+  const parsed = Number(process.env.AVATAR_MAX_BYTES);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 5 * 1024 * 1024;
+})();
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: avatarMaxBytes, files: 1, fields: 4 },
+});
+
+/**
+ * Deteksi format gambar dari magic bytes, bukan hanya MIME kiriman browser.
+ * Format yang didukung: JPEG, PNG, WebP, GIF, BMP. SVG sengaja ditolak karena
+ * dapat membawa script (avatar disajikan dari origin yang sama).
+ */
+function detectImageExtension(buffer) {
+  if (!buffer || buffer.length < 12) return null;
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpg';
+  if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP') return 'webp';
+  const gif = buffer.subarray(0, 6).toString('ascii');
+  if (gif === 'GIF87a' || gif === 'GIF89a') return 'gif';
+  if (buffer[0] === 0x42 && buffer[1] === 0x4d) return 'bmp';
+  return null;
+}
+
+function removeAvatarFile(filename) {
+  if (!filename) return;
+  const safe = path.basename(String(filename));
+  const target = path.join(AVATAR_DIR, safe);
+  if (path.dirname(target) !== AVATAR_DIR) return;
+  try { fs.unlinkSync(target); } catch { /* file mungkin sudah tidak ada */ }
+}
 
 const router = Router();
 
@@ -129,6 +172,50 @@ router.post('/password', authRequired, wrap(async (req, res) => {
   const hash = await bcrypt.hash(input.new_password, 10);
   getDb().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
   return ok(res, null, 'Kata sandi diperbarui');
+}));
+
+router.post('/avatar', authRequired, (req, res, next) => {
+  avatarUpload.single('avatar')(req, res, (error) => {
+    if (error) {
+      if (error.code === 'LIMIT_FILE_SIZE') {
+        const limitMb = Math.floor(avatarMaxBytes / (1024 * 1024));
+        return next(new ApiError(413, 'AVATAR_TOO_LARGE', `Ukuran foto maksimal ${limitMb} MB`));
+      }
+      return next(error);
+    }
+    return next();
+  });
+}, wrap(async (req, res) => {
+  if (!req.file) throw new ApiError(422, 'AVATAR_REQUIRED', 'Pilih file foto terlebih dahulu');
+  const ext = detectImageExtension(req.file.buffer);
+  if (!ext) {
+    throw new ApiError(422, 'AVATAR_INVALID_TYPE', 'Format foto harus JPG, PNG, WebP, GIF, atau BMP');
+  }
+  const filename = `${req.user.id}-${Date.now()}-${crypto.randomBytes(8).toString('hex')}.${ext}`;
+  const target = path.join(AVATAR_DIR, filename);
+  fs.writeFileSync(target, req.file.buffer);
+
+  const db = getDb();
+  const previous = db.prepare('SELECT avatar FROM users WHERE id = ?').get(req.user.id)?.avatar;
+  db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(filename, req.user.id);
+  if (previous && previous !== filename) removeAvatarFile(previous);
+
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  logSystem('info', 'auth', `Foto profil diperbarui oleh pengguna #${req.user.id}`, {
+    userId: req.user.id,
+    requestId: req.requestId || null,
+    meta: { bytes: req.file.size, format: ext },
+  });
+  return ok(res, publicUser(updated), 'Foto profil diperbarui');
+}));
+
+router.delete('/avatar', authRequired, wrap(async (req, res) => {
+  const db = getDb();
+  const current = db.prepare('SELECT avatar FROM users WHERE id = ?').get(req.user.id);
+  if (current?.avatar) removeAvatarFile(current.avatar);
+  db.prepare('UPDATE users SET avatar = NULL WHERE id = ?').run(req.user.id);
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  return ok(res, publicUser(updated), 'Foto profil dihapus');
 }));
 
 router.post('/verify-status', authRequired, wrap(async (req, res) => {

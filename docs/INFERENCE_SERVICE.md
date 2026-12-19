@@ -473,8 +473,31 @@ Sumber, `work_code`, `citation`, dan `answerable` terbawa sampai hasil akhir.
 Paritas akurasi dengan PyTorch saat konteks tersedia; pada pertanyaan harga
 PyTorch justru mengarang nomor, Vulkan menolak.
 
+### Network backend & pemakaian sementara di RX 580
+
+Compose Vulkan sekarang juga bergabung ke network `rumah-tumbuh-ai` dengan
+alias `inference`, sehingga backend root (`AI_BASE_URL=http://inference:5000/v1`)
+langsung memakai llama.cpp **tanpa mengubah env**. Syaratnya service PyTorch
+(`gasin-dah-inference`) harus berhenti lebih dulu: keduanya tidak boleh hidup
+bersamaan di GPU/alias yang sama.
+
+Mode sementara saat GPU utama (RX 6600 XT / gfx1032) sedang dipakai kartu lain
+dan yang tersedia hanya RX 580 (Polaris/gfx803): PyTorch ROCm tidak mendukung
+gfx803 (`No CUDA GPUs are available`), sedangkan llama.cpp Vulkan berjalan di
+RADV Polaris10. Langkahnya:
+
+```bash
+docker stop gasin-dah-inference
+docker compose -f inference/docker-compose.vulkan.yml up -d
+# backend tetap memakai http://inference:5000/v1 dan model qwen3.5-4b-pupr-lora
+curl -s http://127.0.0.1:5001/v1/models
+```
+
+Healthcheck kontainer Vulkan memakai `/health`; pastikan `docker ps` menunjukkan
+`healthy` sebelum menguji fitur narasi/RAG dari website.
+
 ### Rollback
 
-Service Vulkan berjalan di port 5001 dan tidak mengubah konfigurasi backend.
-Rollback = `docker compose -f inference/docker-compose.vulkan.yml down` lalu
+Rollback ke jalur PyTorch RX 6600 XT =
+`docker compose -f inference/docker-compose.vulkan.yml down` lalu
 `docker start gasin-dah-inference`. `AI_BASE_URL` tidak perlu diubah.

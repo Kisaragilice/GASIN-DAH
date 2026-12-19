@@ -152,8 +152,32 @@ async function renderRoute(route: RouteInfo, user: User): Promise<void> {
   }
 }
 
+const PRESSABLE = 'button, a.btn, a.link-btn, .icon-btn, .seg, .chip, .tab, .nav-item, .prompt-example, .land-menu-btn, .land-nav a, .popover-item, .project-card, .analysis-item, .chip-check span, .toast-close';
+
+function bindPressFeedback(): void {
+  document.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    const target = event.target as Element | null;
+    const node = target?.closest<HTMLElement>(PRESSABLE);
+    if (!node || (node instanceof HTMLButtonElement && node.disabled)) return;
+    node.classList.add('is-pressed');
+    const release = (): void => {
+      window.setTimeout(() => node.classList.remove('is-pressed'), 90);
+      node.removeEventListener('pointerup', release);
+      node.removeEventListener('pointercancel', release);
+      node.removeEventListener('pointerleave', release);
+    };
+    node.addEventListener('pointerup', release, { once: true });
+    node.addEventListener('pointercancel', release, { once: true });
+    node.addEventListener('pointerleave', release, { once: true });
+    // Jaring pengaman bila pointerup terjadi di luar elemen.
+    window.setTimeout(() => node.classList.remove('is-pressed'), 420);
+  }, { passive: true });
+}
+
 function boot(): void {
   interceptLinks(document);
+  bindPressFeedback();
   window.addEventListener('popstate', () => {
     void handleRoute(currentRoute());
   });

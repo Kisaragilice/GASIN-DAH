@@ -74,6 +74,34 @@ export const openapi = {
     },
     '/api/auth/me': { get: { tags: ['Auth'], summary: 'Profil saat ini', responses: { 200: { description: 'OK' } } } },
     '/api/auth/profile': { put: { tags: ['Auth'], summary: 'Perbarui profil', responses: { 200: { description: 'OK' } } } },
+    '/api/auth/avatar': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Unggah foto profil kustom (multipart field `avatar`, maks 5 MB; JPG/PNG/WebP/GIF/BMP)',
+        requestBody: {
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                properties: { avatar: { type: 'string', format: 'binary' } },
+                required: ['avatar'],
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Foto profil diperbarui' }, 413: { description: 'Ukuran lebih dari 5 MB' } },
+      },
+      delete: { tags: ['Auth'], summary: 'Hapus foto profil kustom', responses: { 200: { description: 'OK' } } },
+    },
+    '/api/avatar/{file}': {
+      get: {
+        tags: ['Auth'],
+        security: [],
+        summary: 'Sajikan foto profil berdasarkan nama file acak (publik, cache immutable)',
+        parameters: [{ name: 'file', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Gambar' }, 404: { description: 'Tidak ditemukan' } },
+      },
+    },
     '/api/auth/password': {
       post: {
         tags: ['Auth'], summary: 'Ganti kata sandi',

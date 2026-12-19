@@ -255,3 +255,68 @@ test('inference service gagal: hasil deterministik tetap lengkap', async () => {
   assert.equal(detail.cost_tracking.llm_disabled_after_error, true);
 });
 
+
+test('foto profil kustom: unggah, sajikan publik, ganti, hapus, dan validasi 5 MB', async () => {
+  const token = await loginDemo();
+  const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+  const upload = async (buffer, name, type = 'image/png') => {
+    const form = new FormData();
+    form.append('avatar', new Blob([buffer], { type }), name);
+    const response = await fetch(`${base}/api/auth/avatar`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    return { status: response.status, body: await response.json() };
+  };
+
+  // 1. Format bukan gambar (termasuk SVG yang berisiko script) ditolak.
+  const fake = await upload(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), 'x.svg', 'image/svg+xml');
+  assert.equal(fake.status, 422);
+  assert.equal(fake.body.error.code, 'AVATAR_INVALID_TYPE');
+
+  // 2. File > 5 MB ditolak sebelum ditulis.
+  const big = Buffer.concat([pngHeader, Buffer.alloc(5 * 1024 * 1024 + 16)]);
+  const tooLarge = await upload(big, 'besar.png');
+  assert.equal(tooLarge.status, 413);
+  assert.equal(tooLarge.body.error.code, 'AVATAR_TOO_LARGE');
+
+  // 3. PNG valid tersimpan, profil mengembalikan avatar_url, endpoint publik bisa dibaca.
+  const png = Buffer.concat([pngHeader, Buffer.from([1, 2, 3, 4])]);
+  const ok = await upload(png, 'foto.png');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.data.avatar_url.startsWith('/api/avatar/'), true);
+  assert.equal(ok.body.data.password_hash, undefined);
+  const served = await fetch(base + ok.body.data.avatar_url);
+  assert.equal(served.status, 200);
+  assert.equal((await served.arrayBuffer()).byteLength, png.length);
+  assert.match(served.headers.get('content-type') || '', /image\/png/);
+
+  // 4. Format lain (JPEG) menggantikan file lama, dan profil /me ikut diperbarui.
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(20)]);
+  const replaced = await upload(jpeg, 'foto.jpg', 'image/jpeg');
+  assert.equal(replaced.status, 200);
+  assert.notEqual(replaced.body.data.avatar_url, ok.body.data.avatar_url);
+  const oldServed = await fetch(base + ok.body.data.avatar_url);
+  assert.equal(oldServed.status, 404, 'file avatar lama dibersihkan');
+  const me = await fetch(`${base}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+  const meJson = await me.json();
+  assert.equal(meJson.data.avatar_url, replaced.body.data.avatar_url);
+
+  // 5. Path traversal / nama file tak dikenal ditolak.
+  const traversal = await fetch(`${base}/api/avatar/..%2F..%2Fpackage.json`);
+  assert.equal(traversal.status, 404);
+
+  // 6. Hapus mengosongkan avatar dan file tidak lagi tersedia.
+  const removed = await fetch(`${base}/api/auth/avatar`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const removedJson = await removed.json();
+  assert.equal(removed.status, 200);
+  assert.equal(removedJson.data.avatar, null);
+  assert.equal(removedJson.data.avatar_url, null);
+  const afterDelete = await fetch(base + replaced.body.data.avatar_url);
+  assert.equal(afterDelete.status, 404);
+});

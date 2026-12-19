@@ -64,7 +64,14 @@ services:
       # bentrok bila PyTorch masih hidup saat perbandingan.
       - "127.0.0.1:5001:5000"
     networks:
-      - gasin-inference
+      gasin-inference: {}
+      # Backend Compose berjalan di network `rumah-tumbuh-ai` dan memanggil
+      # hostname `inference:5000`; alias ini membuat workaround Vulkan dikenali
+      # tanpa mengubah AI_BASE_URL. Hentikan service PyTorch lebih dulu agar
+      # tidak ada dua kontainer dengan alias yang sama di network ini.
+      rumah-tumbuh-ai:
+        aliases:
+          - inference
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/health"]
       interval: 30s
@@ -77,4 +84,7 @@ services:
 networks:
   gasin-inference:
     name: gasin-inference
+    external: true
+  rumah-tumbuh-ai:
+    name: rumah-tumbuh-ai
     external: true

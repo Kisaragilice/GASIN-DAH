@@ -11,6 +11,8 @@ export interface User {
   level?: string | null;
   is_verified: boolean;
   role: Role;
+  avatar?: string | null;
+  avatar_url?: string | null;
   created_at?: string;
 }
 

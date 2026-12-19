@@ -198,7 +198,7 @@ input[type="range"]::-moz-range-thumb {
 .data-table tbody tr:hover { background: #fffdf4; }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .data-table tfoot td { background: var(--card-muted); font-weight: 600; border-bottom: 0; }
-.row-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: flex-end; }
 
 /* ----------------------------- Dialog ----------------------------- */
 
@@ -540,3 +540,37 @@ input[type="range"]::-moz-range-thumb {
   .analysis-bar-head strong { font-size: .78rem; }
   .analysis-bar-stage { display: none; }
 }
+
+
+/* ----------------------------- Umpan balik tekan ----------------------------- */
+/* Semua tombol dan tautan aksi memberi respons terasa saat ditekan (pointer
+   maupun keyboard). Hanya transform/filter agar tidak memicu layout ulang. */
+button, .btn, .icon-btn, .seg, .chip, .tab, .nav-item, .link-btn, .prompt-example,
+.land-menu-btn, .land-nav a, .password-toggle, .popover-item, .project-card, .analysis-item,
+.chip-check span, .toast-close {
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:not(:disabled):active,
+.btn.is-pressed,
+.icon-btn:not(:disabled):active,
+.icon-btn.is-pressed,
+.seg:active, .seg.is-pressed,
+.chip:active, .chip.is-pressed,
+.tab:active, .tab.is-pressed,
+.link-btn:active, .link-btn.is-pressed,
+.prompt-example:active, .prompt-example.is-pressed,
+.land-menu-btn:active, .land-menu-btn.is-pressed,
+.password-toggle:active, .password-toggle.is-pressed,
+.popover-item:active, .popover-item.is-pressed,
+.chip-check input:checked + span:active,
+.toast-close:active,
+.nav-item:active, .nav-item.is-pressed,
+.project-card:active, .project-card.is-pressed,
+.analysis-item:active, .analysis-item.is-pressed {
+  transform: scale(.965);
+  filter: brightness(.96);
+}
+.btn:not(:disabled):active { box-shadow: none; }
+.land-header-actions .btn:active,
+.land-hero-actions .btn:active,
+.land-cta-actions .btn:active { transform: scale(.965) translateY(0); box-shadow: none; }

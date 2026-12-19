@@ -25,10 +25,6 @@ function gsap(): Window['gsap'] {
   return window.gsap;
 }
 
-function scrollTrigger(): Window['ScrollTrigger'] {
-  return window.ScrollTrigger;
-}
-
 function reduceMotion(): boolean {
   return prefersReducedMotion();
 }
@@ -138,8 +134,8 @@ export async function animateLandingScene(view: HTMLElement): Promise<LandingSce
       scrollTrigger: {
         trigger: stageHost.closest('.land-scene-section') ?? stageHost,
         start: 'top top',
-        end: '+=220%',
-        scrub: 0.6,
+        end: '+=180%',
+        scrub: 0.25,
         pin: '.land-scene-sticky',
         pinSpacing: true,
       },
@@ -233,9 +229,11 @@ export function animatePage(view: HTMLElement): void {
 }
 
 /**
- * Animasi landing: entrance hero, reveal per section, parrallax ringan, dan
- * counter fakta. Semua trigger berada dalam satu context agar bersih saat
- * pengguna menekan logo dan kembali ke workspace.
+ * Animasi landing: entrance hero, reveal per kelompok saat masuk layar, dan
+ * parallax ringan desktop. Reveal memakai IntersectionObserver + satu GSAP
+ * tween per kelompok; scroll hanya memakai satu listener rAF untuk progress
+ * header dan parallax, sehingga tidak ada puluhan ScrollTrigger yang harus
+ * dihitung ulang di setiap frame.
  */
 export function animateLanding(view: HTMLElement): void {
   cleanupAnimations();
@@ -244,8 +242,9 @@ export function animateLanding(view: HTMLElement): void {
     return;
   }
 
-  const triggers = scrollTrigger();
   const mobile = isMobileViewport();
+  const progressBar = qs<HTMLElement>('[data-land-progress]', view);
+  const header = qs<HTMLElement>('[data-land-header]', view);
 
   context = engine.context(() => {
     const heroTimeline = engine.timeline({ defaults: { ease: 'power3.out' } });
@@ -257,141 +256,145 @@ export function animateLanding(view: HTMLElement): void {
     const blueprint = qs<HTMLElement>('.land-blueprint', view);
     const chainNodes = qsa<HTMLElement>('[data-chain="node"]', view);
     const gate = qs<HTMLElement>('[data-chain="gate"]', view);
-    const progressBar = qs<HTMLElement>('[data-land-progress]', view);
-    const header = qs<HTMLElement>('[data-land-header]', view);
 
-    if (eyebrow) heroTimeline.from(eyebrow, { opacity: 0, y: 12, duration: 0.4 });
+    if (eyebrow) heroTimeline.from(eyebrow, { opacity: 0, y: 10, duration: 0.32 });
     if (lines.length) {
       heroTimeline.from(lines, {
-        yPercent: 115,
-        duration: 0.9,
-        stagger: 0.09,
+        yPercent: 110,
+        duration: 0.72,
+        stagger: 0.07,
         ease: 'power4.out',
-      }, '-=0.15');
+      }, '-=0.1');
     }
-    if (lead) heroTimeline.from(lead, { opacity: 0, y: 16, duration: 0.55 }, '-=0.5');
-    if (actions) heroTimeline.from(actions, { opacity: 0, y: 14, duration: 0.5 }, '-=0.35');
-    if (facts) heroTimeline.from(facts, { opacity: 0, y: 12, duration: 0.5 }, '-=0.25');
+    if (lead) heroTimeline.from(lead, { opacity: 0, y: 12, duration: 0.42 }, '-=0.42');
+    if (actions) heroTimeline.from(actions, { opacity: 0, y: 10, duration: 0.38 }, '-=0.3');
+    if (facts) heroTimeline.from(facts, { opacity: 0, y: 10, duration: 0.38 }, '-=0.24');
     if (blueprint) {
       heroTimeline.from(blueprint, {
         opacity: 0,
-        y: 26,
-        scale: 0.985,
-        duration: 0.75,
-      }, '-=0.85');
+        y: 20,
+        scale: 0.99,
+        duration: 0.62,
+      }, '-=0.72');
     }
     if (chainNodes.length) {
       heroTimeline.from(chainNodes, {
         opacity: 0,
-        x: -12,
-        duration: 0.45,
-        stagger: 0.09,
-      }, '-=0.45');
+        x: -10,
+        duration: 0.36,
+        stagger: 0.07,
+      }, '-=0.42');
     }
-    if (gate) heroTimeline.from(gate, { opacity: 0, y: 10, duration: 0.4 }, '-=0.2');
-
-    // Garis progres scroll di header + status header saat halaman digulir.
-    if (progressBar && triggers) {
-      engine.fromTo(progressBar, { scaleX: 0 }, {
-        scaleX: 1,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: view,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: 0.3,
-        },
-      });
-    }
-    if (header && triggers) {
-      triggers.create({
-        start: 'top -12',
-        end: 99999,
-        toggleClass: { targets: header, className: 'is-scrolled' },
-      });
-    }
-
-    // Reveal per kelompok agar stagger hanya berlaku di dalam satu grid/section.
-    if (triggers) {
-      const groups = new Map<Element, HTMLElement[]>();
-      qsa<HTMLElement>('.land-reveal', view).forEach((element) => {
-        const key = element.parentElement ?? view;
-        const bucket = groups.get(key) ?? [];
-        bucket.push(element);
-        groups.set(key, bucket);
-      });
-
-      groups.forEach((elements) => {
-        const trigger = elements[0];
-        if (!trigger) return;
-        engine.from(elements, {
-          opacity: 0,
-          y: mobile ? 16 : 26,
-          scale: mobile ? 1 : 0.985,
-          duration: mobile ? 0.45 : 0.62,
-          stagger: mobile ? 0.045 : 0.08,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger,
-            start: mobile ? 'top 92%' : 'top 88%',
-            once: true,
-          },
-        });
-      });
-
-      // Parallax dekoratif: transform saja, hanya desktop, tidak menyentuh layout.
-      if (!mobile && blueprint) {
-        engine.to('[data-parallax="blueprint"]', {
-          yPercent: -3.5,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: blueprint,
-            start: 'top bottom',
-            end: 'bottom top',
-            scrub: 0.6,
-          },
-        });
-      }
-      if (!mobile) {
-        qsa<HTMLElement>('[data-parallax="float"]', view).forEach((element) => {
-          engine.to(element, {
-            yPercent: -5,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: element,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 0.7,
-            },
-          });
-        });
-      }
-    }
-
-    // Interaksi tilt kartu (hanya perangkat dengan hover + pointer halus).
-    if (!mobile && typeof engine.quickTo === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      qsa<HTMLElement>('[data-tilt]', view).forEach((card) => {
-        engine.set(card, { transformPerspective: 900 });
-        const rotateX = engine.quickTo(card, 'rotationX', { duration: 0.45, ease: 'power2.out' });
-        const rotateY = engine.quickTo(card, 'rotationY', { duration: 0.45, ease: 'power2.out' });
-        const lift = engine.quickTo(card, 'y', { duration: 0.35, ease: 'power2.out' });
-        card.addEventListener('pointermove', (event) => {
-          const rect = card.getBoundingClientRect();
-          if (!rect.width || !rect.height) return;
-          const px = (event.clientX - rect.left) / rect.width - 0.5;
-          const py = (event.clientY - rect.top) / rect.height - 0.5;
-          rotateY(px * 5);
-          rotateX(-py * 4);
-          lift(-4);
-        });
-        card.addEventListener('pointerleave', () => {
-          rotateX(0);
-          rotateY(0);
-          lift(0);
-        });
-      });
-    }
+    if (gate) heroTimeline.from(gate, { opacity: 0, y: 8, duration: 0.32 }, '-=0.18');
   }, view);
+
+  // Reveal ringan: hanya elemen yang terlihat yang dianimasikan, sekali saja.
+  const revealGroups = new Map<Element, HTMLElement[]>();
+  qsa<HTMLElement>('.land-reveal', view).forEach((element) => {
+    const key = element.parentElement ?? view;
+    const bucket = revealGroups.get(key) ?? [];
+    bucket.push(element);
+    revealGroups.set(key, bucket);
+  });
+
+  const reveal = (elements: HTMLElement[]): void => {
+    context?.add(() => {
+      engine.from(elements, {
+        opacity: 0,
+        y: mobile ? 14 : 22,
+        scale: mobile ? 1 : 0.99,
+        duration: mobile ? 0.4 : 0.55,
+        stagger: mobile ? 0.04 : 0.07,
+        ease: 'power3.out',
+        clearProps: 'opacity,transform',
+      });
+    });
+  };
+
+  if (revealGroups.size && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const elements = revealGroups.get(entry.target);
+        observer.unobserve(entry.target);
+        if (elements?.length) reveal(elements);
+      });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
+    revealGroups.forEach((_elements, key) => observer.observe(key));
+    onRouteCleanup(() => observer.disconnect());
+  } else {
+    revealGroups.forEach((elements) => reveal(elements));
+  }
+
+  // Satu listener scroll ter-throttle rAF: progress bar, status header, dan
+  // parallax transform. Tidak memicu layout read berulang di setiap frame.
+  if (progressBar || header || !mobile) {
+    // Parallax hanya pada panel blueprint hero; kartu di bawah sudah punya
+    // tilt pointer dan tidak perlu transform tambahan saat scroll.
+    const scrollParallax = !mobile
+      ? qsa<HTMLElement>('[data-parallax="blueprint"]', view).map((element) => ({
+        element,
+        speed: 0.03,
+      }))
+      : [];
+    let ticking = false;
+    let lastScroll = -1;
+    const update = (): void => {
+      ticking = false;
+      const y = window.scrollY || 0;
+      if (progressBar) {
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        progressBar.style.transform = `scaleX(${Math.max(0, Math.min(1, y / max)).toFixed(4)})`;
+      }
+      if (header) header.classList.toggle('is-scrolled', y > 12);
+      // Parallax hanya saat elemen dekat viewport; transform ringan tanpa scrub.
+      if (Math.abs(y - lastScroll) > 2) {
+        lastScroll = y;
+        scrollParallax.forEach(({ element, speed }) => {
+          const top = element.getBoundingClientRect().top;
+          if (top > window.innerHeight + 120 || top + element.offsetHeight < -120) return;
+          const offset = (top + element.offsetHeight / 2 - window.innerHeight / 2) * -speed;
+          element.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
+        });
+      }
+    };
+    const onScroll = (): void => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    onRouteCleanup(() => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    });
+    update();
+  }
+
+  // Interaksi tilt kartu (hanya perangkat dengan hover + pointer halus).
+  if (!mobile && typeof engine.quickTo === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    qsa<HTMLElement>('[data-tilt]', view).forEach((card) => {
+      engine.set(card, { transformPerspective: 900 });
+      const rotateX = engine.quickTo(card, 'rotationX', { duration: 0.45, ease: 'power2.out' });
+      const rotateY = engine.quickTo(card, 'rotationY', { duration: 0.45, ease: 'power2.out' });
+      const lift = engine.quickTo(card, 'y', { duration: 0.35, ease: 'power2.out' });
+      card.addEventListener('pointermove', (event) => {
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (event.clientX - rect.left) / rect.width - 0.5;
+        const py = (event.clientY - rect.top) / rect.height - 0.5;
+        rotateY(px * 5);
+        rotateX(-py * 4);
+        lift(-4);
+      });
+      card.addEventListener('pointerleave', () => {
+        rotateX(0);
+        rotateY(0);
+        lift(0);
+      });
+    });
+  }
 
   animateCounters(view);
 }

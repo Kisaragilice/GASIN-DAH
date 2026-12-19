@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   level TEXT,
   is_verified INTEGER NOT NULL DEFAULT 0,
   role TEXT NOT NULL DEFAULT 'user',
+  avatar TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -261,6 +262,8 @@ const COLUMN_MIGRATIONS = [
   ['project_files', 'extracted_text', 'TEXT'],
   ['project_files', 'extracted_chars', 'INTEGER NOT NULL DEFAULT 0'],
   ['project_files', 'extracted_at', 'TEXT'],
+  // Foto profil kustom (maks 5 MB, beberapa format gambar).
+  ['users', 'avatar', 'TEXT'],
   // Tahap 4: DB dev sempat dibuat dengan skema project_floors awal.
   ['project_floors', 'ceiling_height_m', 'REAL'],
 ];

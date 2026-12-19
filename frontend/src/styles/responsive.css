@@ -18,9 +18,11 @@
   .settings-grid { grid-template-columns: 1fr; }
   .page-split { grid-template-columns: 1fr; }
   .auth-screen { grid-template-columns: 1fr; }
-  .auth-brand { min-height: 280px; padding: 30px 24px; }
+  .auth-brand { min-height: auto; padding: 26px 22px; gap: 18px; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .07); }
   .auth-brand-body > p, .auth-points { display: none; }
+  .auth-brand-body h1 { font-size: clamp(1.55rem, 4.4vw, 2rem); margin-bottom: 0; }
   .auth-brand-foot { display: none; }
+  .auth-panel { padding: 20px 16px 32px; align-items: start; }
 }
 
 @media (max-width: 760px) {
@@ -49,6 +51,15 @@
   .dialog-body { padding: 16px 18px; }
   .dialog-head { padding: 16px 18px 12px; }
   .dialog-foot { padding: 12px 18px 16px; }
+  /* Export Excel RAB: tombol tidak terpotong di layar sempit. */
+  .panel-head { flex-wrap: wrap; gap: 10px; }
+  .panel-head > div:first-child { min-width: 0; flex: 1 1 220px; }
+  .panel-head .row-actions { width: 100%; flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+  .panel-head .row-actions .btn { flex: 1 1 100%; width: 100%; height: 42px; }
+  .avatar-editor { align-items: flex-start; }
+  .auth-card { padding: 22px 18px; border-radius: var(--radius); }
+  .auth-brand-tag { display: none; }
+  .footer { flex-direction: column; gap: 8px; text-align: center; }
 }
 
 @media (max-width: 520px) {
@@ -58,6 +69,12 @@
   .approval-link { display: none; }
   .toast-stack { left: 12px; right: 12px; bottom: 12px; max-width: none; }
   .wizard-foot { flex-wrap: wrap; }
+  .auth-brand { padding: 20px 16px; }
+  .auth-brand-body h1 { font-size: 1.45rem; }
+  .auth-card header h2 { font-size: 1.3rem; }
+  .avatar-editor { flex-direction: column; align-items: center; text-align: center; }
+  .avatar-editor-copy { align-items: center; }
+  .avatar-actions { justify-content: center; }
   .wizard-hint { order: 3; width: 100%; text-align: center; }
 }
 
@@ -131,7 +148,7 @@
   .land-qa-grid,
   .land-output-grid { grid-template-columns: 1fr; }
   .land-cta { flex-direction: column; align-items: flex-start; gap: 16px; }
-  .land-footer-main { grid-template-columns: 1fr 1fr; }
+  .land-footer-main { grid-template-columns: 1fr; }
   .land-blueprint-badge { margin-left: 14px; }
   .land-blueprint-foot { padding-right: 4px; }
   /* Scene 3D mobile: tetap mengikuti scroll (pin full-viewport), kartu teks
@@ -192,6 +209,7 @@
   .land-cta-actions { flex-direction: column; width: 100%; }
   .land-cta-actions .btn { width: 100%; flex: none; height: 46px; }
   .land-footer-main { grid-template-columns: 1fr; }
+  .land-footer-bottom { flex-direction: column; align-items: flex-start; gap: 6px; }
   .land-audit-strip { grid-template-columns: 1fr; }
   .land-nav.is-open { left: 10px; right: 10px; }
 }

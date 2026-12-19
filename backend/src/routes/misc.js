@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
 import { getDb } from '../db.js';
 import { ok, wrap } from '../http.js';
@@ -12,6 +14,25 @@ const router = Router();
 
 // Liveness ringan untuk Docker healthcheck (tanpa memanggil LLM).
 router.get('/live', (req, res) => ok(res, { status: 'ok' }, 'Alive'));
+
+/**
+ * Foto profil publik berdasarkan nama file acak (bukan enumerable). Nama file
+ * dibuat backend dengan token acak; path divalidasi ketat agar tidak traversal.
+ */
+router.get('/avatar/:file', (req, res, next) => {
+  const file = String(req.params.file || '');
+  if (!/^[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|gif|bmp)$/.test(file)) {
+    return res.status(404).end();
+  }
+  const dir = path.resolve(config.uploadDir, 'avatars');
+  const target = path.resolve(dir, file);
+  if (path.dirname(target) !== dir || !fs.existsSync(target)) return res.status(404).end();
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.sendFile(target, (error) => {
+    if (error && !res.headersSent) next(error);
+  });
+});
 
 router.get('/health', wrap(async (req, res) => {
   let dbStatus = 'ok';

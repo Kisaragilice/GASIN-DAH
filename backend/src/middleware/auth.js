@@ -6,7 +6,13 @@ import { ApiError } from '../http.js';
 export function publicUser(row) {
   if (!row) return null;
   const { password_hash, ...rest } = row;
-  return { ...rest, is_verified: Boolean(rest.is_verified) };
+  const avatar = rest.avatar || null;
+  return {
+    ...rest,
+    avatar,
+    avatar_url: avatar ? `/api/avatar/${encodeURIComponent(avatar)}` : null,
+    is_verified: Boolean(rest.is_verified),
+  };
 }
 
 export function signToken(user) {

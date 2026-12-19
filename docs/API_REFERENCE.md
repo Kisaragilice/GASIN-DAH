@@ -46,7 +46,16 @@ Gagal:
 | GET | `/api/auth/me` | - |
 | PUT | `/api/auth/profile` | `name?, institution?, student_id?, level?` |
 | POST | `/api/auth/verify-status` | - |
+| POST | `/api/auth/avatar` | multipart `avatar` (JPG/PNG/WebP/GIF/BMP, maks 5 MB) |
+| DELETE | `/api/auth/avatar` | - |
+| GET | `/api/avatar/{file}` | publik; nama file acak dari backend, cache immutable |
 | POST | `/api/auth/logout` | - |
+
+Catatan foto profil: `publicUser` mengembalikan `avatar` (nama file atau `null`) dan
+`avatar_url` (`/api/avatar/<file>`). Backend memvalidasi format dari magic bytes
+(SVG ditolak karena risiko script), membatasi ukuran 5 MB (`AVATAR_MAX_BYTES`),
+menyimpan di `UPLOAD_DIR/avatars`, dan menghapus file lama saat diganti/dihapus.
+File disajikan publik dengan nama acak agar bisa dipakai di shell tanpa header.
 
 ## Proyek & wizard
 

@@ -2,6 +2,7 @@
 
 interface GsapContext {
   revert(): void;
+  add(fn: () => void): void;
 }
 
 interface GsapTimeline {

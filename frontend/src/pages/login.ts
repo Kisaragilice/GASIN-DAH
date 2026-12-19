@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import type { RouteInfo } from '../router.js';
 import { navigate } from '../router.js';
-import { escapeHtml, icon, prefersReducedMotion, qs, qsa, setBusy, toast } from '../utils.js';
+import { icon, prefersReducedMotion, qs, qsa, setBusy, toast } from '../utils.js';
 import { onRouteCleanup } from '../lifecycle.js';
 import { brandMarkup } from '../components/brand.js';
 
@@ -19,26 +19,32 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
     <div class="auth-screen">
       <section class="auth-brand" aria-label="Rumah Tumbuh AI">
         <div class="auth-brand-top">
-          ${brandMarkup({ tone: 'dark', size: 'lg', label: 'Rumah Tumbuh', subtitle: 'AI Workspace' })}
+          ${brandMarkup({ tone: 'dark', size: 'lg', label: 'Rumah Tumbuh', subtitle: 'Perencana Rumah' })}
+          <span class="auth-brand-tag">Rencana lebih percaya diri</span>
         </div>
         <div class="auth-brand-body">
-          <p class="eyebrow" data-auth-anim>Perencanaan rumah berbasis agen</p>
-          <h1 data-auth-anim>Bangun fondasi rumah yang <em>tumbuh</em> bersama data.</h1>
-          <p data-auth-anim>Empat agen AI bekerja bersama untuk zonasi, RAB, efisiensi anggaran, dan quality assurance. Keputusan kritis tetap di tanganmu.</p>
+          <p class="eyebrow" data-auth-anim>Perencanaan rumah yang tertata</p>
+          <h1 data-auth-anim>Mulai dari lahanmu, <em>tumbuh</em> jadi rencana yang jelas.</h1>
+          <p data-auth-anim>Hitung kebutuhan ruang dan biaya dari satu sumber data. Semua angka bisa ditelusuri, dan setiap keputusan penting tetap menunggu persetujuanmu.</p>
           <ul class="auth-points">
-            <li data-auth-anim>${icon('i-check-circle')} Analisis lahan &amp; zonasi</li>
-            <li data-auth-anim>${icon('i-check-circle')} RAB detail, optimasi biaya, dan denah 2D/3D</li>
-            <li data-auth-anim>${icon('i-check-circle')} Kendali dan persetujuan tetap di tangan Anda</li>
+            <li data-auth-anim>${icon('i-check-circle')} <span>Tata ruang dan kebutuhan ruang yang masuk akal</span></li>
+            <li data-auth-anim>${icon('i-check-circle')} <span>Rincian biaya, peluang hemat, dan laporan kualitas</span></li>
+            <li data-auth-anim>${icon('i-check-circle')} <span>Riwayat keputusan yang bisa ditinjau kembali</span></li>
           </ul>
         </div>
-        <p class="auth-brand-foot">© 2026 Rumah Tumbuh AI · Tech League</p>
+        <div class="auth-brand-foot">
+          <div class="auth-brand-stat"><strong>4</strong><span>tahap pemeriksaan</span></div>
+          <div class="auth-brand-stat"><strong>1</strong><span>sumber data terukur</span></div>
+          <div class="auth-brand-stat"><strong>Anda</strong><span>pemegang keputusan</span></div>
+        </div>
       </section>
 
       <section class="auth-panel">
         <div class="auth-card" data-auth-card>
           <header>
-            <h2 id="auth-heading">Masuk ke workspace</h2>
-            <p id="auth-lead">Kelola proyek dan jalankan analisis 4 agen.</p>
+            <p class="eyebrow">Selamat datang</p>
+            <h2 id="auth-heading">Masuk ke ruang kerja</h2>
+            <p id="auth-lead">Kelola proyek rumah dan lihat hasil perencanaannya.</p>
           </header>
 
           <div class="segmented" role="tablist" aria-label="Mode autentikasi">
@@ -74,13 +80,12 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
               </label>
             </div>
             <p class="form-error" id="auth-error" role="alert"></p>
-            <button class="btn btn-primary btn-block" type="submit" id="auth-submit">${icon('i-arrow-right')} Masuk</button>
+            <button class="btn btn-primary btn-block auth-submit" type="submit" id="auth-submit">${icon('i-arrow-right')} Masuk</button>
           </form>
 
           <div class="auth-divider" aria-hidden="true"><span>atau</span></div>
-          <a class="btn btn-ghost btn-block" href="/">${icon('i-chev-left')} Pelajari Rumah Tumbuh AI</a>
-
-          <p class="auth-api">Terhubung ke <code>${escapeHtml(api.base)}</code></p>
+          <a class="btn btn-ghost btn-block" href="/">${icon('i-chev-left')} Lihat halaman utama</a>
+          <p class="auth-footnote">Dengan masuk, kamu menyetujui penggunaan data proyek hanya untuk keperluan perencanaan di akun ini.</p>
         </div>
       </section>
     </div>`;
@@ -130,10 +135,10 @@ function applyTab(container: HTMLElement, next: Tab): void {
   const heading = qs('#auth-heading', container);
   const lead = qs('#auth-lead', container);
   const submit = qs('#auth-submit', container);
-  if (heading) heading.textContent = next === 'register' ? 'Buat akun baru' : 'Masuk ke workspace';
+  if (heading) heading.textContent = next === 'register' ? 'Buat akun baru' : 'Masuk ke ruang kerja';
   if (lead) lead.textContent = next === 'register'
-    ? 'Daftar untuk menyimpan proyek dan hasil analisis.'
-    : 'Kelola proyek dan jalankan analisis 4 agen.';
+    ? 'Daftar untuk menyimpan proyek dan hasil perencanaan.'
+    : 'Kelola proyek rumah dan lihat hasil perencanaannya.';
   if (submit) submit.innerHTML = `${icon('i-arrow-right')} ${next === 'register' ? 'Buat akun' : 'Masuk'}`;
   setError(container, '');
 }

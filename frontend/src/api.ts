@@ -143,6 +143,12 @@ export const api = {
   updateProfile: (payload: Partial<User>) => request<User>('/auth/profile', { method: 'PUT', body: payload }),
   changePassword: (payload: { current_password: string; new_password: string; confirm_password: string }) =>
     request<null>('/auth/password', { method: 'POST', body: payload }),
+  uploadAvatar: (file: File) => {
+    const form = new FormData();
+    form.append('avatar', file);
+    return request<User>('/auth/avatar', { method: 'POST', formData: form });
+  },
+  deleteAvatar: () => request<User>('/auth/avatar', { method: 'DELETE' }),
 
   dashboard: () => request<DashboardData>('/dashboard'),
 
