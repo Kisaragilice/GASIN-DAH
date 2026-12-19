@@ -204,12 +204,17 @@ function bindAvatar(container: HTMLElement): void {
 
   remove?.addEventListener('click', async () => {
     show(error, '');
+    // Bersihkan semua elemen <img> avatar sebelum server menghapus berkasnya,
+    // agar tidak ada permintaan gambar yang tertunda lalu menghasilkan 404.
+    const previous = api.getUser();
+    if (previous) refresh({ ...previous, avatar: null, avatar_url: null });
     setBusy(remove, true, 'Menghapus…');
     try {
       const updated = await api.deleteAvatar();
       refresh(updated);
       toast('Foto profil dihapus.', 'success');
     } catch (err) {
+      if (previous) refresh(previous);
       show(error, err instanceof Error ? err.message : 'Gagal menghapus foto profil.');
     } finally {
       setBusy(remove, false);

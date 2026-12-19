@@ -269,6 +269,11 @@ disebut di bagian “Baca Dulu”.
     file di `UPLOAD_DIR/avatars`; profil mengembalikan `avatar`/`avatar_url`.
     UI di Pengaturan (pilih/pratinjau/hapus) dan avatar tampil di chip topbar,
     popover, serta shell (`components/avatar.ts`, `syncShellUser`).
+  - `frontend/nginx.conf` memakai `location ^~ /api/` agar regex aset statis
+    tidak menangkap URL API berakhiran `.png`/`.xlsx` (avatar dan export RAB).
+    Avatar tidak lagi `loading="lazy"` (mencegah 404 saat gambar belum dimuat
+    ketika dihapus) dan UI membersihkan `<img>` avatar sebelum server menghapus
+    berkasnya.
   - Test backend **203/203** (termasuk validasi unggah/saji/hapus avatar);
     frontend `npm run check` lulus; dokumentasi OpenAPI/API_REFERENCE/
     INFERENCE_SERVICE diperbarui.

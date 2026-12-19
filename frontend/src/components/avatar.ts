@@ -20,6 +20,6 @@ export function avatarMarkup(user: User, className = ''): string {
   const src = avatarSrc(user);
   const classes = `avatar${src ? ' has-image' : ''}${className ? ` ${className}` : ''}`;
   return `<span class="${classes}" data-avatar>${src
-    ? `<img src="${escapeHtml(src)}" alt="Foto profil ${escapeHtml(user.name)}" loading="lazy" decoding="async">`
+    ? `<img src="${escapeHtml(src)}" alt="Foto profil ${escapeHtml(user.name)}" decoding="async">`
     : escapeHtml(initials(user.name))}</span>`;
 }
