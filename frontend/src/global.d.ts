@@ -16,6 +16,7 @@ interface GsapStatic {
   to(target: unknown, vars: Record<string, unknown>): { kill(): void };
   from(target: unknown, vars: Record<string, unknown>): { kill(): void };
   fromTo(target: unknown, fromVars: Record<string, unknown>, toVars: Record<string, unknown>): { kill(): void };
+  quickTo(target: unknown, property: string, vars: Record<string, unknown>): (value: number) => void;
   timeline(vars?: Record<string, unknown>): GsapTimeline;
   context(fn: () => void, scope?: Element | null): GsapContext;
   registerPlugin(...plugins: unknown[]): void;

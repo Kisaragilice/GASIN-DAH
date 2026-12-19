@@ -28,7 +28,7 @@ export async function renderLogin(container: HTMLElement, route: RouteInfo): Pro
           <ul class="auth-points">
             <li data-auth-anim>${icon('i-check-circle')} Analisis lahan &amp; zonasi</li>
             <li data-auth-anim>${icon('i-check-circle')} RAB detail, optimasi biaya, dan denah 2D/3D</li>
-            <li data-auth-anim>${icon('i-check-circle')} Approval human-in-the-loop</li>
+            <li data-auth-anim>${icon('i-check-circle')} Kendali dan persetujuan tetap di tangan Anda</li>
           </ul>
         </div>
         <p class="auth-brand-foot">© 2026 Rumah Tumbuh AI · Tech League</p>

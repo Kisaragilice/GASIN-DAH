@@ -65,8 +65,7 @@
 
 @media (max-width: 1180px) {
   .dash-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .land-nav a { padding: 7px 8px; font-size: .78rem; }
-  .land-nav a:nth-child(6) { display: none; }
+  .land-nav a { padding: 7px 7px; font-size: .76rem; }
   .land-agent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .land-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 24px; }
   .land-steps li:nth-child(4) { border-left: 0; padding-left: 0; }
@@ -75,6 +74,30 @@
 @media (max-width: 1024px) {
   .dash-grid { grid-template-columns: 1fr; }
   .land-nav { display: none; }
+  .land-menu-btn { display: inline-grid; }
+  .land-nav.is-open {
+    display: flex;
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 14px;
+    right: 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    margin: 0;
+    padding: 8px;
+    background: rgba(255, 255, 255, .96);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(17, 17, 17, .1);
+    border-radius: 16px;
+    box-shadow: 0 28px 64px -30px rgba(17, 17, 17, .5);
+    max-height: calc(100svh - 100px);
+    overflow-y: auto;
+  }
+  .land-nav.is-open a { padding: 11px 12px; font-size: .86rem; border-radius: 9px; }
+  .land-nav.is-open a::after { display: none; }
+  .land-nav.is-open a:hover { background: rgba(246, 246, 243, .95); }
   .land-hero { grid-template-columns: 1fr; }
   .land-hero-copy { max-width: none; }
   .land-blueprint-wrap { max-width: 560px; }
@@ -88,8 +111,7 @@
 
 @media (max-width: 860px) {
   .land-qa-grid,
-  .land-output-grid,
-  .land-diff { grid-template-columns: 1fr 1fr; }
+  .land-output-grid { grid-template-columns: 1fr 1fr; }
   .land-audit-strip { grid-template-columns: 1fr 1fr; }
   .land-session { display: none; }
 }
@@ -97,47 +119,49 @@
 @media (max-width: 760px) {
   .dash-command { flex-direction: column; align-items: stretch; gap: 14px; }
   .dash-quick { max-width: none; }
-  .land-header { min-height: 60px; gap: 12px; }
+  .land-header { min-height: 60px; gap: 8px; padding: 8px 14px; }
+  .land-header-actions { gap: 6px; }
+  .land-header-actions .btn { height: 36px; padding: 0 11px; font-size: .76rem; border-radius: 9px; }
   .land-facts { grid-template-columns: 1fr 1fr; }
-  .land-hero-actions .btn { flex: 1; min-width: 180px; }
+  .land-hero-actions .btn { flex: 1 1 180px; }
   .land-agent-grid { grid-template-columns: 1fr; }
   .land-steps { grid-template-columns: 1fr; row-gap: 0; }
   .land-steps li { border-left: 0; padding: 13px 0; border-top: 1px solid #2f2f2f; }
   .land-steps li:first-child { border-top: 0; padding-top: 0; }
   .land-qa-grid,
-  .land-output-grid,
-  .land-diff { grid-template-columns: 1fr; }
-  .land-cta { flex-direction: column; align-items: flex-start; }
+  .land-output-grid { grid-template-columns: 1fr; }
+  .land-cta { flex-direction: column; align-items: flex-start; gap: 16px; }
   .land-footer-main { grid-template-columns: 1fr 1fr; }
-  .land-header-actions .btn-ghost { display: none; }
   .land-blueprint-badge { margin-left: 14px; }
   .land-blueprint-foot { padding-right: 4px; }
   /* Scene 3D mobile: tetap mengikuti scroll (pin full-viewport), kartu teks
-     menumpang di bagian bawah dengan latar semi-transparan. */
+     menumpang di bagian bawah dengan latar kaca transparan. */
   .land-scene-sticky {
     grid-template-columns: 1fr;
     align-content: end;
     justify-items: stretch;
     min-height: 100vh;
     min-height: 100svh;
-    padding: 0 12px 16px;
+    height: 100svh;
+    padding: 0 12px 18px;
   }
   .land3d-host { position: absolute; inset: 0; height: auto; min-height: 0; }
   .land-scene-copy {
     grid-column: 1;
     max-width: none;
     margin: 0;
-    padding: 14px 16px;
-    background: rgba(255, 255, 255, .86);
+    padding: 13px 15px;
+    background: rgba(255, 255, 255, .82);
   }
-  .land-scene-stage { min-height: 112px; }
-  .land-scene-stage-item strong { font-size: 1.12rem; }
-  .land-scene-stage-item p { font-size: .8rem; line-height: 1.5; }
+  .land-scene-stage { min-height: 94px; }
+  .land-scene-stage-item strong { font-size: 1.1rem; }
+  .land-scene-stage-item p { font-size: .79rem; line-height: 1.48; }
   .land-scene-hint { margin-top: 8px; font-size: .68rem; }
   /* Mode statis (prefers-reduced-motion): kembali menjadi kartu vertikal. */
   .land-scene-section.is-static .land-scene-sticky {
     align-content: center;
     min-height: auto;
+    height: auto;
     padding-top: 26px;
     padding-bottom: 26px;
   }
@@ -154,25 +178,26 @@
   .dash-rail { grid-template-columns: 1fr; }
   .dash-metric-hint { display: none; }
   .dash-project-side { display: none; }
-  .land-header { padding-left: 14px; padding-right: 14px; }
-  .land-header-actions .btn-primary { padding: 0 11px; font-size: .76rem; }
-  .land-header .brand-text span { display: none; }
-  .land-header .brand-text { font-size: .84rem; }
-  .land-hero { padding-left: 16px; padding-right: 16px; }
-  .land-hero-actions { flex-direction: column; align-items: stretch; }
-  .land-hero-actions .btn { width: 100%; }
+  .land-header { padding-left: 12px; padding-right: 12px; gap: 6px; }
+  .land-header .brand-text { display: none; }
+  .land-header .brand-logo { width: 36px; height: 36px; }
+  .land-header-actions .btn { padding: 0 10px; font-size: .74rem; }
+  .land-hero { padding: 26px 16px 36px; }
+  .land-hero-actions { flex-direction: column; align-items: stretch; gap: 10px; }
+  .land-hero-actions .btn { width: 100%; flex: 0 0 auto; min-width: 0; height: 46px; }
   .land-facts dt { font-size: 1.15rem; }
+  .land-facts dd { font-size: .64rem; letter-spacing: .03em; }
   .land-section { padding-left: 16px; padding-right: 16px; }
   .land-cta { margin-left: 16px; margin-right: 16px; padding: 22px 18px; }
   .land-cta-actions { flex-direction: column; width: 100%; }
-  .land-cta-actions .btn { width: 100%; }
+  .land-cta-actions .btn { width: 100%; flex: none; height: 46px; }
   .land-footer-main { grid-template-columns: 1fr; }
-  .land-header .brand-logo { width: 34px; height: 34px; }
   .land-audit-strip { grid-template-columns: 1fr; }
+  .land-nav.is-open { left: 10px; right: 10px; }
 }
 
 @media (max-width: 400px) {
-  .land-header .brand-text { display: none; }
   .land-blueprint { padding: 16px; }
   .land-chain-state { display: none; }
+  .land-header-actions .btn-primary .icon { display: none; }
 }

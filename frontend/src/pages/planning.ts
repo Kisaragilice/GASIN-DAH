@@ -74,7 +74,7 @@ async function renderBody(container: HTMLElement, route: RouteInfo): Promise<voi
         ${building.notes ? `<p class="muted">Catatan: ${escapeHtml(String(building.notes))}</p>` : ''}
         <dl class="fact-list two-col">
           <div><dt>Kelayakan</dt><dd>${escapeHtml(String(feasibility.status ?? 'Belum dianalisis'))}</dd></div>
-          <div><dt>KDB</dt><dd>${feasibility.kdb ? percent(Number(feasibility.kdb) * 100, 1) : '—'}</dd></div>
+          <div><dt>Batas luas bangunan</dt><dd>${feasibility.kdb ? percent(Number(feasibility.kdb) * 100, 1) : '—'}</dd></div>
         </dl>
       </section>
 

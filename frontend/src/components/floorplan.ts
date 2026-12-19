@@ -227,7 +227,7 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
         <div><dt>Total luas ruang</dt><dd>${formatNumber(totalRoomArea, 1)} m²${over ? ` <span class="pill tone-warning">${formatNumber(totalRoomArea - footprint, 1)} m² melebihi tapak</span>` : ''}</dd></div>
         <div><dt>Status</dt><dd>${floor.is_custom ? '<span class="pill tone-success">Terkustomisasi</span>' : '<span class="pill tone-neutral">Hasil generate</span>'}</dd></div>
       </dl>
-      <p class="muted small">Luas ruang dihitung dari kotak yang digambar. Tapak bangunan sudah memperhitungkan KDB, jadi luas tapak ini yang dipakai sebagai acuan denah.</p>`;
+      <p class="muted small">Luas ruang dihitung dari kotak yang digambar. Tapak bangunan sudah memperhitungkan batas luas bangunan, jadi luas tapak ini yang dipakai sebagai acuan denah.</p>`;
 
     const used = new Set(floor.rooms.map((room) => room.category || 'other'));
     legend.innerHTML = `<strong>Legenda</strong><div class="fp-legend-grid">${CATEGORY_ORDER.filter((category) => used.has(category)).map((category) => {

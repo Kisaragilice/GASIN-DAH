@@ -218,6 +218,24 @@ disebut di bagian “Baca Dulu”.
      `IDLE_UNLOAD_SECONDS` (300 s) dan memuat ulang otomatis; status `/health`
      `idle` dianggap sehat oleh healthcheck compose dan backend.
   Test backend **202/202**; E2E 12/12 (3 berkas) di 1440/768/390 px.
+- **Iterasi 19 Des 2026 — landing publik & mobile**:
+  1. Bahasa awam di landing: "Dasar Perhitungan", label zonasi (batas luas
+     bangunan, total luas lantai, area taman & resapan, jarak bebas), manfaat
+     agen menggantikan nama tool, "Kendali di Tangan Anda", dan "Riwayat
+     Persetujuan"; label KDB di halaman proyek/perencanaan/denah ikut
+     diganti, teks teknis berulang di footer dihapus.
+  2. Nav header landing kini memakai delegasi klik anchor yang aman terhadap
+     section pin ScrollTrigger: `preventDefault`, hash via `history.pushState`,
+     scroll ke section dengan offset header (langsung saat reduced motion).
+  3. Mobile ≤1024 px: menu hamburger dengan panel kaca transparan, tautan
+     "Masuk" tetap tampil di header, problem strip dibungkus agar teks tidak
+     terpecah kolom, tombol hero/CTA full-width; diuji 390 px tanpa overflow.
+  4. Animasi tambahan: progress bar scroll header, header berubah saat
+     di-scroll, reveal berstagger, parallax, tilt kartu (desktop, pointer
+     halus), counter, ambient glow; semua hanya transform/opacity dan
+     menghormati `prefers-reduced-motion`.
+  Frontend `npm run check` lulus; backend test 202/202; verifikasi browser
+  Playwright 1440/768/390 px tanpa error console dan tanpa overflow horizontal.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan

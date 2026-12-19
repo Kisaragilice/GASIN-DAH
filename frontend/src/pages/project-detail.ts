@@ -192,7 +192,7 @@ function overviewTab(project: ProjectDetail, analysis: Analysis | null): string 
       <div class="panel-head"><div><h2>Status perencanaan</h2><p>Kelayakan dan keputusan.</p></div></div>
       <dl class="fact-list">
         <div><dt>Kelayakan</dt><dd>${escapeHtml(String(feasibility.status ?? 'Belum dianalisis'))}</dd></div>
-        <div><dt>KDB</dt><dd>${feasibility.kdb ? percent(Number(feasibility.kdb) * 100, 1) : '—'}</dd></div>
+        <div><dt>Batas luas bangunan</dt><dd>${feasibility.kdb ? percent(Number(feasibility.kdb) * 100, 1) : '—'}</dd></div>
         <div><dt>Approval tertunda</dt><dd>${pending.length} keputusan</dd></div>
         <div><dt>Analisis terakhir</dt><dd>${analysis ? `#${analysis.id} · ${shortDate(analysis.completed_at || analysis.created_at)}` : '—'}</dd></div>
       </dl>
@@ -240,7 +240,7 @@ function planningTab(project: ProjectDetail, analysis: Analysis | null): string 
       ${building.notes ? `<p class="muted">Catatan: ${escapeHtml(String(building.notes))}</p>` : ''}
       <dl class="fact-list">
         <div><dt>Status kelayakan</dt><dd>${escapeHtml(String(feasibility.status ?? 'Belum dianalisis'))}</dd></div>
-        <div><dt>KDB</dt><dd>${feasibility.kdb ? percent(Number(feasibility.kdb) * 100, 1) : '—'}</dd></div>
+        <div><dt>Batas luas bangunan</dt><dd>${feasibility.kdb ? percent(Number(feasibility.kdb) * 100, 1) : '—'}</dd></div>
       </dl>
     </section>
 
@@ -548,7 +548,7 @@ function aiTab(analysis: Analysis | null): string {
     </section>
 
     <section class="card panel" data-anim>
-      <div class="panel-head"><div><h2>Jejak audit keputusan</h2><p>${analysis.audit_trail?.length ?? 0} peristiwa tercatat.</p></div></div>
+      <div class="panel-head"><div><h2>Riwayat Persetujuan</h2><p>${analysis.audit_trail?.length ?? 0} peristiwa tercatat.</p></div></div>
       ${analysis.audit_trail?.length ? `<ul class="bullet-list">${analysis.audit_trail.slice().reverse().map((event) => {
         const payload = event.payload || {};
         const impact = typeof payload.option_impact === 'string' ? payload.option_impact : '';

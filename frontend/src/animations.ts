@@ -257,6 +257,8 @@ export function animateLanding(view: HTMLElement): void {
     const blueprint = qs<HTMLElement>('.land-blueprint', view);
     const chainNodes = qsa<HTMLElement>('[data-chain="node"]', view);
     const gate = qs<HTMLElement>('[data-chain="gate"]', view);
+    const progressBar = qs<HTMLElement>('[data-land-progress]', view);
+    const header = qs<HTMLElement>('[data-land-header]', view);
 
     if (eyebrow) heroTimeline.from(eyebrow, { opacity: 0, y: 12, duration: 0.4 });
     if (lines.length) {
@@ -288,6 +290,27 @@ export function animateLanding(view: HTMLElement): void {
     }
     if (gate) heroTimeline.from(gate, { opacity: 0, y: 10, duration: 0.4 }, '-=0.2');
 
+    // Garis progres scroll di header + status header saat halaman digulir.
+    if (progressBar && triggers) {
+      engine.fromTo(progressBar, { scaleX: 0 }, {
+        scaleX: 1,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: view,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: 0.3,
+        },
+      });
+    }
+    if (header && triggers) {
+      triggers.create({
+        start: 'top -12',
+        end: 99999,
+        toggleClass: { targets: header, className: 'is-scrolled' },
+      });
+    }
+
     // Reveal per kelompok agar stagger hanya berlaku di dalam satu grid/section.
     if (triggers) {
       const groups = new Map<Element, HTMLElement[]>();
@@ -304,9 +327,10 @@ export function animateLanding(view: HTMLElement): void {
         engine.from(elements, {
           opacity: 0,
           y: mobile ? 16 : 26,
-          duration: mobile ? 0.45 : 0.6,
-          stagger: mobile ? 0.04 : 0.075,
-          ease: 'power2.out',
+          scale: mobile ? 1 : 0.985,
+          duration: mobile ? 0.45 : 0.62,
+          stagger: mobile ? 0.045 : 0.08,
+          ease: 'power3.out',
           scrollTrigger: {
             trigger,
             start: mobile ? 'top 92%' : 'top 88%',
@@ -328,6 +352,44 @@ export function animateLanding(view: HTMLElement): void {
           },
         });
       }
+      if (!mobile) {
+        qsa<HTMLElement>('[data-parallax="float"]', view).forEach((element) => {
+          engine.to(element, {
+            yPercent: -5,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: element,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.7,
+            },
+          });
+        });
+      }
+    }
+
+    // Interaksi tilt kartu (hanya perangkat dengan hover + pointer halus).
+    if (!mobile && typeof engine.quickTo === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      qsa<HTMLElement>('[data-tilt]', view).forEach((card) => {
+        engine.set(card, { transformPerspective: 900 });
+        const rotateX = engine.quickTo(card, 'rotationX', { duration: 0.45, ease: 'power2.out' });
+        const rotateY = engine.quickTo(card, 'rotationY', { duration: 0.45, ease: 'power2.out' });
+        const lift = engine.quickTo(card, 'y', { duration: 0.35, ease: 'power2.out' });
+        card.addEventListener('pointermove', (event) => {
+          const rect = card.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const px = (event.clientX - rect.left) / rect.width - 0.5;
+          const py = (event.clientY - rect.top) / rect.height - 0.5;
+          rotateY(px * 5);
+          rotateX(-py * 4);
+          lift(-4);
+        });
+        card.addEventListener('pointerleave', () => {
+          rotateX(0);
+          rotateY(0);
+          lift(0);
+        });
+      });
     }
   }, view);
 
