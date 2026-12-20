@@ -103,7 +103,37 @@ export class LLMClient {
       const text = await response.text();
       let body = null;
       try { body = text ? JSON.parse(text) : null; } catch { body = null; }
-      if (!response.ok || !body) {
+      // llama.cpp (Vulkan) membalas 503 "Loading model" saat model sedang
+      // tidur (VRAM dilepas setelah `--sleep-idle-seconds`) atau dimuat ulang.
+      // Service tetap sehat dan permintaan berikutnya memicu muat ulang.
+      const loading = response.status === 503 && /loading model|sleeping|unloaded/i.test(text || '');
+      if (!response.ok && !loading) {
+        return { reachable: false, available: false, error: `Health inference HTTP ${response.status}` };
+      }
+      if (loading) {
+        return {
+          reachable: true,
+          available: true,
+          status: 'idle',
+          sleeping: true,
+          note: 'Model sedang tidur (VRAM dilepas); permintaan berikutnya memuat ulang otomatis.',
+          model: null,
+          loaded_at: null,
+          load_seconds: null,
+          requests: null,
+          errors: null,
+          last_error: null,
+          max_new_tokens: null,
+          max_prompt_tokens: null,
+          cuda: null,
+          device: null,
+          gpu: null,
+          system: null,
+          queue: null,
+          idle: true,
+        };
+      }
+      if (!body) {
         return { reachable: false, available: false, error: `Health inference HTTP ${response.status}` };
       }
       return {
@@ -111,7 +141,7 @@ export class LLMClient {
         // `idle` = service sehat, model sengaja dilepas dari VRAM setelah tidak
         // dipakai. Permintaan berikutnya memicu muat ulang otomatis, jadi ini
         // tetap "tersedia" (bukan mati) dan wajib dibedakan di UI.
-        available: body.status === 'ready' || body.status === 'idle',
+        available: body.status === 'ready' || body.status === 'idle' || body.status === 'ok',
         status: body.status ?? 'unknown',
         model: body.model ?? null,
         loaded_at: body.loaded_at ?? null,
@@ -127,6 +157,7 @@ export class LLMClient {
         system: body.system ?? null,
         queue: body.queue ?? null,
         idle: body.idle ?? null,
+        sleeping: body.status === 'idle',
       };
     } catch (error) {
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';

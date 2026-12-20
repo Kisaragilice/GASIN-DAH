@@ -1,0 +1,24 @@
+# Unit systemd opsional untuk watchdog GPU RX 580.
+#
+# Pasang (root):
+#   sudo cp inference/gpu-recover.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now gpu-recover.service
+#
+# Sesuaikan path bila repo berada di lokasi lain. Skrip hanya me-restart
+# kontainer inference proyek ini; tidak menyentuh kontainer proyek lain.
+[Unit]
+Description=Pemulihan otomatis GPU inference Rumah Tumbuh AI (RX 580 / PCIe)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=GGUF_MODEL_DIR=/home/server/models/gasin-dah
+ExecStart=/home/server/homelab/GASIN-DAH/inference/recover-gpu.sh --watch
+Restart=always
+RestartSec=15
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

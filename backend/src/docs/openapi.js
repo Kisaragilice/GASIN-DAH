@@ -543,6 +543,23 @@ export const openapi = {
         responses: { 200: { description: 'Daftar pengguna' }, 403: { description: 'Hanya admin' } },
       },
     },
+    '/api/admin/users/{id}': {
+      delete: {
+        tags: ['Admin'],
+        summary: 'Hapus akun pengguna beserta proyek, analisis, dan berkasnya (khusus admin)',
+        description: 'Admin tidak dapat menghapus akun sendiri; administrator terakhir dilindungi. '
+          + 'Avatar dan berkas unggahan dihapus dari disk. Permintaan AI yang masih antre untuk '
+          + 'pengguna tersebut dibatalkan dan dicatat sebagai info.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: '{ id, email, deleted_projects, deleted_files }' },
+          403: { description: 'Hanya admin' },
+          404: { description: 'USER_NOT_FOUND' },
+          422: { description: 'CANNOT_DELETE_SELF / LAST_ADMIN / id tidak valid' },
+        },
+      },
+    },
     '/api/admin/logs': {
       get: {
         tags: ['Admin'],

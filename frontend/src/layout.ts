@@ -175,7 +175,7 @@ async function refreshQuota(): Promise<void> {
   }
   try {
     const usage = await api.aiUsage();
-    updateAiQuotaCard(usage.quota);
+    updateAiQuotaCard(usage.quota, usage.queue.mine);
   } catch {
     // Kuota AI mungkin gagal dimuat; biarkan teks default.
   }
@@ -183,15 +183,18 @@ async function refreshQuota(): Promise<void> {
 
 export function updateAiQuotaCard(quota: {
   used: number; limit: number; remaining: number | null; unlimited: boolean;
-}): void {
+}, mine?: { active: number; pending: number; position: number | null }): void {
   const text = qs('#quota-text');
   const fill = qs('#quota-fill');
+  const queueNote = mine && (mine.active > 0 || mine.pending > 0)
+    ? ` · ${mine.active > 0 ? '1 berjalan' : `${mine.pending} antre${mine.position ? ` #${mine.position}` : ''}`}`
+    : '';
   if (quota.unlimited) {
-    if (text) text.textContent = `${quota.used} permintaan AI · tanpa batas`;
+    if (text) text.textContent = `${quota.used} permintaan AI · tanpa batas${queueNote}`;
     if (fill) fill.style.width = '100%';
     return;
   }
-  if (text) text.textContent = `${quota.used}/${quota.limit} permintaan AI hari ini`;
+  if (text) text.textContent = `${quota.used}/${quota.limit} permintaan AI hari ini${queueNote}`;
   if (fill) fill.style.width = `${Math.min(100, Math.round((quota.used / Math.max(1, quota.limit)) * 100))}%`;
 }
 

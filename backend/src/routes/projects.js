@@ -290,6 +290,17 @@ function queuedAnalysis(req, project, created, mode) {
   });
 }
 
+/** Tangani kegagalan analisis latar belakang tanpa mencatat error palsu. */
+function reportAnalysisFailure(created, error, label = 'analysis') {
+  if (error?.code === 'ANALYSIS_CANCELLED') return;
+  console.error(`[${label}]`, created.id, error.message);
+  try {
+    getDb().prepare(
+      `UPDATE analysis_results SET status = 'failed', error = ?, completed_at = datetime('now') WHERE id = ?`
+    ).run(error.message, created.id);
+  } catch { /* abaikan */ }
+}
+
 router.post('/:id/analyze', wrap(async (req, res) => {
   const project = getOwnedProject(req);
   const input = validate(analyzeSchema, req.body || {});
@@ -302,14 +313,7 @@ router.post('/:id/analyze', wrap(async (req, res) => {
   }
 
   queuedAnalysis(req, project, created, input.mode)
-    .catch((error) => {
-      console.error('[analysis]', created.id, error.message);
-      try {
-        getDb().prepare(
-          `UPDATE analysis_results SET status = 'failed', error = ?, completed_at = datetime('now') WHERE id = ?`
-        ).run(error.message, created.id);
-      } catch { /* abaikan */ }
-    });
+    .catch((error) => reportAnalysisFailure(created, error, 'analysis'));
 
   return ok(res, {
     analysis_id: created.id,
@@ -337,14 +341,7 @@ router.post('/:id/analysis/re-run', wrap(async (req, res) => {
   }
 
   queuedAnalysis(req, project, created, input.mode)
-    .catch((error) => {
-      console.error('[analysis re-run]', created.id, error.message);
-      try {
-        getDb().prepare(
-          `UPDATE analysis_results SET status = 'failed', error = ?, completed_at = datetime('now') WHERE id = ?`
-        ).run(error.message, created.id);
-      } catch { /* abaikan */ }
-    });
+    .catch((error) => reportAnalysisFailure(created, error, 'analysis re-run'));
 
   return ok(res, {
     analysis_id: created.id,

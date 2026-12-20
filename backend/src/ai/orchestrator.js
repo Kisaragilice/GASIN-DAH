@@ -407,13 +407,36 @@ function buildSummary({ project, cost, optimization, qa, approvals, documents = 
 /* Orchestration                                                       */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Proyek/analisis dihapus saat permintaan masih menunggu di antrean.
+ * Bukan kegagalan sistem: antrean menandai `cancelled` dan tidak menulis log
+ * error (lihat `AiQueue.start`).
+ */
+export class AnalysisCancelledError extends Error {
+  constructor(message = 'Analisis dibatalkan karena proyek atau analisis sudah dihapus.') {
+    super(message);
+    this.name = 'AnalysisCancelledError';
+    this.code = 'ANALYSIS_CANCELLED';
+    this.status = 409;
+  }
+}
+
+function assertAnalysisActive(db, analysisId, projectId) {
+  const row = db.prepare(
+    `SELECT a.id FROM analysis_results a
+     JOIN projects p ON p.id = a.project_id
+     WHERE a.id = ? AND p.id = ?`
+  ).get(analysisId, projectId);
+  if (!row) throw new AnalysisCancelledError();
+}
+
 export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = defaultLLM }) {
   const db = getDb();
   const analysis = db.prepare('SELECT * FROM analysis_results WHERE id = ?').get(analysisId);
-  if (!analysis) throw new Error('Analisis tidak ditemukan');
+  if (!analysis) throw new AnalysisCancelledError();
 
   const project = parseProject(db.prepare('SELECT * FROM projects WHERE id = ?').get(analysis.project_id));
-  if (!project) throw new Error('Proyek tidak ditemukan');
+  if (!project) throw new AnalysisCancelledError('Analisis dibatalkan karena proyek sudah dihapus.');
 
   const runMode = mode || analysis.mode || config.ai.mode;
   const deadline = Date.now() + (config.ai.analysisBudgetMs || 30000);
@@ -465,6 +488,9 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
     for (let index = 0; index < AGENTS.length; index += 1) {
       const agent = AGENTS[index];
       const progress = 5 + Math.round((index / AGENTS.length) * 80);
+      // Cek ulang sebelum menulis baris turunan: proyek bisa dihapus saat
+      // agen sebelumnya menunggu narasi LLM.
+      assertAnalysisActive(db, analysisId, project.id);
 
       const execution = db.prepare(
         `INSERT INTO agent_executions (analysis_id, project_id, agent_name, agent_label, status, progress, mode)
@@ -555,6 +581,9 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
       );
     }
 
+    // Penghapusan bisa terjadi saat agen terakhir menunggu narasi LLM.
+    assertAnalysisActive(db, analysisId, project.id);
+
     const house = ctx.facts.house || {};
     const cost = ctx.facts.cost || {};
     const optimization = ctx.facts.optimization || {};
@@ -618,9 +647,18 @@ export async function runAnalysis({ analysisId, mode = config.ai.mode, llm = def
 
     return getAnalysisDetail(analysisId);
   } catch (error) {
-    db.prepare(`UPDATE analysis_results SET status = 'failed', error = ?, progress = 100 WHERE id = ?`)
-      .run(error.message, analysisId);
-    db.prepare(`UPDATE projects SET status = 'failed', updated_at = datetime('now') WHERE id = ?`).run(project.id);
+    // Jika proyek/analisis sudah dihapus (khususnya pembatalan yang disengaja),
+    // jangan menulis ke baris yang sudah tidak ada dan jangan mencatat error
+    // palsu. Pemeriksaan keberadaan juga mencegah FOREIGN KEY constraint failed.
+    const analysisExists = db.prepare('SELECT id FROM analysis_results WHERE id = ?').get(analysisId);
+    if (analysisExists) {
+      db.prepare(`UPDATE analysis_results SET status = 'failed', error = ?, progress = 100 WHERE id = ?`)
+        .run(error.message, analysisId);
+    }
+    const projectExists = db.prepare('SELECT id FROM projects WHERE id = ?').get(project.id);
+    if (projectExists) {
+      db.prepare(`UPDATE projects SET status = 'failed', updated_at = datetime('now') WHERE id = ?`).run(project.id);
+    }
     throw error;
   }
 }

@@ -96,17 +96,27 @@ export async function renderProjectNew(container: HTMLElement, route: RouteInfo)
 
     <div id="wizard-host" aria-live="polite"></div>`;
 
+  const promptTextarea = qs<HTMLTextAreaElement>('#prompt-text', container);
+  const autoGrowPrompt = (): void => {
+    if (!promptTextarea) return;
+    promptTextarea.style.height = 'auto';
+    const maxHeight = Math.min(180, Math.round(window.innerHeight * 0.4));
+    promptTextarea.style.height = `${Math.min(promptTextarea.scrollHeight, maxHeight)}px`;
+  };
+
   qs<HTMLFormElement>('#prompt-form', container)?.addEventListener('submit', (event) => {
     event.preventDefault();
     void generate(container);
   });
+  promptTextarea?.addEventListener('input', autoGrowPrompt);
   qsa<HTMLButtonElement>('[data-example]', container).forEach((button) => {
     button.addEventListener('click', () => {
-      const textarea = qs<HTMLTextAreaElement>('#prompt-text', container);
-      if (textarea) textarea.value = button.dataset.example ?? '';
-      textarea?.focus();
+      if (promptTextarea) promptTextarea.value = button.dataset.example ?? '';
+      autoGrowPrompt();
+      promptTextarea?.focus();
     });
   });
+  autoGrowPrompt();
 
   onRouteCleanup(() => { step = 0; form = null; });
 

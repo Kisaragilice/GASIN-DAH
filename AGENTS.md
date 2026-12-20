@@ -278,6 +278,41 @@ disebut di bagian “Baca Dulu”.
     frontend `npm run check` lulus; dokumentasi OpenAPI/API_REFERENCE/
     INFERENCE_SERVICE diperbarui.
 
+- **Iterasi 20 Des 2026 — 5 perbaikan + 2 fitur**:
+  1. *RX 580 jatuh dari bus PCI*: `inference/recover-gpu.sh` (root) melepas
+     GPU+audio dari bus, rescan, reload `amdgpu` bila perlu, lalu restart
+     kontainer Vulkan; `--watch` memantau `/health` dan memulihkan otomatis;
+     unit `inference/gpu-recover.service` disertakan (pasang manual dengan
+     root). Tidak menyentuh kontainer proyek lain.
+  2. *Idle VRAM Vulkan*: `inference/docker-compose.vulkan.yml` memakai
+     `--sleep-idle-seconds ${LLAMA_SLEEP_IDLE_SECONDS:-300}`; terukur VRAM
+     turun ±3,3 GB → ±17 MB setelah idle dan pulih saat chat berikutnya.
+     `/health` tetap `ok` saat tidur; 503 "Loading model" juga dianggap
+     sehat (`idle`) oleh healthcheck dan `LLMClient.inferenceHealth()`.
+  3. *Kolom prompt*: textarea prompt proyek baru tidak bisa ditarik ke samping
+     (`resize:none`), tinggi tumbuh otomatis maks 180 px/40vh dengan scroll
+     internal, ikon di atas, dan form menumpuk penuh di mobile; prompt
+     dashboard juga wrap penuh di mobile.
+  4. *Tab detail proyek mobile (≤760 px)*: tab horizontal diganti tombol
+     dropdown/hamburger (`#tabs-toggle`, `aria-expanded`) berisi semua tab;
+     menutup saat klik luar/Escape/fokus pindah tab; desktop tak berubah.
+  5. *Error log palsu di monitoring*: analisis yang proyek/analisisnya sudah
+     dihapus saat antrean dibatalkan (`ANALYSIS_CANCELLED`, status
+     `ai_usage=cancelled`, log `info`) tanpa menulis baris turunan yang
+     memicu `FOREIGN KEY constraint failed`.
+  6. *Antrean AI per pengguna*: `AiQueue.stats()` menyertakan
+     `user_name`/`user_email`, posisi pending, `by_user`, dan `totals.cancelled`;
+     `/api/ai/usage` menambah `queue.mine` (posisi pengguna sendiri, tanpa
+     identitas lain); dashboard admin menampilkan tabel antrean menunggu,
+     ringkasan per pengguna, kolom antrean/sisa kuota di tabel penggunaan &
+     daftar pengguna. Sidebar menampilkan status antrean milik sendiri.
+  7. *Admin hapus akun*: `DELETE /api/admin/users/:id` (adminOnly) menghapus
+     akun + proyek/analisis/notifikasi (cascade), berkas proyek & avatar di
+     disk, menolak hapus diri sendiri (`CANNOT_DELETE_SELF`) dan admin
+     terakhir (`LAST_ADMIN`), mencatat log `info` kategori `admin`. UI daftar
+     pengguna punya tombol Hapus + dialog konfirmasi ketik email.
+  Test backend **208/208** (5 test baru `tests/iterasi20.test.js`); frontend
+  `npm run check` lulus; diverifikasi browser Playwright 1440/768/390 px.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan

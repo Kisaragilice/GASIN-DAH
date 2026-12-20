@@ -1,12 +1,15 @@
+import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import { Router } from 'express';
-import { getDb } from '../db.js';
+import { getDb, transaction } from '../db.js';
 import { ApiError, ok, parseJson, wrap } from '../http.js';
 import { authRequired, adminOnly } from '../middleware/auth.js';
 import { config } from '../config.js';
 import { LLMClient } from '../ai/llm.js';
-import { getAiQueue } from '../ai/queue.js';
+import { getAiQueue, quotaLimitForRole } from '../ai/queue.js';
 import { getKnowledgeEngine } from '../knowledge/retrieve.js';
+import { logSystem } from '../logger.js';
 
 /**
  * Tahap 3 — dashboard monitoring administrator.
@@ -66,7 +69,9 @@ function serverStatus() {
   };
 }
 
-function usagePerUser(db) {
+function usagePerUser(db, queue = null) {
+  const queueStats = queue || getAiQueue().stats();
+  const queued = new Map((queueStats.by_user || []).map((row) => [row.user_id, row]));
   return db.prepare(
     `SELECT u.id AS user_id, u.name, u.email, u.role,
             COUNT(x.id) AS used_today,
@@ -80,7 +85,21 @@ function usagePerUser(db) {
        ON x.user_id = u.id AND x.status != 'cancelled' AND date(x.queued_at) = date('now')
      GROUP BY u.id
      ORDER BY used_today DESC, u.id ASC`
-  ).all();
+  ).all().map((row) => {
+    const limit = quotaLimitForRole(row.role);
+    const live = queued.get(row.user_id) || null;
+    return {
+      ...row,
+      quota_limit: limit,
+      quota_unlimited: limit === 0,
+      quota_remaining: limit === 0 ? null : Math.max(0, limit - Number(row.used_today || 0)),
+      queue_active: live?.active ?? 0,
+      queue_pending: live?.pending ?? 0,
+      queue_position: live?.current?.position ?? null,
+      queue_kind: live?.current?.kind ?? null,
+      queue_label: live?.current?.label ?? null,
+    };
+  });
 }
 
 function recentUsage(db, limit = 20) {
@@ -161,7 +180,7 @@ router.get('/overview', wrap(async (req, res) => {
     },
     queue,
     recent_requests: recentUsage(db, 20),
-    usage_per_user: usagePerUser(db),
+    usage_per_user: usagePerUser(db, queue),
     recent_errors: logs(db, { level: 'error', limit: 20 }).items,
     recent_activity: logs(db, { limit: 30 }).items,
   }, 'Ringkasan monitoring admin');
@@ -208,7 +227,106 @@ router.get('/users', wrap(async (req, res) => {
             (SELECT MAX(x.queued_at) FROM ai_usage x WHERE x.user_id = u.id) AS last_ai_at
      FROM users u ORDER BY u.role DESC, u.id ASC`
   ).all();
-  return ok(res, rows.map((row) => ({ ...row, is_verified: Boolean(row.is_verified) })), 'Daftar pengguna (admin)');
+  const queue = getAiQueue().stats();
+  const queued = new Map((queue.by_user || []).map((row) => [row.user_id, row]));
+  return ok(res, rows.map((row) => {
+    const live = queued.get(row.id) || null;
+    const limit = quotaLimitForRole(row.role);
+    return {
+      ...row,
+      is_verified: Boolean(row.is_verified),
+      quota_limit: limit,
+      quota_remaining: limit === 0 ? null : Math.max(0, limit - Number(row.ai_requests_today || 0)),
+      queue_active: live?.active ?? 0,
+      queue_pending: live?.pending ?? 0,
+    };
+  }), 'Daftar pengguna (admin)');
+}));
+
+/**
+ * Hapus akun pengguna beserta data turunannya.
+ *
+ * Pengaman:
+ * - admin tidak dapat menghapus akunnya sendiri (mencegah kehilangan akses);
+ * - admin terakhir tidak dapat dihapus;
+ * - baris turunan (proyek, analisis, approval, notifikasi, dsb.) mengikuti
+ *   `ON DELETE CASCADE`/`SET NULL`; berkas unggahan & avatar dihapus fisik
+ *   setelah transaksi berhasil.
+ * Antrean AI yang masih menunggu untuk pengguna ini akan berhenti sendiri dan
+ * tercatat `cancelled` (lihat AnalysisCancelledError di orchestrator).
+ */
+router.delete('/users/:id', wrap(async (req, res) => {
+  const db = getDb();
+  const targetId = Number(req.params.id);
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    throw new ApiError(422, 'VALIDATION_ERROR', 'ID pengguna tidak valid');
+  }
+  const target = db.prepare('SELECT id, name, email, role, avatar FROM users WHERE id = ?').get(targetId);
+  if (!target) throw new ApiError(404, 'USER_NOT_FOUND', 'Pengguna tidak ditemukan');
+  if (target.id === req.user.id) {
+    throw new ApiError(422, 'CANNOT_DELETE_SELF', 'Anda tidak dapat menghapus akun sendiri');
+  }
+  if (target.role === 'admin') {
+    const adminCount = Number(db.prepare(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`).get().n);
+    if (adminCount <= 1) {
+      throw new ApiError(422, 'LAST_ADMIN', 'Administrator terakhir tidak dapat dihapus');
+    }
+  }
+
+  const projects = db.prepare('SELECT id FROM projects WHERE user_id = ?').all(targetId);
+  const files = db.prepare(
+    `SELECT f.file_path FROM project_files f
+     JOIN projects p ON p.id = f.project_id
+     WHERE p.user_id = ?`
+  ).all(targetId);
+
+  transaction((database) => {
+    database.prepare('DELETE FROM users WHERE id = ?').run(targetId);
+  });
+
+  const uploadRoot = path.resolve(config.uploadDir);
+  let removedFiles = 0;
+  for (const file of files) {
+    try {
+      const absolute = path.resolve(uploadRoot, file.file_path || '');
+      const relative = path.relative(uploadRoot, absolute);
+      if (relative.startsWith('..') || path.isAbsolute(relative) || relative === '') continue;
+      if (fs.existsSync(absolute)) {
+        fs.unlinkSync(absolute);
+        removedFiles += 1;
+      }
+    } catch { /* berkas mungkin sudah tidak ada */ }
+  }
+  if (target.avatar) {
+    try {
+      const avatarDir = path.join(uploadRoot, 'avatars');
+      const safe = path.basename(String(target.avatar));
+      const absolute = path.join(avatarDir, safe);
+      if (path.dirname(absolute) === avatarDir && fs.existsSync(absolute)) {
+        fs.unlinkSync(absolute);
+        removedFiles += 1;
+      }
+    } catch { /* abaikan */ }
+  }
+
+  logSystem('info', 'admin', `Akun ${target.email} dihapus oleh admin #${req.user.id}`, {
+    userId: req.user.id,
+    requestId: req.requestId || null,
+    meta: {
+      deleted_user_id: target.id,
+      deleted_email: target.email,
+      deleted_role: target.role,
+      projects: projects.length,
+      files: removedFiles,
+    },
+  });
+
+  return ok(res, {
+    id: target.id,
+    email: target.email,
+    deleted_projects: projects.length,
+    deleted_files: removedFiles,
+  }, 'Akun pengguna dihapus');
 }));
 
 router.get('/logs', wrap(async (req, res) => {

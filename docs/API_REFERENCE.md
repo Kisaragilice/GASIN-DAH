@@ -270,7 +270,8 @@ mengembalikan `503 KNOWLEDGE_NOT_READY`.
 | --- | --- | --- |
 | GET | `/api/ai/usage` | Kuota AI harian pengguna, status antrean agregat, riwayat permintaan sendiri |
 | GET | `/api/admin/overview` | Monitoring server, DB, model/inference, GPU/VRAM/RAM (bila tersedia), antrean, penggunaan, log (admin) |
-| GET | `/api/admin/users` | Daftar pengguna + pemakaian AI (admin) |
+| GET | `/api/admin/users` | Daftar pengguna + pemakaian AI, sisa kuota, dan antrean aktif/menunggu per pengguna (admin) |
+| DELETE | `/api/admin/users/:id` | (admin) Hapus akun + proyek/analisis/notifikasi/berkas/avatar. `422 CANNOT_DELETE_SELF`/`LAST_ADMIN`; pengguna biasa `403`; log aktivitas `admin` dicatat |
 | GET | `/api/admin/logs?level=&category=&limit=&offset=` | Log sistem/aktivitas/error (admin) |
 
 Permintaan AI (orchestrator, specialist, knowledge/ask, analyze) melewati

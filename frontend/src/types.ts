@@ -601,7 +601,19 @@ export interface AiUsageRecord {
 
 export interface AiUsageResponse {
   quota: AiQuota;
-  queue: { active: number; pending: number; max_pending: number; concurrency: number };
+  queue: {
+    active: number;
+    pending: number;
+    max_pending: number;
+    concurrency: number;
+    mine?: {
+      active: number;
+      pending: number;
+      position: number | null;
+      waiting_ms: number | null;
+      items: Array<{ position: number; kind: string; waiting_ms: number }>;
+    };
+  };
   recent: AiUsageRecord[];
 }
 
@@ -697,6 +709,8 @@ export interface AdminOverview {
     active_requests: Array<{
       id: number;
       user_id: number;
+      user_name?: string | null;
+      user_email?: string | null;
       role: string;
       kind: string;
       label: string | null;
@@ -706,12 +720,28 @@ export interface AdminOverview {
     }>;
     pending_summary: Array<{
       id: number | null;
+      position: number;
       user_id: number;
+      user_name?: string | null;
+      user_email?: string | null;
       role: string;
       kind: string;
+      label: string | null;
+      project_id: number | null;
       waiting_ms: number;
     }>;
-    totals: { completed: number; failed: number; rejected: number; timed_out: number };
+    by_user: Array<{
+      user_id: number;
+      user_name: string | null;
+      user_email: string | null;
+      role: string;
+      active: number;
+      pending: number;
+      total: number;
+      earliest_wait_ms: number | null;
+      current: { kind: string; label: string | null; request_id: number | null; position?: number } | null;
+    }>;
+    totals: { completed: number; failed: number; rejected: number; timed_out: number; cancelled: number };
     timeout_ms: number;
   };
   recent_requests: Array<{
@@ -743,6 +773,14 @@ export interface AdminOverview {
     tokens_input: number;
     tokens_output: number;
     last_request_at: string | null;
+    quota_limit: number;
+    quota_unlimited: boolean;
+    quota_remaining: number | null;
+    queue_active: number;
+    queue_pending: number;
+    queue_position: number | null;
+    queue_kind: string | null;
+    queue_label: string | null;
   }>;
   recent_errors: AdminLogEntry[];
   recent_activity: AdminLogEntry[];
@@ -761,6 +799,10 @@ export interface AdminUser {
   ai_requests_total: number;
   ai_requests_today: number;
   last_ai_at: string | null;
+  quota_limit: number;
+  quota_remaining: number | null;
+  queue_active: number;
+  queue_pending: number;
 }
 
 export interface AdminLogsResponse {

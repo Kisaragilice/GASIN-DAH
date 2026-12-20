@@ -211,6 +211,10 @@ export const api = {
   aiUsage: () => request<AiUsageResponse>('/ai/usage'),
   adminOverview: () => request<AdminOverview>('/admin/overview'),
   adminUsers: () => request<AdminUser[]>('/admin/users'),
+  adminDeleteUser: (id: number) => request<{ id: number; email: string; deleted_projects: number; deleted_files: number }>(
+    `/admin/users/${id}`,
+    { method: 'DELETE' },
+  ),
   adminLogs: (params: { level?: string; category?: string; limit?: number; offset?: number } = {}) =>
     request<AdminLogsResponse>(`/admin/logs${queryString(params)}`),
 

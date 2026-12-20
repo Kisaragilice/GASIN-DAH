@@ -96,6 +96,7 @@ export async function renderProjectDetail(container: HTMLElement, route: RouteIn
 function render(container: HTMLElement, project: ProjectDetail, analysis: Analysis | null, files: ProjectFile[], tab: Tab): void {
   const area = Number(project.land_info.area) || (Number(project.land_info.length) * Number(project.land_info.width)) || 0;
   const pending = (analysis?.approvals ?? []).filter((approval) => approval.status === 'pending');
+  const currentTab = TABS.find((item) => item.id === tab) ?? TABS[0];
   setBreadcrumb(project.name);
 
   container.innerHTML = `
@@ -121,11 +122,20 @@ function render(container: HTMLElement, project: ProjectDetail, analysis: Analys
 
     <div id="run-status" class="run-status" hidden></div>
 
-    <nav class="tabs" aria-label="Bagian proyek">
-      ${TABS.map((item) => `<a class="tab ${item.id === tab ? 'active' : ''}" href="${buildUrl(`/projects/${project.id}`, { tab: item.id })}" ${item.id === tab ? 'aria-current="page"' : ''}>${icon(item.icon)} ${item.label}</a>`).join('')}
-    </nav>
+    <div class="detail-tabs" id="detail-tabs">
+      <button type="button" class="tabs-toggle" id="tabs-toggle" aria-expanded="false" aria-controls="detail-tabs-nav">
+        ${icon(currentTab.icon)}
+        <span class="tabs-toggle-copy"><small>Bagian proyek</small><strong class="tabs-toggle-label">${currentTab.label}</strong></span>
+        ${icon('i-chev-down', 'icon icon-sm tabs-toggle-chevron')}
+      </button>
+      <nav class="tabs" id="detail-tabs-nav" aria-label="Bagian proyek">
+        ${TABS.map((item) => `<a class="tab ${item.id === currentTab.id ? 'active' : ''}" href="${buildUrl(`/projects/${project.id}`, { tab: item.id })}" ${item.id === currentTab.id ? 'aria-current="page"' : ''}>${icon(item.icon)} ${item.label}</a>`).join('')}
+      </nav>
+    </div>
 
     <div id="tab-panel" class="tab-panel"></div>`;
+
+  bindTabsMenu(container);
 
   const panel = qs('#tab-panel', container)!;
   panel.innerHTML = renderTab(tab, project, analysis, files);
@@ -147,6 +157,50 @@ function render(container: HTMLElement, project: ProjectDetail, analysis: Analys
   }));
 
   animatePage(container);
+}
+
+/**
+ * Menu tab mobile: tombol hamburger membuka daftar bagian proyek (dropdown),
+ * desktop tetap menampilkan tab horizontal. Menutup saat klik di luar/Escape
+ * atau setelah memilih tab, dan mengembalikan fokus ke tombol saat Escape.
+ */
+function bindTabsMenu(container: HTMLElement): void {
+  const wrap = qs<HTMLElement>('#detail-tabs', container);
+  const toggle = qs<HTMLButtonElement>('#tabs-toggle', container);
+  const nav = qs<HTMLElement>('#detail-tabs-nav', container);
+  if (!wrap || !toggle || !nav) return;
+
+  const controller = new AbortController();
+  const { signal } = controller;
+  onRouteCleanup(() => controller.abort());
+
+  const setOpen = (open: boolean, focusToggle = false): void => {
+    wrap.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (!open && focusToggle) toggle.focus();
+  };
+
+  toggle.addEventListener('click', (event) => {
+    event.stopPropagation();
+    setOpen(!wrap.classList.contains('is-open'));
+  }, { signal });
+
+  nav.querySelectorAll<HTMLAnchorElement>('a.tab').forEach((link) => {
+    link.addEventListener('click', () => setOpen(false), { signal });
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!wrap.classList.contains('is-open')) return;
+    const target = event.target as Node | null;
+    if (target && !wrap.contains(target)) setOpen(false);
+  }, { signal, capture: true });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && wrap.classList.contains('is-open')) {
+      event.preventDefault();
+      setOpen(false, true);
+    }
+  }, { signal });
 }
 
 function renderTab(tab: Tab, project: ProjectDetail, analysis: Analysis | null, files: ProjectFile[]): string {

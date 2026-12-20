@@ -56,6 +56,11 @@ services:
       # Satu slot: satu generasi serentak, sama seperti service PyTorch.
       - --parallel
       - "1"
+      # Lepas model dari VRAM setelah idle (default 300 s), sama seperti
+      # IDLE_UNLOAD_SECONDS service PyTorch. Permintaan berikutnya memuat ulang
+      # otomatis. Isi 0 atau -1 untuk menonaktifkan.
+      - --sleep-idle-seconds
+      - "${LLAMA_SLEEP_IDLE_SECONDS:-300}"
     volumes:
       # Model read-only: file tidak dimodifikasi oleh service.
       - ${GGUF_MODEL_DIR:-/home/server/models/gasin-dah}:/models:ro
@@ -73,7 +78,14 @@ services:
         aliases:
           - inference
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/health"]
+      # Saat model tidur (VRAM dilepas) llama.cpp dapat membalas 503
+      # "Loading model"; itu tetap sehat, bukan mati. Hanya gagal jaringan /
+      # respons lain yang dianggap tidak sehat.
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS http://127.0.0.1:5000/health >/dev/null 2>&1 ||
+          (curl -sS http://127.0.0.1:5000/health 2>/dev/null | grep -qiE 'loading model|sleeping|unloaded')
       interval: 30s
       timeout: 5s
       retries: 5

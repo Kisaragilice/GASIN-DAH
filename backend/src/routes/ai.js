@@ -23,6 +23,10 @@ router.get('/usage', wrap(async (req, res) => {
      FROM ai_usage WHERE user_id = ? ORDER BY id DESC LIMIT 10`
   ).all(req.user.id);
 
+  const mine = (queue.by_user || []).find((row) => row.user_id === req.user.id) || null;
+  const myPending = queue.pending_summary
+    .filter((item) => item.user_id === req.user.id)
+    .map((item) => ({ position: item.position, kind: item.kind, waiting_ms: item.waiting_ms }));
   return ok(res, {
     quota,
     queue: {
@@ -30,6 +34,14 @@ router.get('/usage', wrap(async (req, res) => {
       pending: queue.pending,
       max_pending: queue.max_pending,
       concurrency: queue.concurrency,
+      // Posisi pengguna sendiri di antrean; tidak membocorkan identitas pengguna lain.
+      mine: {
+        active: mine?.active ?? 0,
+        pending: mine?.pending ?? 0,
+        position: myPending[0]?.position ?? null,
+        waiting_ms: myPending[0]?.waiting_ms ?? null,
+        items: myPending,
+      },
     },
     recent,
   }, 'Status penggunaan AI');

@@ -21,7 +21,12 @@
   tetap generik; `/api/meta/llm` wajib login dan `base_url`/`models` hanya
   untuk admin; kredensial demo dihapus dari halaman login.
 - **Dashboard admin** `/admin` + API `/api/admin/overview`, `/api/admin/users`,
-  `/api/admin/logs` (authRequired + adminOnly): status server & database,
+  `/api/admin/logs`, `DELETE /api/admin/users/:id` (authRequired + adminOnly):
+  status server & database, antrean AI per pengguna (nama/email, posisi, waktu
+  tunggu, ringkasan `by_user`), hapus akun beserta data & berkas turunannya
+  (pengaman: tidak bisa hapus diri sendiri / admin terakhir). Pembatalan
+  permintaan antrean karena proyek/analisis dihapus dicatat `cancelled` + log
+  `info`, bukan error.
   status model/inference/Knowledge Engine, antrean & permintaan aktif,
   penggunaan AI per pengguna, permintaan terbaru, log error & aktivitas.
 - **Metrik GPU/VRAM/RAM**: hanya ditampilkan bila inference service benar-benar

@@ -155,6 +155,11 @@
 }
 .run-status .spinner { color: var(--cat-yellow); }
 
+.detail-tabs { position: relative; margin-bottom: 18px; }
+.tabs-toggle { display: none; }
+.detail-tabs > .tabs { margin-bottom: 0; }
+.tabs-toggle-chevron { margin-left: auto; transition: transform .18s var(--ease); }
+.detail-tabs.is-open .tabs-toggle-chevron { transform: rotate(180deg); }
 .tabs {
   display: flex;
   gap: 4px;
@@ -270,11 +275,11 @@
 /* ----------------------- Prompt -> form dinamis ----------------------- */
 
 .prompt-card { padding: 20px 22px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 12px; }
-.prompt-form { display: flex; align-items: flex-end; gap: 12px; }
-.prompt-input { flex: 1; display: flex; align-items: center; gap: 10px; padding: 4px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; transition: border-color .16s var(--ease); }
+.prompt-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.prompt-input { flex: 1 1 320px; min-width: 0; max-width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 4px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; transition: border-color .16s var(--ease); }
 .prompt-input:focus-within { border-color: var(--cat-yellow-strong); }
-.prompt-input .icon { width: 20px; height: 20px; color: var(--cat-yellow-strong); flex: none; }
-.prompt-input textarea { flex: 1; border: 0; outline: 0; resize: vertical; padding: 12px 0; font: inherit; font-size: .88rem; line-height: 1.55; background: transparent; min-height: 46px; }
+.prompt-input .icon { width: 20px; height: 20px; margin-top: 13px; color: var(--cat-yellow-strong); flex: none; }
+.prompt-input textarea { flex: 1; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; overflow-y: auto; max-height: min(180px, 40vh); padding: 12px 0; font: inherit; font-size: .88rem; line-height: 1.55; background: transparent; min-height: 46px; }
 .prompt-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: .74rem; color: var(--muted); }
 .prompt-example { border: 1px solid var(--line-strong); background: #fff; color: var(--muted); padding: 5px 11px; border-radius: 99px; font-size: .74rem; cursor: pointer; transition: border-color .16s var(--ease), color .16s var(--ease); }
 .prompt-example:hover { border-color: var(--cat-yellow-strong); color: var(--text); }
@@ -583,7 +588,9 @@
   display: flex;
   gap: 9px;
   align-items: center;
+  flex-wrap: wrap;
   flex: 1;
+  min-width: 0;
   max-width: 520px;
   position: relative;
   z-index: 1;
@@ -921,4 +928,16 @@
 
 @media (max-width: 560px) {
   .rab-basic-summary { grid-template-columns: 1fr 1fr; }
+}
+
+
+/* ---------------------- Admin: subjudul panel ---------------------- */
+
+.admin-subhead {
+  margin: 16px 0 8px;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }

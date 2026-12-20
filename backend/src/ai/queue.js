@@ -93,7 +93,7 @@ export class AiQueue {
     this.active = new Map();
     this.pending = [];
     this.seq = 0;
-    this.totals = { completed: 0, failed: 0, rejected: 0, timed_out: 0 };
+    this.totals = { completed: 0, failed: 0, rejected: 0, timed_out: 0, cancelled: 0 };
   }
 
   stats() {
@@ -101,6 +101,8 @@ export class AiQueue {
     const activeRequests = [...this.active.values()].map((item) => ({
       id: item.id,
       user_id: item.userId,
+      user_name: item.userName || null,
+      user_email: item.userEmail || null,
       role: item.role,
       kind: item.kind,
       label: item.label,
@@ -108,19 +110,68 @@ export class AiQueue {
       started_at: new Date(item.startedAt).toISOString(),
       elapsed_ms: now - item.startedAt,
     }));
+    const pendingSummary = this.pending.map((item, index) => ({
+      id: item.id ?? null,
+      position: index + 1,
+      user_id: item.userId,
+      user_name: item.userName || null,
+      user_email: item.userEmail || null,
+      role: item.role,
+      kind: item.kind,
+      label: item.label,
+      project_id: item.projectId ?? null,
+      waiting_ms: now - item.enqueuedAt,
+    }));
+
+    // Ringkasan antrean per pengguna: pengguna yang sama bisa punya lebih dari
+    // satu permintaan (mis. analisis + specialist) sehingga dihitung terpisah
+    // untuk yang sedang berjalan dan yang masih menunggu.
+    const users = new Map();
+    const touch = (item) => {
+      const key = item.user_id;
+      if (!users.has(key)) {
+        users.set(key, {
+          user_id: key,
+          user_name: item.user_name || null,
+          user_email: item.user_email || null,
+          role: item.role,
+          active: 0,
+          pending: 0,
+          earliest_wait_ms: null,
+          current: null,
+        });
+      }
+      return users.get(key);
+    };
+    for (const item of activeRequests) {
+      const row = touch(item);
+      row.active += 1;
+      if (!row.current) row.current = { kind: item.kind, label: item.label, request_id: item.id };
+    }
+    for (const item of pendingSummary) {
+      const row = touch(item);
+      row.pending += 1;
+      row.earliest_wait_ms = row.earliest_wait_ms === null
+        ? item.waiting_ms
+        : Math.max(row.earliest_wait_ms, item.waiting_ms);
+      if (!row.current) row.current = { kind: item.kind, label: item.label, request_id: item.id, position: item.position };
+    }
+    const byUser = [...users.values()]
+      .map((row) => ({
+        ...row,
+        total: row.active + row.pending,
+        earliest_wait_ms: row.earliest_wait_ms === null ? null : row.earliest_wait_ms,
+      }))
+      .sort((a, b) => b.total - a.total || b.active - a.active || b.pending - a.pending || a.user_id - b.user_id);
+
     return {
       concurrency: this.concurrency,
       active: activeRequests.length,
       pending: this.pending.length,
       max_pending: this.maxPending,
       active_requests: activeRequests,
-      pending_summary: this.pending.map((item) => ({
-        id: item.id ?? null,
-        user_id: item.userId,
-        role: item.role,
-        kind: item.kind,
-        waiting_ms: now - item.enqueuedAt,
-      })),
+      pending_summary: pendingSummary,
+      by_user: byUser,
       totals: { ...this.totals },
       timeout_ms: this.timeoutMs,
     };
@@ -134,7 +185,8 @@ export class AiQueue {
     userId, role = 'user', kind, label = null, projectId = null, meta = {},
     run, timeoutMs, db = getDb(),
   }) {
-    const user = db.prepare('SELECT id, role FROM users WHERE id = ?').get(userId) || { id: userId, role };
+    const user = db.prepare('SELECT id, role, name, email FROM users WHERE id = ?').get(userId)
+      || { id: userId, role, name: null, email: null };
     enforceQuota(user, db);
 
     if (this.pending.length >= this.maxPending) {
@@ -161,6 +213,8 @@ export class AiQueue {
       const item = {
         usageId,
         userId,
+        userName: user.name || null,
+        userEmail: user.email || null,
         role: user.role || role,
         kind,
         label,
@@ -270,20 +324,41 @@ export class AiQueue {
         if (item.settled) return;
         item.settled = true;
         clearTimeout(item.timer);
-        this.totals.failed += 1;
         const message = error?.message || String(error);
-        try {
-          item.db.prepare(
-            `UPDATE ai_usage
-             SET status = 'failed', finished_at = datetime('now'),
-                 duration_ms = ?, error = ?
-             WHERE id = ?`
-          ).run(Date.now() - item.startedAt, message.slice(0, 1000), item.usageId);
-        } catch { /* abaikan */ }
-        logSystem('error', 'ai', `Permintaan AI ${item.kind} gagal: ${message}`, {
-          userId: item.userId,
-          meta: { usage_id: item.usageId, kind: item.kind, code: error?.code || null },
-        });
+        // Proyek/analisis yang dihapus saat permintaan masih di antrean bukan
+        // kegagalan sistem. Tandai `cancelled` (tidak dihitung kuota) dan catat
+        // sebagai info, bukan error, agar log monitoring admin tidak penuh.
+        const cancelled = error?.code === 'ANALYSIS_CANCELLED'
+          || error?.code === 'PROJECT_NOT_FOUND';
+        if (cancelled) {
+          this.totals.cancelled += 1;
+          try {
+            item.db.prepare(
+              `UPDATE ai_usage
+               SET status = 'cancelled', finished_at = datetime('now'),
+                   duration_ms = ?, error = ?
+               WHERE id = ?`
+            ).run(Date.now() - item.startedAt, message.slice(0, 1000), item.usageId);
+          } catch { /* abaikan */ }
+          logSystem('info', 'ai', `Permintaan AI ${item.kind} dibatalkan: ${message}`, {
+            userId: item.userId,
+            meta: { usage_id: item.usageId, kind: item.kind, code: error?.code || null },
+          });
+        } else {
+          this.totals.failed += 1;
+          try {
+            item.db.prepare(
+              `UPDATE ai_usage
+               SET status = 'failed', finished_at = datetime('now'),
+                   duration_ms = ?, error = ?
+               WHERE id = ?`
+            ).run(Date.now() - item.startedAt, message.slice(0, 1000), item.usageId);
+          } catch { /* abaikan */ }
+          logSystem('error', 'ai', `Permintaan AI ${item.kind} gagal: ${message}`, {
+            userId: item.userId,
+            meta: { usage_id: item.usageId, kind: item.kind, code: error?.code || null },
+          });
+        }
         item.reject(error);
       })
       .finally(() => {
@@ -302,7 +377,7 @@ export class AiQueue {
     this.pending = [];
     this.active.clear();
     this.seq = 0;
-    this.totals = { completed: 0, failed: 0, rejected: 0, timed_out: 0 };
+    this.totals = { completed: 0, failed: 0, rejected: 0, timed_out: 0, cancelled: 0 };
   }
 }
 

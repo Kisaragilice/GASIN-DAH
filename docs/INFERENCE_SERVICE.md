@@ -496,6 +496,17 @@ curl -s http://127.0.0.1:5001/v1/models
 Healthcheck kontainer Vulkan memakai `/health`; pastikan `docker ps` menunjukkan
 `healthy` sebelum menguji fitur narasi/RAG dari website.
 
+### Idle unload VRAM (Vulkan, setara PyTorch)
+
+`inference/docker-compose.vulkan.yml` menjalankan llama-server dengan
+`--sleep-idle-seconds` (default `300`, atur lewat `LLAMA_SLEEP_IDLE_SECONDS`).
+Setelah 5 menit tanpa permintaan, model dilepas dari VRAM (terukur turun dari
+±3,3 GB ke ±17 MB) dan permintaan chat berikutnya memuat ulang otomatis
+(±10 s untuk 4B Q5_K_M di RX 580). `/health` tetap `200 {"status":"ok"}` saat
+tidur; seandainya versi llama.cpp membalas `503 Loading model`, healthcheck
+kontainer dan `LLMClient.inferenceHealth()` menganggapnya sehat (`status:
+idle`, `available: true`), bukan mati.
+
 ### Rollback
 
 Rollback ke jalur PyTorch RX 6600 XT =
@@ -510,8 +521,25 @@ Pada uji orkestrasi 19 Des 2026, `amdgpu` mencatat `ring comp_1.3.0 timeout`,
 `llama-server` dan proses lain yang menyentuh GPU (`vulkaninfo`) tertahan di
 state `D`, `/health` Vulkan tidak menjawab, dan backend melaporkan
 `ai.reachable: false` (`fetch failed`). `docker restart` tidak memulihkan
-karena perangkat sudah hilang dari bus; **perlu reboot host** (atau reset PCI
-oleh root dengan akses konsol). Pastikan tidak ada container/proses lain yang
-memakai GPU yang sama saat model Vulkan berjalan — polling Vulkan berkala dari
-proyek lain dapat memicu timeout bersamaan. Selama GPU belum pulih, alur
+karena perangkat sudah hilang dari bus.
+
+**Pemulihan tanpa reboot** (root): `inference/recover-gpu.sh` melepas fungsi
+GPU + audio HDMI dari bus PCI, memindai ulang `/sys/bus/pci/rescan`, reload
+modul `amdgpu` bila perlu, lalu menyalakan ulang kontainer Vulkan dan menunggu
+`/health` sehat.
+
+```bash
+sudo ./inference/recover-gpu.sh            # pulihkan sekali
+sudo ./inference/recover-gpu.sh --watch    # watchdog otomatis (health gagal 3x)
+
+# opsional agar otomatis saat boot:
+sudo cp inference/gpu-recover.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now gpu-recover.service
+```
+
+Skrip tidak menyentuh kontainer proyek lain. Bila watchdog systemd tidak
+dipasang, jalankan `--watch` di tmux/screen. Catatan: `kisara-image-toolkit`
+dan proses lain yang memakai GPU yang sama dapat memicu timeout bersamaan;
+watchdog hanya me-restart kontainer proyek ini. Selama GPU belum pulih, alur
 deterministik (`construction/`, take-off, RAB) tetap berfungsi.
