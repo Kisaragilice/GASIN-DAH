@@ -511,7 +511,9 @@ idle`, `available: true`), bukan mati.
 
 Rollback ke jalur PyTorch RX 6600 XT =
 `docker compose -f inference/docker-compose.vulkan.yml down` lalu
-`docker start gasin-dah-inference`. `AI_BASE_URL` tidak perlu diubah.
+`docker compose --env-file .env.docker.example up -d --build inference`
+(image PyTorch lama sudah dihapus saat pembersihan image proyek). Setelah
+kontainer Vulkan berhenti, `AI_BASE_URL` tidak perlu diubah.
 
 ### Jika GPU RX 580 jatuh dari bus (PCI error)
 
