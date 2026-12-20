@@ -599,6 +599,6 @@ Untuk konteks arsitektur, lanjutkan ke
 
 ## Lisensi & Kredit
 
-MIT License. Dibangun dengan Express, GSAP, dan model Qwen yang dijalankan
+Apache-2.0 license. Dibangun dengan Express, GSAP, dan model Qwen yang dijalankan
 melalui llama.cpp. Lihat `package.json` dan `frontend/vendor/` untuk detail
 dependensi.
