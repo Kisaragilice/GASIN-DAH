@@ -393,10 +393,47 @@ memang perilaku yang diinginkan: narasi ditandai, angka tetap dari tool.
 6. Belum ada autentikasi default (`API_TOKEN` kosong); aman karena port hanya
    loopback. Isi token bila dibuka ke jaringan.
 
-## Alternatif: llama.cpp Vulkan (Q5_K_M + adapter LoRA GGUF)
+## Mode default: llama.cpp CPU-only (stabil, tanpa GPU)
 
-Service kedua berbasis llama.cpp, berdiri sendiri, dan **tidak menggantikan**
-service PyTorch di atas. Compose: `inference/docker-compose.vulkan.yml`.
+Sejak 20 Des 2026, jalur inference default adalah **CPU-only**:
+`inference/docker-compose.cpu.yml`. Container ini tidak me-mount `/dev/dri`
+maupun `/dev/kfd`, sehingga proses AI tidak bisa menyentuh GPU sama sekali.
+
+```bash
+docker compose -f inference/docker-compose.cpu.yml up -d
+curl http://127.0.0.1:5001/health
+docker logs --tail 20 gasin-dah-inference-cpu
+```
+
+Keputusan ini diambil setelah RX 580 (Polaris/gfx803) dua kali jatuh dari bus
+PCIe saat menjalankan llama.cpp Vulkan: AER fatal di root port, `device lost
+from bus`, lalu `pci_channel_io_perm_failure`. Pada kondisi itu fan berputar
+maksimum, `vulkaninfo`/btop macet di state `D`, dan link PCIe tidak dapat
+dipulihkan dari userspace — satu-satunya jalan adalah reboot host.
+
+Performa terukur di Xeon E5-2680 v4 (24 thread, Q5_K_M + LoRA):
+
+| Metrik | Hasil |
+| --- | --- |
+| Generation | ±4,8 token/detik |
+| Prompt | ±30 token/detik (prompt pendek; batch lebih cepat) |
+| Jawaban RAG 91 token + 2.044 token konteks | ±46 detik |
+| RAM container (rss/cache) | ±0,7–3,3 GB |
+| VRAM terpakai | **0 MB — GPU tidak disentuh** |
+
+Waktu generation masih di bawah `AI_NARRATION_TIMEOUT_MS=180000` dan
+`ANALYSIS_BUDGET_MS=300000`; narasi ±220 token selesai sekitar 45–60 detik.
+Jangan menurunkan timeout di bawah 120 detik. Kelebihan mode ini: tidak ada
+risiko GPU jatuh dari bus, tidak berebut GPU dengan container proyek lain, dan
+tidak membutuhkan driver ROCm/Vulkan. Kekurangan: lebih lambat dari Vulkan
+(±57 t/s) tetapi cukup untuk narasi dan RAG.
+
+## Opsional/eksperimental: llama.cpp Vulkan (Q5_K_M + adapter LoRA GGUF)
+
+Jalur ini **tidak dipakai default** dan hanya untuk eksperimen. Service
+berbasis llama.cpp, berdiri sendiri, dan tidak menggantikan service PyTorch di
+atas. Compose: `inference/docker-compose.vulkan.yml`. Menjalankan mode ini
+kembali membuka risiko GPU RX 580 jatuh dari bus PCIe.
 
 ```bash
 # Hentikan PyTorch dulu: VRAM 8 GB tidak cukup untuk keduanya.
@@ -437,7 +474,7 @@ RX 6600 XT 8 GB, konteks 8192, semua layer di GPU:
 | Generation | ±2–4 t/s (warm 8 s/jawaban) | **57,5 t/s** |
 | Prompt | ±30 t/s | **41,1 t/s** |
 | Latency (RAG, 4 pertanyaan) | 9,6–18,0 s | **2,6–6,8 s** |
-| CPU (`-ngl 0`) pembanding | — | 2,0 t/s |
+| CPU (`-ngl 0`) pembanding | — | 2,0 t/s (pengukuran lama) · 4,8 t/s pada Xeon 24 thread (20 Des 2026) |
 
 Keduanya tidak boleh berjalan bersamaan: total VRAM 7,45 GB dari 8,57 GB.
 
@@ -473,27 +510,24 @@ Sumber, `work_code`, `citation`, dan `answerable` terbawa sampai hasil akhir.
 Paritas akurasi dengan PyTorch saat konteks tersedia; pada pertanyaan harga
 PyTorch justru mengarang nomor, Vulkan menolak.
 
-### Network backend & pemakaian sementara di RX 580
+### Network backend (CPU maupun Vulkan)
 
-Compose Vulkan sekarang juga bergabung ke network `rumah-tumbuh-ai` dengan
+Compose CPU dan Vulkan sama-sama bergabung ke network `rumah-tumbuh-ai` dengan
 alias `inference`, sehingga backend root (`AI_BASE_URL=http://inference:5000/v1`)
-langsung memakai llama.cpp **tanpa mengubah env**. Syaratnya service PyTorch
-(`gasin-dah-inference`) harus berhenti lebih dulu: keduanya tidak boleh hidup
-bersamaan di GPU/alias yang sama.
-
-Mode sementara saat GPU utama (RX 6600 XT / gfx1032) sedang dipakai kartu lain
-dan yang tersedia hanya RX 580 (Polaris/gfx803): PyTorch ROCm tidak mendukung
-gfx803 (`No CUDA GPUs are available`), sedangkan llama.cpp Vulkan berjalan di
-RADV Polaris10. Langkahnya:
+langsung memakainya **tanpa mengubah env**. Hanya satu service yang boleh hidup
+pada satu waktu karena ketiganya memakai alias dan port loopback 5001.
 
 ```bash
-docker stop gasin-dah-inference
+# default/stabil
+docker compose -f inference/docker-compose.cpu.yml up -d
+
+# eksperimental (jangan bersamaan dengan CPU/PyTorch)
+docker compose -f inference/docker-compose.cpu.yml down
 docker compose -f inference/docker-compose.vulkan.yml up -d
-# backend tetap memakai http://inference:5000/v1 dan model qwen3.5-4b-pupr-lora
 curl -s http://127.0.0.1:5001/v1/models
 ```
 
-Healthcheck kontainer Vulkan memakai `/health`; pastikan `docker ps` menunjukkan
+Healthcheck kontainer memakai `/health`; pastikan `docker ps` menunjukkan
 `healthy` sebelum menguji fitur narasi/RAG dari website.
 
 ### Idle unload VRAM (Vulkan, setara PyTorch)
@@ -517,31 +551,35 @@ kontainer Vulkan berhenti, `AI_BASE_URL` tidak perlu diubah.
 
 ### Jika GPU RX 580 jatuh dari bus (PCI error)
 
-Pada uji orkestrasi 19 Des 2026, `amdgpu` mencatat `ring comp_1.3.0 timeout`,
+Pada 19 dan 20 Des 2026, `amdgpu` mencatat `ring comp_1.x timeout`,
 `PCI error: detected callback`, `device lost from bus`, lalu
-`pci_channel_io_perm_failure` setelah soft/bus reset gagal. Akibatnya
-`llama-server` dan proses lain yang menyentuh GPU (`vulkaninfo`) tertahan di
-state `D`, `/health` Vulkan tidak menjawab, dan backend melaporkan
-`ai.reachable: false` (`fetch failed`). `docker restart` tidak memulihkan
-karena perangkat sudah hilang dari bus.
+`pci_channel_io_perm_failure`; root port melaporkan `AER: device recovery
+failed`. Fan berputar maksimum, proses yang menyentuh GPU (`vulkaninfo`,
+`llama-server`) tertahan di state `D`, `/health` tidak menjawab, dan backend
+melaporkan `ai.reachable: false` (`fetch failed`). `docker restart` **tidak
+memulihkan** karena link PCIe sudah mati.
 
-**Pemulihan tanpa reboot** (root): `inference/recover-gpu.sh` melepas fungsi
-GPU + audio HDMI dari bus PCI, memindai ulang `/sys/bus/pci/rescan`, reload
-modul `amdgpu` bila perlu, lalu menyalakan ulang kontainer Vulkan dan menunggu
-`/health` sehat.
+**Pemulihan tanpa reboot TIDAK mungkin** untuk kegagalan link PCIe ini.
+Menulis ke `/sys/.../remove` atau `/sys/.../reset` dapat menggantung di state
+`D` dan membuat perintah pemulihan ikut macet. Satu-satunya pemulihan yang
+aman adalah reboot host.
+
+`inference/recover-gpu.sh` (opsional, root) sekarang sengaja **tidak menulis
+ke sysfs PCI**. Skrip memeriksa apakah perangkat hilang / ada `AER: device
+recovery failed`; bila ya, ia langsung berhenti dan menyuruh reboot alih-alih
+menggantung. Bila perangkat masih ada, skrip hanya me-restart kontainer Vulkan
+dengan batas waktu.
 
 ```bash
-sudo ./inference/recover-gpu.sh            # pulihkan sekali
-sudo ./inference/recover-gpu.sh --watch    # watchdog otomatis (health gagal 3x)
+sudo ./inference/recover-gpu.sh            # cek; restart container atau sarankan reboot
+sudo ./inference/recover-gpu.sh --watch    # watchdog opsional; berhenti bila perlu reboot
 
-# opsional agar otomatis saat boot:
+# opsional (hanya bila memakai jalur Vulkan):
 sudo cp inference/gpu-recover.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now gpu-recover.service
 ```
 
-Skrip tidak menyentuh kontainer proyek lain. Bila watchdog systemd tidak
-dipasang, jalankan `--watch` di tmux/screen. Catatan: `kisara-image-toolkit`
-dan proses lain yang memakai GPU yang sama dapat memicu timeout bersamaan;
-watchdog hanya me-restart kontainer proyek ini. Selama GPU belum pulih, alur
-deterministik (`construction/`, take-off, RAB) tetap berfungsi.
+Untuk penggunaan normal, jangan jalankan Vulkan lagi: gunakan
+`inference/docker-compose.cpu.yml`. Selama GPU bermasalah, alur deterministik
+(`construction/`, take-off, RAB) tetap berfungsi penuh tanpa GPU.

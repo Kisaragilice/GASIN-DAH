@@ -205,7 +205,10 @@ jalankan backend dengan `AGENT_MODE=deterministic`.
 
 `inference/docker-compose.yml` tetap tersedia untuk menjalankan inference saja
 (mis. saat pengembangan model); jangan menjalankannya bersamaan dengan compose
-root di GPU yang sama. Detail: `docs/INFERENCE_SERVICE.md`.
+root di GPU yang sama. Untuk server dengan RX 580 (gfx803), gunakan
+`inference/docker-compose.cpu.yml` (CPU-only, tanpa GPU) sebagai jalur default
+yang stabil dan hentikan kontainer inference GPU lebih dulu. Detail:
+`docs/INFERENCE_SERVICE.md`.
 
 ### 2.6 Tahap 3 — antrean, kuota AI, dan admin
 

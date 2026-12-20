@@ -1,14 +1,19 @@
-# Unit systemd opsional untuk watchdog GPU RX 580.
+# Unit systemd OPSIONAL untuk watchdog mode Vulkan (eksperimental).
+#
+# Sejak Iterasi 21 (20 Des 2026), jalur AI default memakai CPU
+# (`docker-compose.cpu.yml`) dan TIDAK membutuhkan unit ini. Pasang hanya bila
+# sengaja memakai GPU Vulkan.
 #
 # Pasang (root):
 #   sudo cp inference/gpu-recover.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now gpu-recover.service
 #
-# Sesuaikan path bila repo berada di lokasi lain. Skrip hanya me-restart
-# kontainer inference proyek ini; tidak menyentuh kontainer proyek lain.
+# Skrip tidak menulis ke sysfs PCI dan tidak menyentuh kontainer proyek lain.
+# Bila GPU benar-benar jatuh dari bus, watchdog berhenti dan meminta reboot
+# (tidak bisa dipulihkan dari userspace).
 [Unit]
-Description=Pemulihan otomatis GPU inference Rumah Tumbuh AI (RX 580 / PCIe)
+Description=Watchdog inference GPU Vulkan Rumah Tumbuh AI (opsional)
 After=network-online.target docker.service
 Wants=network-online.target
 
@@ -16,8 +21,10 @@ Wants=network-online.target
 Type=simple
 Environment=GGUF_MODEL_DIR=/home/server/models/gasin-dah
 ExecStart=/home/server/homelab/GASIN-DAH/inference/recover-gpu.sh --watch
-Restart=always
+Restart=on-failure
 RestartSec=15
+StartLimitIntervalSec=300
+StartLimitBurst=3
 TimeoutStopSec=30
 
 [Install]

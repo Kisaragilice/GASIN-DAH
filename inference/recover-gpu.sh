@@ -1,26 +1,34 @@
 #!/usr/bin/env bash
-# Pemulihan GPU AMD (RX 580 / Polaris) yang "jatuh dari bus" PCI tanpa reboot.
+# Pemeriksaan/ pemulihan kontainer inference GPU Vulkan (opsional, eksperimental).
 #
-# Gejala di dmesg: `amdgpu ring comp_1.3.0 timeout`, `PCI error: detected
-# callback`, `device lost from bus`, `pci_channel_io_perm_failure`. Perangkat
-# hilang dari /sys/bus/pci/devices sehingga kontainer inference macet dan
-# `/health` tidak menjawab. Skrip ini melepas fungsi GPU + audio HDMI dari bus
-# PCI, memindai ulang bus, lalu menyalakan ulang kontainer inference Vulkan.
+# PENTING: sejak Iterasi 21 (20 Des 2026) jalur AI default adalah CPU
+# (`inference/docker-compose.cpu.yml`) dan TIDAK memakai GPU. Skrip ini hanya
+# untuk bila seseorang sengaja menyalakan lagi mode Vulkan.
+#
+# Bila GPU benar-benar jatuh dari bus PCIe, kernel mencatat:
+#   amdgpu ...: PCI error: detected callback!!
+#   amdgpu ...: pci_channel_io_perm_failure
+#   amdgpu ...: device lost from bus!
+#   pcieport ...: AER: device recovery failed
+# Dalam kondisi itu link PCIe sudah mati dan TIDAK bisa dipulihkan dari
+# userspace. Menulis ke /sys/.../remove atau /sys/.../reset justru bisa
+# menggantung di state D. Satu-satunya pemulihan adalah reboot host.
 #
 # Pemakaian (wajib root):
-#   sudo ./inference/recover-gpu.sh            # pulihkan sekali
-#   sudo ./inference/recover-gpu.sh --watch    # pantau & pulihkan otomatis
+#   sudo ./inference/recover-gpu.sh            # cek & restart kontainer Vulkan
+#   sudo ./inference/recover-gpu.sh --watch    # pantau health (opsional)
 #
 # Variabel opsional:
-#   GPU_PCI=0000:03:00.0        BDF GPU (default: deteksi otomatis vendor 1002)
+#   GPU_PCI=0000:03:00.0
 #   CONTAINER=gasin-dah-inference-vulkan
 #   GGUF_MODEL_DIR=/home/server/models/gasin-dah
-#   WATCH_INTERVAL=20           detik antar cek health
-#   FAIL_THRESHOLD=3            jumlah gagal berturut-turut sebelum pulihkan
-#   COOLDOWN=180                detik jeda setelah percobaan pemulihan
+#   HEALTH_URL=http://127.0.0.1:5001/health
+#   WATCH_INTERVAL=20
+#   FAIL_THRESHOLD=3
+#   COOLDOWN=180
 #
-# Skrip tidak menyentuh kontainer proyek lain. Pastikan tidak ada proses GPU
-# lain yang bergantung pada kartu yang sama saat pemulihan dijalankan.
+# Skrip tidak pernah menulis ke sysfs PCI dan tidak menyentuh kontainer proyek
+# lain. Semua operasi Docker dibatasi dengan `timeout` agar tidak menggantung.
 set -u -o pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,7 +45,7 @@ die() { log "GAGAL: $*"; exit 1; }
 
 as_root() {
   if [ "$(id -u)" -ne 0 ]; then
-    die "jalankan sebagai root (sudo $0 $*)"
+    die "jalankan sebagai root (sudo $0 ${1:-})"
   fi
 }
 
@@ -64,29 +72,60 @@ health_ok() {
   [ -n "$body" ] && printf '%s' "$body" | grep -qiE '"status"\s*:\s*"(ok|ready)"'
 }
 
+container_exists() {
+  timeout 10 docker inspect "$CONTAINER" >/dev/null 2>&1
+}
+
 container_running() {
-  [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo false)" = "true" ]
+  [ "$(timeout 10 docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo false)" = "true" ]
+}
+
+# Deteksi kondisi link PCIe yang sudah tidak bisa dipulihkan dari userspace.
+bus_failure() {
+  local gpu="$1"
+
+  # Perangkat hilang dari sysfs = link sudah putus.
+  [ -d "/sys/bus/pci/devices/$gpu" ] || return 0
+
+  # Log kernel boot ini menunjukkan kegagalan AER fatal / device lost.
+  if command -v dmesg >/dev/null 2>&1; then
+    if dmesg 2>/dev/null | grep -qE \
+      "amdgpu $gpu:.*(pci_channel_io_perm_failure|device lost from bus)|pcieport.*AER: device recovery failed"; then
+      return 0
+    fi
+  fi
+
+  # Node render hilang meski perangkat ada di sysfs juga indikasi link mati.
+  if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+    return 0
+  fi
+
+  return 1
 }
 
 stop_container() {
-  if docker inspect "$CONTAINER" >/dev/null 2>&1; then
-    log "Menghentikan kontainer $CONTAINER"
-    # Proses yang macet di state D bisa membuat stop menunggu; jangan gantung.
-    timeout 20 docker stop -t 3 "$CONTAINER" >/dev/null 2>&1 || true
-    timeout 10 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  if ! container_exists; then
+    return 0
   fi
+  log "Menghentikan kontainer $CONTAINER (dengan batas waktu)"
+  # Proses GPU yang macet di state D tidak bisa dimatikan; jangan sampai
+  # perintah pemulihan ikut menggantung menunggunya.
+  timeout 20 docker stop -t 3 "$CONTAINER" >/dev/null 2>&1 || true
+  timeout 15 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 }
 
 start_container() {
-  log "Menyalakan ulang kontainer $CONTAINER"
-  if docker inspect "$CONTAINER" >/dev/null 2>&1; then
-    docker start "$CONTAINER" >/dev/null 2>&1 || true
+  log "Menyalakan ulang kontainer Vulkan (opsional/eksperimental)"
+  if container_exists; then
+    timeout 20 docker start "$CONTAINER" >/dev/null 2>&1 || true
   fi
   if ! container_running; then
-    GGUF_MODEL_DIR="$GGUF_MODEL_DIR" docker compose -f "$COMPOSE_FILE" up -d >/dev/null 2>&1 || true
+    timeout 120 env GGUF_MODEL_DIR="$GGUF_MODEL_DIR" \
+      docker compose -f "$COMPOSE_FILE" up -d >/dev/null 2>&1 || true
   fi
+
   local waited=0
-  while [ "$waited" -lt 180 ]; do
+  while [ "$waited" -lt 120 ]; do
     if health_ok; then
       log "Inference sehat kembali setelah ${waited}s."
       return 0
@@ -94,116 +133,71 @@ start_container() {
     sleep 3
     waited=$((waited + 3))
   done
-  log "PERINGATAN: /health belum sehat setelah 180s; periksa 'docker logs $CONTAINER'."
   return 1
 }
 
-pci_reset_one() {
-  local bdf="$1"
-  local dev="/sys/bus/pci/devices/$bdf"
-  [ -d "$dev" ] || return 0
-
-  local driver_link="$dev/driver"
-  if [ -L "$driver_link" ]; then
-    local driver_name
-    driver_name="$(basename "$(readlink -f "$driver_link")")"
-    log "Unbind $bdf dari driver $driver_name"
-    printf '%s' "$bdf" > "/sys/bus/pci/drivers/$driver_name/unbind" 2>/dev/null || true
-  fi
-
-  # Coba reset fungsi PCI dulu (hanya ada pada fungsi utama). Bila perangkat
-  # sudah hilang dari bus, file reset bisa tidak ada / gagal; lanjut remove.
-  if [ -e "$dev/reset" ]; then
-    log "Mencoba PCI reset untuk $bdf"
-    printf '1' > "$dev/reset" 2>/dev/null || true
-    sleep 1
-  fi
-
-  if [ -d "$dev" ]; then
-    log "Melepas $bdf dari bus PCI"
-    printf '1' > "$dev/remove" 2>/dev/null || true
-    sleep 1
-  fi
+reboot_required() {
+  log "PERINGATAN: GPU jatuh dari bus PCIe / link tidak pulih."
+  log "Kondisi ini TIDAK bisa diperbaiki dengan restart kontainer atau reset sysfs."
+  log "Satu-satunya pemulihan yang aman: reboot host."
+  log "Jalankan: sudo reboot"
+  log "Setelah reboot, gunakan mode CPU (default) agar pengujian AI tidak menyentuh GPU:"
+  log "  docker compose -f inference/docker-compose.cpu.yml up -d"
+  return 3
 }
 
 recover() {
-  as_root
+  as_root "$*"
+
+  if health_ok; then
+    log "Inference sudah sehat; tidak ada tindakan."
+    return 0
+  fi
+
   local gpu
   gpu="$(detect_gpu || true)"
   if [ -z "$gpu" ]; then
-    # Perangkat sudah hilang dari sysfs (device lost from bus). Cari slot dari
-    # variabel atau gunakan slot default yang tercatat di dokumentasi.
     gpu="${GPU_PCI:-0000:03:00.0}"
-    log "GPU tidak terdeteksi di sysfs; mencoba slot $gpu"
-  else
-    log "GPU terdeteksi di $gpu"
+    log "GPU tidak terdeteksi di sysfs (slot $gpu)."
+    reboot_required
+    return $?
   fi
+  log "GPU terdeteksi di $gpu"
 
-  local audio="${gpu%.*}.1"
+  if bus_failure "$gpu"; then
+    reboot_required
+    return $?
+  fi
 
   stop_container
-
-  # Pastikan modul amdgpu siap dipindai ulang.
-  pci_reset_one "$gpu"
-  pci_reset_one "$audio"
-
-  # Bila perangkat belum kembali, coba muat ulang modul amdgpu (hanya berhasil
-  # jika tidak ada pemakai lain; jangan paksa matikan kontainer proyek lain).
-  if [ ! -d "/sys/bus/pci/devices/$gpu" ]; then
-    log "Memindai ulang bus PCI"
-    printf '1' > /sys/bus/pci/rescan 2>/dev/null || true
-    sleep 2
-  fi
-  if [ ! -d "/sys/bus/pci/devices/$gpu" ]; then
-    log "Perangkat belum muncul; mencoba reload modul amdgpu"
-    modprobe -r amdgpu >/dev/null 2>&1 || true
-    sleep 1
-    printf '1' > /sys/bus/pci/rescan 2>/dev/null || true
-    modprobe amdgpu >/dev/null 2>&1 || true
-    sleep 3
+  if start_container; then
+    return 0
   fi
 
-  if [ -d "/sys/bus/pci/devices/$gpu" ]; then
-    log "Perangkat kembali di bus: $(cat "/sys/bus/pci/devices/$gpu/vendor" 2>/dev/null || echo '?')"
-  else
-    log "PERINGATAN: perangkat $gpu masih tidak terlihat di bus PCI"
-  fi
-
-  # Kembalikan izin TTY/aplikasi bila driver sempat dilepas; tidak menyentuh
-  # konfigurasi proyek lain.
-  if command -v udevadm >/dev/null 2>&1; then
-    udevadm settle >/dev/null 2>&1 || true
-  fi
-
-  local render
-  render="$(ls /dev/dri/renderD* 2>/dev/null | head -1 || true)"
-  if [ -n "$render" ]; then
-    log "Node render tersedia: $render"
-  else
-    log "PERINGATAN: /dev/dri/renderD* belum tersedia"
-  fi
-
-  start_container
+  log "Kontainer tidak sehat setelah restart; penyebab kemungkinan driver/GPU macet."
+  reboot_required
+  return $?
 }
 
 watch_loop() {
-  as_root
+  as_root "--watch"
   local failures=0 last_attempt=0
-  log "Watchdog GPU aktif (interval ${WATCH_INTERVAL}s, ambang ${FAIL_THRESHOLD} gagal, jeda ${COOLDOWN}s)."
+  log "Watchdog Vulkan aktif (interval ${WATCH_INTERVAL}s, ambang ${FAIL_THRESHOLD} gagal)."
+
   while true; do
-    if container_running; then
-      if health_ok; then
+    if health_ok; then
+      failures=0
+    elif container_running; then
+      failures=$((failures + 1))
+      log "Health gagal (${failures}/${FAIL_THRESHOLD})"
+      local now
+      now="$(date +%s)"
+      if [ "$failures" -ge "$FAIL_THRESHOLD" ] && [ $((now - last_attempt)) -ge "$COOLDOWN" ]; then
+        last_attempt="$now"
         failures=0
-      else
-        failures=$((failures + 1))
-        log "Health gagal (${failures}/${FAIL_THRESHOLD})"
-        local now
-        now="$(date +%s)"
-        if [ "$failures" -ge "$FAIL_THRESHOLD" ] && [ $((now - last_attempt)) -ge "$COOLDOWN" ]; then
-          log "Memicu pemulihan GPU otomatis"
-          last_attempt="$now"
-          failures=0
-          recover || log "Pemulihan otomatis gagal; akan dicoba lagi setelah jeda."
+        if ! recover; then
+          log "Pemulihan otomatis berhenti; perlu reboot host. Hentikan watchdog."
+          exit 3
         fi
       fi
     else
@@ -218,7 +212,7 @@ case "${1:-}" in
     watch_loop
     ;;
   ""|--once)
-    recover
+    recover "$@"
     ;;
   *)
     echo "Pemakaian: sudo $0 [--watch]" >&2

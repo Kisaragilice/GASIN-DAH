@@ -313,6 +313,28 @@ disebut di bagian “Baca Dulu”.
      pengguna punya tombol Hapus + dialog konfirmasi ketik email.
   Test backend **208/208** (5 test baru `tests/iterasi20.test.js`); frontend
   `npm run check` lulus; diverifikasi browser Playwright 1440/768/390 px.
+- **Iterasi 21 Des 2026 — inference CPU stabil setelah RX 580 jatuh lagi**:
+  1. Ditemukan bukti di `journalctl -k -b -1`: root port `0000:00:03.0`
+     melaporkan `AER: Uncorrectable (Fatal)`, `amdgpu 0000:03:00.0: device lost
+     from bus`, `pci_channel_io_perm_failure`, lalu `AER: device recovery
+     failed`. Fan RX 580 berputar maksimum, `vulkaninfo` dan `llama-server`
+     tertahan di state `D`, dan btop tidak bisa dibuka. Link PCIe mati sehingga
+     reset sysfs/`recover-gpu.sh` lama ikut menggantung; **hanya reboot** yang
+     memulihkan.
+  2. Jalur AI default dipindah ke **CPU-only**:
+     `inference/docker-compose.cpu.yml` (image `llama.cpp:server`, tanpa
+     `/dev/dri`/`/dev/kfd`), container `gasin-dah-inference-cpu`, alias network
+     `inference:5000`, port health `127.0.0.1:5001`. Terukur Xeon E5-2680 v4:
+     ±4,8 token/detik, RAG 91 token + 2.044 konteks ±46 s, VRAM 0 MB.
+  3. `inference/recover-gpu.sh` dibuat aman: tidak lagi menulis ke sysfs PCI,
+     mendeteksi `device lost`/AER fatal lalu langsung menyarankan
+     `sudo reboot`, dan semua operasi Docker memakai `timeout`. Unit
+     `inference/gpu-recover.service` kini hanya opsional untuk mode Vulkan.
+  4. Compose Vulkan tetap ada sebagai eksperimental, tetapi bukan default dan
+     tidak boleh berjalan bersamaan dengan CPU/PyTorch.
+  `/api/health` backend tetap `ai.reachable: true` dengan CPU; `POST
+  /api/knowledge/ask` diuji nyata dan menjawab AHSP dalam ±46 s tanpa menyentuh
+  GPU. Dokumentasi diperbarui di `docs/INFERENCE_SERVICE.md`.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan

@@ -1,0 +1,76 @@
+# Inference CPU-only (llama.cpp) — jalur stabil untuk RX 580.
+#
+# Mode ini SENGAJA tidak me-mount /dev/dri atau /dev/kfd sama sekali, sehingga
+# proses AI tidak bisa menyentuh GPU. Ini mencegah kejadian GPU jatuh dari bus
+# PCIe saat pengujian AI (RX 580/gfx803 tidak stabil untuk Vulkan compute).
+#
+#   docker compose -f inference/docker-compose.cpu.yml up -d
+#   curl http://127.0.0.1:5001/health
+#
+# Jangan jalankan bersamaan dengan service Vulkan/PyTorch karena ketiganya
+# memakai alias network `inference` dan port loopback 5001.
+name: gasin-dah-cpu
+
+services:
+  inference-cpu:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    entrypoint: ["/app/llama-server"]
+    container_name: gasin-dah-inference-cpu
+    restart: unless-stopped
+    # Tanpa devices/group_add: tidak ada akses GPU sama sekali.
+    environment:
+      LLAMA_ARG_N_PREDICT: "768"
+      LLAMA_ARG_HOST: "0.0.0.0"
+      LLAMA_ARG_PORT: "5000"
+      LLAMA_ARG_JINJA: "1"
+    command:
+      - --model
+      - /models/qwen35-4b-base-b12342-Q5_K_M.gguf
+      - --lora
+      - /models/qwen35-4b-pupr-lora.gguf
+      - --alias
+      - qwen3.5-4b-pupr-lora
+      # CPU murni. Image CPU mengabaikan opsi ini, tetapi ditulis eksplisit
+      # agar tidak ada layer yang tanpa sengaja dikirim ke GPU.
+      - --n-gpu-layers
+      - "0"
+      # Xeon E5-2680 v4: 28 thread logis. Sisakan beberapa thread untuk
+      # backend, database, dan proses lain di server.
+      - --threads
+      - "${LLAMA_CPU_THREADS:-24}"
+      - --ctx-size
+      - "8192"
+      - --batch-size
+      - "2048"
+      - --ubatch-size
+      - "512"
+      - --reasoning-budget
+      - "0"
+      - --parallel
+      - "1"
+    volumes:
+      - ${GGUF_MODEL_DIR:-/home/server/models/gasin-dah}:/models:ro
+    ports:
+      # Loopback saja; backend memakai alias network `inference:5000`.
+      - "127.0.0.1:5001:5000"
+    networks:
+      gasin-inference: {}
+      rumah-tumbuh-ai:
+        aliases:
+          - inference
+    cpus: "${LLAMA_CPU_LIMIT:-24}"
+    mem_limit: 12g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+networks:
+  gasin-inference:
+    name: gasin-inference
+    external: true
+  rumah-tumbuh-ai:
+    name: rumah-tumbuh-ai
+    external: true

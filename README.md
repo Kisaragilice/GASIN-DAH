@@ -332,8 +332,11 @@ nano backend/.env
 ```
 
 Catatan: `docker-compose.yml` root sudah men-set `AI_BASE_URL`/`AI_MODEL`
-menjuju service **inference** internal (`http://inference:5000/v1`), jadi nilai
+menuju service **inference** internal (`http://inference:5000/v1`), jadi nilai
 LLM di `backend/.env` terutama dipakai saat menjalankan backend di luar Docker.
+Khusus server dengan RX 580 (gfx803), jalur inference yang dipakai adalah
+`inference/docker-compose.cpu.yml` (CPU-only, tanpa akses `/dev/dri`); detail di
+`docs/INFERENCE_SERVICE.md`.
 
 Nilai minimum untuk produksi:
 
