@@ -86,7 +86,8 @@ test('seed demo memiliki role demo dan kuota demo', async () => {
   const usage = await request('/api/ai/usage', { token: res.body.data.token });
   assert.equal(usage.status, 200);
   assert.equal(usage.body.data.quota.role, 'demo');
-  assert.equal(usage.body.data.quota.limit, 5);
+  assert.equal(usage.body.data.quota.limit, 0);
+  assert.equal(usage.body.data.quota.unlimited, true);
   assert.equal(usage.body.data.queue.concurrency, 1);
 });
 
@@ -266,6 +267,43 @@ test('antrean: konkurensi 1, antrean penuh ditolak, prioritas peran', async () =
   const done = db.prepare(`SELECT * FROM ai_usage WHERE user_id = ? ORDER BY id DESC LIMIT 1`).get(adminId);
   assert.equal(done.status, 'completed');
   assert.equal(done.kind, 'test');
+});
+
+test('antrean: admin tidak menunggu antrean, demo tanpa batas & didahulukan dari user', async () => {
+  const db = getDb();
+  const queue = new AiQueue({ concurrency: 1, maxPending: 2, timeoutMs: 5000 });
+  const userId = insertUser('langsung-user@tahap3.test', 'user');
+  const demoId = insertUser('langsung-demo@tahap3.test', 'demo');
+  const adminId = insertUser('langsung-admin@tahap3.test', 'admin');
+  const order = [];
+  let releaseUser;
+  const gate = new Promise((resolve) => { releaseUser = resolve; });
+
+  const pUser = queue.submit({
+    userId, kind: 'test', db,
+    run: async () => { order.push('user'); await gate; return { who: 'user' }; },
+  });
+  // Meski slot reguler sedang dipakai user, admin tetap langsung berjalan.
+  const pAdmin = queue.submit({
+    userId: adminId, kind: 'test', db,
+    run: async () => { order.push('admin'); return { who: 'admin' }; },
+  });
+  await pAdmin;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(order, ['user', 'admin'], 'admin mulai tanpa menunggu antrean/slot');
+  assert.equal(queue.stats().active, 1, 'user masih aktif');
+
+  const demoQuota = quotaStatus(db.prepare('SELECT * FROM users WHERE id = ?').get(demoId));
+  assert.equal(demoQuota.unlimited, true, 'demo selalu tanpa batas');
+  const pDemo = queue.submit({
+    userId: demoId, kind: 'test', db,
+    run: async () => { order.push('demo'); return { who: 'demo' }; },
+  });
+  releaseUser();
+  const [u, d] = await Promise.all([pUser, pDemo]);
+  assert.deepEqual(u, { who: 'user' });
+  assert.deepEqual(d, { who: 'demo' });
+  assert.deepEqual(order, ['user', 'admin', 'demo']);
 });
 
 test('antrean: timeout menunggu menghasilkan AI_QUEUE_TIMEOUT dan kegagalan tercatat di log', async () => {

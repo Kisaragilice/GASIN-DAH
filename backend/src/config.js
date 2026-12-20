@@ -89,7 +89,8 @@ export const config = {
     queueTimeoutMs: num(process.env.AI_QUEUE_TIMEOUT_MS, 420000),
     // Batas permintaan AI per pengguna per hari (waktu UTC). 0 = tanpa batas.
     dailyLimitUser: Math.max(0, num(process.env.AI_DAILY_LIMIT_USER, 30)),
-    dailyLimitDemo: Math.max(0, num(process.env.AI_DAILY_LIMIT_DEMO, 200)),
+    // Akun demo selalu tanpa batas (lihat quotaLimitForRole).
+    dailyLimitDemo: 0,
     dailyLimitAdmin: Math.max(0, num(process.env.AI_DAILY_LIMIT_ADMIN, 0)),
   },
 };

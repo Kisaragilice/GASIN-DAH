@@ -242,7 +242,7 @@ function renderOverview(
     </div>
 
     <section class="card panel">
-      <div class="panel-head"><div><h2>Antrean & permintaan AI aktif</h2><p>Konkurensi ${queue.concurrency} · batas tunggu ${formatNumber(queue.timeout_ms / 1000, 0)} s · urutan prioritas admin &gt; demo &gt; user.</p></div>
+      <div class="panel-head"><div><h2>Antrean & permintaan AI aktif</h2><p>Konkurensi ${queue.concurrency} · batas tunggu ${formatNumber(queue.timeout_ms / 1000, 0)} s · urutan prioritas admin &gt; demo &gt; user; admin langsung berjalan tanpa menunggu antrean, demo tanpa batas kuota.</p></div>
         <button class="btn btn-secondary btn-sm" type="button" data-admin-refresh>${icon('i-trending')} Muat ulang</button>
       </div>
       ${activeRows}

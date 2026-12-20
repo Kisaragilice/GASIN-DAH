@@ -335,6 +335,23 @@ disebut di bagian “Baca Dulu”.
   `/api/health` backend tetap `ai.reachable: true` dengan CPU; `POST
   /api/knowledge/ask` diuji nyata dan menjawab AHSP dalam ±46 s tanpa menyentuh
   GPU. Dokumentasi diperbarui di `docs/INFERENCE_SERVICE.md`.
+- **Iterasi 21 Des 2026 (lanjutan) — antrean admin/demo & bilah analisis**:
+  1. Admin selalu langsung dijalankan tanpa menunggu antrean/slot dan tidak
+     terkena batas antrean; demo didahulukan dari user biasa dan kuota demo
+     selalu tanpa batas (`quotaLimitForRole('demo') = 0`).
+  2. `GET /api/analyses` menyertakan posisi antrean nyata
+     (`queue_position`/`queue_total`), waktu tunggu, dan durasi berjalan
+     (`elapsed_ms`) dari antrean in-process.
+  3. Bilah progres analisis menampilkan waktu nyata yang berjalan (bukan
+     estimasi) serta nomor antrean "Antrean X dari Y".
+  Test backend diperbarui; dokumentasi `docs/TAHAP3.md` dan
+  `docs/DEPLOYMENT.md` ikut diperbarui.
+- **Iterasi 21 Des 2026 (lanjutan 2) — compose GPU opt-in**: root
+  `docker-compose.yml` tidak lagi ikut menyalakan service inference GPU secara
+  default (profil `gpu-inference`, tanpa `depends_on` dari backend). Default
+  server tetap web + backend; inference AI dijalankan terpisah lewat
+  `inference/docker-compose.cpu.yml` dengan alias network `inference`.
+  Ini mencegah `docker compose up -d --build` tanpa sengaja menyentuh RX 580.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan

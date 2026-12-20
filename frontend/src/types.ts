@@ -492,6 +492,13 @@ export interface AnalysisSummary {
   completed_at: string | null;
   pending_approvals: number;
   tool_calls: number;
+  /** Posisi nyata di antrean AI (hanya saat status queued). */
+  queue_position?: number | null;
+  queue_total?: number | null;
+  queue_waiting_ms?: number | null;
+  /** Waktu mulai nyata & durasi berjalan (hanya saat status running). */
+  started_at?: string | null;
+  elapsed_ms?: number | null;
 }
 
 export interface DashboardData {

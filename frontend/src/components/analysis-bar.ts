@@ -30,9 +30,13 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 let timer: number | null = null;
+let elapsedTimer: number | null = null;
 let running = false;
 let lastSignature = '';
 let startedAt = 0;
+let elapsedBaseMs = 0;
+let elapsedBaseAt = 0;
+let elapsedStatus = 'queued';
 
 function host(): HTMLElement | null {
   return qs<HTMLElement>('#analysis-bar');
@@ -49,6 +53,62 @@ function ensureHost(): HTMLElement {
   element.setAttribute('aria-live', 'polite');
   document.body.appendChild(element);
   return element;
+}
+
+function parseServerTime(value: string | null | undefined): number {
+  if (!value) return Date.now();
+  const normalized = /[zZ]|[+-]\d\d:\d\d$/.test(value)
+    ? value
+    : `${value.replace(' ', 'T')}Z`;
+  const parsed = Date.parse(normalized);
+  return Number.isFinite(parsed) ? parsed : Date.now();
+}
+
+function formatDuration(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+function elapsedText(): string {
+  const ms = elapsedBaseMs + Math.max(0, Date.now() - elapsedBaseAt);
+  return `${elapsedStatus === 'queued' ? 'Menunggu' : 'Berjalan'} ${formatDuration(ms)}`;
+}
+
+function updateElapsed(): void {
+  const node = host()?.querySelector<HTMLElement>('[data-elapsed]');
+  if (node) node.textContent = elapsedText();
+}
+
+function startElapsedTimer(): void {
+  if (elapsedTimer !== null) return;
+  elapsedTimer = window.setInterval(updateElapsed, 1000);
+}
+
+function stopElapsedTimer(): void {
+  if (elapsedTimer !== null) {
+    window.clearInterval(elapsedTimer);
+    elapsedTimer = null;
+  }
+}
+
+function setElapsed(item: AnalysisSummary): void {
+  const queued = item.status === 'queued';
+  elapsedStatus = item.status;
+  const waiting = item.queue_waiting_ms;
+  const runningMs = item.elapsed_ms;
+  if (queued && waiting != null && Number.isFinite(Number(waiting))) {
+    elapsedBaseMs = Math.max(0, Number(waiting));
+  } else if (!queued && runningMs != null && Number.isFinite(Number(runningMs))) {
+    elapsedBaseMs = Math.max(0, Number(runningMs));
+  } else {
+    elapsedBaseMs = Math.max(0, Date.now() - parseServerTime(item.created_at));
+  }
+  elapsedBaseAt = Date.now();
 }
 
 /** Angka progres 0-100 yang aman; `queued` selalu tampil tak-tentu. */
@@ -74,6 +134,7 @@ function render(items: AnalysisSummary[]): void {
     lastSignature = '';
     shownProgress = 0;
     shownAnalysisId = 0;
+    stopElapsedTimer();
     return;
   }
 
@@ -86,12 +147,18 @@ function render(items: AnalysisSummary[]): void {
   if (item.id === shownAnalysisId) value = Math.max(value, shownProgress);
   shownAnalysisId = item.id;
   shownProgress = value;
+  setElapsed(item);
 
   const indeterminate = queued || value <= 0;
-  const stage = STAGE_LABEL[item.status] || item.status;
-  const signature = `${item.id}:${item.status}:${value}:${items.length}`;
+  const hasQueuePosition = queued && item.queue_position != null && item.queue_total != null;
+  const stage = hasQueuePosition
+    ? `Antrean ${item.queue_position} dari ${item.queue_total}`
+    : (STAGE_LABEL[item.status] || item.status);
+  const extraSuffix = extra > 0 && !hasQueuePosition ? ` · +${extra} antre` : '';
+  const signature = `${item.id}:${item.status}:${value}:${items.length}:${item.queue_position ?? ''}:${item.queue_total ?? ''}`;
 
   element.hidden = false;
+  startElapsedTimer();
   if (signature !== lastSignature) {
     lastSignature = signature;
     const reduced = prefersReducedMotion();
@@ -101,7 +168,8 @@ function render(items: AnalysisSummary[]): void {
         <span class="analysis-bar-body">
           <span class="analysis-bar-head">
             <strong>${escapeHtml(item.project_name || 'Proyek')}</strong>
-            <span class="analysis-bar-stage">${escapeHtml(stage)}${extra > 0 ? ` · +${extra} antre` : ''}</span>
+            <span class="analysis-bar-stage">${escapeHtml(stage)}${extraSuffix}</span>
+            <span class="analysis-bar-time" data-elapsed>${escapeHtml(elapsedText())}</span>
           </span>
           <span class="analysis-bar-track${indeterminate ? ' is-indeterminate' : ''}" role="progressbar"
                 aria-valuemin="0" aria-valuemax="100"
@@ -149,6 +217,7 @@ export function startAnalysisBar(): void {
 export function stopAnalysisBar(): void {
   running = false;
   if (timer !== null) { window.clearTimeout(timer); timer = null; }
+  stopElapsedTimer();
   const element = host();
   if (element) { element.hidden = true; element.innerHTML = ''; }
   lastSignature = '';
@@ -163,6 +232,9 @@ export function stopAnalysisBar(): void {
 export function notifyAnalysisStarted(projectId: number, projectName?: string): void {
   const element = ensureHost();
   element.hidden = false;
+  elapsedStatus = 'queued';
+  elapsedBaseMs = 0;
+  elapsedBaseAt = Date.now();
   element.innerHTML = `
     <a class="analysis-bar-card" href="/projects/${projectId}?tab=ringkasan">
       <span class="analysis-bar-icon" aria-hidden="true">${icon('i-sparkles')}</span>
@@ -170,6 +242,7 @@ export function notifyAnalysisStarted(projectId: number, projectName?: string): 
         <span class="analysis-bar-head">
           <strong>${escapeHtml(projectName || 'Proyek')}</strong>
           <span class="analysis-bar-stage">Menyiapkan analisis</span>
+          <span class="analysis-bar-time" data-elapsed>${escapeHtml(elapsedText())}</span>
         </span>
         <span class="analysis-bar-track is-indeterminate" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Progres analisis">
           <span class="analysis-bar-fill" style="width:38%"></span>
@@ -177,5 +250,6 @@ export function notifyAnalysisStarted(projectId: number, projectName?: string): 
       </span>
       <span class="analysis-bar-pct">·</span>
     </a>`;
+  startElapsedTimer();
   startAnalysisBar();
 }

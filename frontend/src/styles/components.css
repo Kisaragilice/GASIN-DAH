@@ -487,6 +487,14 @@ input[type="range"]::-moz-range-thumb {
   text-overflow: ellipsis;
 }
 .analysis-bar-stage { font-size: .72rem; color: #b9b9b0; white-space: nowrap; }
+.analysis-bar-time {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: .72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cat-yellow);
+  white-space: nowrap;
+}
 
 .analysis-bar-track {
   position: relative;

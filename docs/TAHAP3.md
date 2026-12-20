@@ -6,10 +6,12 @@
   konkurensi default 1 (sesuai GPU 8 GB yang hanya satu generasi serentak),
   batas antrean `AI_QUEUE_MAX_PENDING` (default 20), timeout tunggu
   `AI_QUEUE_TIMEOUT_MS` (default 420 s), prioritas `admin > demo > user`,
-  FIFO di dalam prioritas. Error terklasifikasi: `AI_QUEUE_FULL` (503),
+  FIFO di dalam prioritas. Admin selalu langsung dijalankan tanpa menunggu
+  antrean/slot dan tidak terkena batas antrean; demo didahulukan dari user
+  biasa. Error terklasifikasi: `AI_QUEUE_FULL` (503),
   `AI_QUEUE_TIMEOUT` (504). Setiap permintaan tercatat di tabel `ai_usage`.
 - **Kuota harian per pengguna**: `AI_DAILY_LIMIT_USER` (30),
-  `AI_DAILY_LIMIT_DEMO` (200), `AI_DAILY_LIMIT_ADMIN` (0 = tanpa batas).
+  `AI_DAILY_LIMIT_ADMIN` (0 = tanpa batas); akun demo selalu tanpa batas.
   Melebihi kuota → `429 AI_QUOTA_EXCEEDED`. Endpoint yang dibungkus:
   `POST /api/orchestrator/:projectId`, `POST /api/specialists/:name`,
   `POST /api/knowledge/ask`, `POST /api/projects/:id/analyze` dan
@@ -41,12 +43,14 @@
   `stages`), panel "Panggil specialist langsung" di halaman AI Agents
   (`POST /api/specialists/:name`), kuota AI harian di sidebar, dan halaman
   `/admin` untuk admin.
-- **Docker Compose**: root `docker-compose.yml` kini menjalankan `web`,
-  `backend`, dan `inference` bersama dalam satu perintah
-  (`docker compose --env-file .env.docker.example up -d --build`).
-  Backend memanggil inference lewat network internal (`http://inference:5000/v1`),
-  port inference tidak dipublikasikan ke host. `inference/docker-compose.yml`
-  tetap ada untuk menjalankan inference saja (jangan bersamaan di GPU yang sama).
+- **Docker Compose**: root `docker-compose.yml` menjalankan `web` + `backend`
+  (`docker compose --env-file .env.docker.example up -d --build`). Inference AI
+  default adalah CPU-only (`inference/docker-compose.cpu.yml`) yang dijalankan
+  terpisah dan terhubung lewat network internal `rumah-tumbuh-ai` dengan alias
+  `inference` (`http://inference:5000/v1`), sehingga port inference tidak
+  dipublikasikan ke host. Service `inference` GPU/ROCm di root compose bersifat
+  opt-in (`--profile gpu-inference`) dan tidak boleh berjalan bersamaan dengan
+  CPU/PyTorch/Vulkan.
 
 ## Pengujian
 

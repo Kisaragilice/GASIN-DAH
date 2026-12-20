@@ -28,8 +28,10 @@ export class AiQueueError extends Error {
 const ROLE_PRIORITY = { admin: 0, demo: 1, user: 2 };
 
 export function quotaLimitForRole(role) {
+  // Admin dan akun demo tidak dibatasi kuota harian. Nilai env tetap
+  // dihormati untuk admin, tetapi demo selalu tanpa batas sesuai kebijakan.
   if (role === 'admin') return config.ai.dailyLimitAdmin;
-  if (role === 'demo') return config.ai.dailyLimitDemo;
+  if (role === 'demo') return 0;
   return config.ai.dailyLimitUser;
 }
 
@@ -107,6 +109,7 @@ export class AiQueue {
       kind: item.kind,
       label: item.label,
       project_id: item.projectId ?? null,
+      analysis_id: item.meta?.analysis_id ?? null,
       started_at: new Date(item.startedAt).toISOString(),
       elapsed_ms: now - item.startedAt,
     }));
@@ -120,6 +123,7 @@ export class AiQueue {
       kind: item.kind,
       label: item.label,
       project_id: item.projectId ?? null,
+      analysis_id: item.meta?.analysis_id ?? null,
       waiting_ms: now - item.enqueuedAt,
     }));
 
@@ -188,8 +192,13 @@ export class AiQueue {
     const user = db.prepare('SELECT id, role, name, email FROM users WHERE id = ?').get(userId)
       || { id: userId, role, name: null, email: null };
     enforceQuota(user, db);
+    const effectiveRole = user.role || role;
+    const isAdmin = effectiveRole === 'admin';
 
-    if (this.pending.length >= this.maxPending) {
+    // Admin selalu didahulukan dan tidak pernah menunggu antrean: langsung
+    // dijalankan meskipun slot reguler sedang penuh, serta tidak terkena
+    // batas antrean. Demo tetap prioritas di atas user biasa.
+    if (!isAdmin && this.pending.length >= this.maxPending) {
       this.totals.rejected += 1;
       logSystem('warn', 'ai_queue', `Antrean AI penuh; permintaan ${kind} ditolak`, {
         userId, meta: { kind, pending: this.pending.length, max_pending: this.maxPending },
@@ -215,7 +224,7 @@ export class AiQueue {
         userId,
         userName: user.name || null,
         userEmail: user.email || null,
-        role: user.role || role,
+        role: effectiveRole,
         kind,
         label,
         projectId,
@@ -224,7 +233,7 @@ export class AiQueue {
         db,
         enqueuedAt: Date.now(),
         startedAt: null,
-        priority: ROLE_PRIORITY[user.role] ?? ROLE_PRIORITY.user,
+        priority: ROLE_PRIORITY[effectiveRole] ?? ROLE_PRIORITY.user,
         seq: ++this.seq,
         settled: false,
         timer: null,
@@ -252,6 +261,12 @@ export class AiQueue {
         this.pump();
       }, ttl);
       if (typeof item.timer.unref === 'function') item.timer.unref();
+
+      if (isAdmin) {
+        // Jalankan langsung tanpa masuk daftar menunggu.
+        this.start(item);
+        return;
+      }
 
       this.pending.push(item);
       this.pending.sort((a, b) => a.priority - b.priority || a.seq - b.seq);

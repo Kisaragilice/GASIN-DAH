@@ -195,13 +195,14 @@ rumah-tumbuh.example.com {
 Mode `deterministic` melewati LLM dan menyelesaikan analisis dalam hitungan
 detik; berguna saat inference service sedang mati.
 
-Sejak Tahap 3, inference service sudah menyatu di `docker-compose.yml` root
-(`web` + `backend` + `inference`) sehingga satu perintah
-`docker compose up -d --build` menjalankan seluruh layanan yang perlu berjalan
-bersama. Inference hanya dapat diakses lewat network internal compose
-(`http://inference:5000/v1`) dan tidak dipublikasikan ke host. Bila tidak ingin
-menjalankan inference (tanpa GPU), hapus/comment service `inference` atau
-jalankan backend dengan `AGENT_MODE=deterministic`.
+Root `docker-compose.yml` menjalankan `web` + `backend` dengan satu perintah
+`docker compose up -d --build`. Inference AI default adalah **CPU-only** di
+`inference/docker-compose.cpu.yml` (tanpa `/dev/dri`), dijalankan terpisah dan
+terhubung lewat network internal `rumah-tumbuh-ai` dengan alias `inference`
+(`http://inference:5000/v1`) sehingga tidak dipublikasikan ke host. Service
+`inference` GPU/ROCm di root compose kini **opt-in** lewat
+`--profile gpu-inference` dan tidak boleh dipakai di server dengan RX 580.
+Tanpa inference, backend tetap berjalan dengan `AGENT_MODE=deterministic`.
 
 `inference/docker-compose.yml` tetap tersedia untuk menjalankan inference saja
 (mis. saat pengembangan model); jangan menjalankannya bersamaan dengan compose
@@ -220,8 +221,8 @@ Variabel opsional (default di `backend/src/config.js`):
 | `AI_QUEUE_MAX_PENDING` | `20` | Batas antrean menunggu |
 | `AI_QUEUE_TIMEOUT_MS` | `420000` | Batas total tunggu+turunkan; nginx `proxy_read_timeout` 480 s |
 | `AI_DAILY_LIMIT_USER` | `30` | Kuota AI harian per pengguna (`0` = tanpa batas) |
-| `AI_DAILY_LIMIT_DEMO` | `200` | Kuota akun demo |
-| `AI_DAILY_LIMIT_ADMIN` | `0` | Kuota admin (tanpa batas) |
+| `AI_DAILY_LIMIT_DEMO` | `0` | Akun demo selalu tanpa batas (nilai env diabaikan) |
+| `AI_DAILY_LIMIT_ADMIN` | `0` | Kuota admin (tanpa batas; admin langsung berjalan tanpa menunggu antrean) |
 | `ADMIN_EMAILS` | kosong | Email admin bootstrap (dipisah koma); akun dipromosikan saat login |
 
 Buat admin:

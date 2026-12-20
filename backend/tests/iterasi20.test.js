@@ -240,7 +240,7 @@ test('admin overview menyertakan antrean per pengguna dan sisa kuota', async () 
   assert.ok(Array.isArray(overview.body.data.queue.by_user));
   const demo = overview.body.data.usage_per_user.find((row) => row.email === 'demo@rumahtumbuh.ai');
   assert.ok(demo);
-  assert.equal(demo.quota_unlimited, false);
+  assert.equal(demo.quota_unlimited, true);
   assert.equal(typeof demo.queue_active, 'number');
   assert.equal(typeof demo.queue_pending, 'number');
 

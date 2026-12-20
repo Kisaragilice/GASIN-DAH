@@ -1,12 +1,16 @@
 name: rumah-tumbuh-ai
 
-# Satu perintah menjalankan seluruh layanan yang berjalan bersama:
+# Default server ini: web (nginx, port publik) -> backend (Express).
+# Inference AI default adalah CPU-only di inference/docker-compose.cpu.yml
+# (tanpa akses GPU, lihat docs/INFERENCE_SERVICE.md). Service `inference` di
+# bawah hanya untuk GPU/ROCm eksperimental dan tidak ikut dijalankan kecuali
+# memakai profil eksplisit `--profile gpu-inference`.
 #   docker compose --env-file .env.docker.example up -d --build
-# Layanan: web (nginx, port publik) -> backend (Express) -> inference (GPU/ROCm).
-# Backend tetap dapat melayani jalur deterministik bila inference belum siap.
 
 services:
   inference:
+    # Opt-in: jangan pernah menyalakan GPU RX 580 secara tidak sengaja.
+    profiles: ["gpu-inference"]
     build:
       context: ./inference
     image: gasin-dah/inference:latest
@@ -64,11 +68,8 @@ services:
     image: rumah-tumbuh-ai/backend:latest
     container_name: rumah-tumbuh-backend
     restart: unless-stopped
-    depends_on:
-      inference:
-        # Backend tetap hidup walau inference belum siap/lambat (mode deterministik);
-        # jadi cukup service_started, bukan service_healthy.
-        condition: service_started
+    # Tidak bergantung pada service inference: backend tetap hidup dan memakai
+    # inference CPU eksternal (alias network `inference`) atau mode deterministik.
     env_file:
       - ./backend/.env
     environment:
@@ -127,6 +128,8 @@ networks:
   rumah-tumbuh:
     name: rumah-tumbuh-ai
 
-# CATATAN: inference/docker-compose.yml tetap tersedia untuk menjalankan
-# inference saja (mis. saat pengembangan model). Jangan jalankan keduanya
-# bersamaan di GPU yang sama.
+# CATATAN: inference/docker-compose.yml dan service `inference` di atas hanya
+# untuk GPU/ROCm eksperimental (profil `gpu-inference`). Untuk server ini,
+# jalankan inference CPU lebih dulu:
+#   docker compose -f inference/docker-compose.cpu.yml up -d
+# Jangan menjalankan CPU, PyTorch, dan Vulkan bersamaan.

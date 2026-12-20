@@ -235,9 +235,11 @@ Jangan commit file `.env`.
 
 ### Docker Compose (root)
 
-File [`docker-compose.yml`](docker-compose.yml) menjalankan **web + backend +
-inference** dengan satu perintah. Nilai dibaca dari environment shell atau
-`--env-file` (mis. `.env.docker.example`):
+File [`docker-compose.yml`](docker-compose.yml) menjalankan **web + backend**
+dengan satu perintah. Inference AI default adalah CPU-only lewat
+`inference/docker-compose.cpu.yml` (lihat `docs/INFERENCE_SERVICE.md`); service
+GPU di root compose bersifat opt-in (`--profile gpu-inference`). Nilai dibaca
+dari environment shell atau `--env-file` (mis. `.env.docker.example`):
 
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
@@ -553,7 +555,7 @@ inference/                  FastAPI/ROCm inference service (Qwen3.5-4B + LoRA)
 docs/                       arsitektur, API, HITL, knowledge engine, tools, deployment
 references/                 prototipe UI/UX asli dan dokumen referensi
 AGENTS.md                   handoff & catatan untuk AI agent berikutnya
-docker-compose.yml          web + backend + inference
+docker-compose.yml          web + backend (+ inference GPU via profil opt-in)
 ```
 
 `prompts/` berisi prompt pengerjaan per tahap. Folder ini sudah **tidak

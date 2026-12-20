@@ -5,6 +5,7 @@ import { ApiError, ok, parseJson, parsePagination, validate, wrap } from '../htt
 import { authRequired } from '../middleware/auth.js';
 import { applyRabValidation, getAnalysisDetail, parseProject } from '../ai/orchestrator.js';
 import { buildRabWorkbook, rabExportFilename } from '../export/rab-export.js';
+import { getAiQueue } from '../ai/queue.js';
 
 const router = Router();
 router.use(authRequired);
@@ -66,7 +67,31 @@ router.get('/', wrap(async (req, res) => {
      WHERE p.user_id = ?${statusClause}
      ORDER BY a.id DESC LIMIT ? OFFSET ?`
   ).all(req.user.id, ...statusArgs, limit, offset);
-  return ok(res, { items: rows, total, limit, offset }, 'Daftar analisis');
+
+  // Lengkapi dengan posisi antrean & waktu nyata (bukan estimasi) agar bilah
+  // progres dapat menampilkan "antrean X dari Y" dan durasi berjalan.
+  const queue = getAiQueue().stats();
+  const activeByAnalysis = new Map();
+  for (const entry of queue.active_requests) {
+    if (entry.analysis_id != null) activeByAnalysis.set(Number(entry.analysis_id), entry);
+  }
+  const pendingByAnalysis = new Map();
+  for (const entry of queue.pending_summary) {
+    if (entry.analysis_id != null) pendingByAnalysis.set(Number(entry.analysis_id), entry);
+  }
+  const items = rows.map((row) => {
+    const active = activeByAnalysis.get(row.id) || null;
+    const pending = pendingByAnalysis.get(row.id) || null;
+    return {
+      ...row,
+      queue_position: pending ? pending.position : null,
+      queue_total: pending ? queue.pending : null,
+      queue_waiting_ms: pending ? pending.waiting_ms : null,
+      started_at: active ? active.started_at : null,
+      elapsed_ms: active ? active.elapsed_ms : null,
+    };
+  });
+  return ok(res, { items, total, limit, offset }, 'Daftar analisis');
 }));
 
 router.get('/:id', wrap(async (req, res) => {
