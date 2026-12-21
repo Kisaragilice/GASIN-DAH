@@ -432,15 +432,27 @@ tidak membutuhkan driver ROCm/Vulkan. Kekurangan: lebih lambat dari Vulkan
 
 Jalur ini **tidak dipakai default** dan hanya untuk eksperimen. Service
 berbasis llama.cpp, berdiri sendiri, dan tidak menggantikan service PyTorch di
-atas. Compose: `inference/docker-compose.vulkan.yml`. Menjalankan mode ini
-kembali membuka risiko GPU RX 580 jatuh dari bus PCIe.
+atas. Compose: `inference/docker-compose.vulkan.yml`.
+
+Server ini memiliki dua GPU: RX 580 (Vulkan0, gfx803/Polaris) dan RX 6600 XT
+(Vulkan1, gfx1032/Navi23). Compose Vulkan **hanya memakai RX 6600 XT** lewat
+`--device ${LLAMA_VULKAN_DEVICE:-Vulkan1}`. RX 580 tidak dipakai untuk
+komputasi AI karena pernah memicu `device lost from bus` dan membutuhkan
+reboot host.
 
 ```bash
-# Hentikan PyTorch dulu: VRAM 8 GB tidak cukup untuk keduanya.
-docker stop gasin-dah-inference
+# Hentikan inference CPU/PyTorch dulu: satu alias network & satu port.
+docker compose -f inference/docker-compose.cpu.yml down
 docker compose -f inference/docker-compose.vulkan.yml up -d
 curl http://127.0.0.1:5001/health
+# Daftar device yang terlihat container:
+docker exec gasin-dah-inference-vulkan /app/llama-server --list-devices
 ```
+
+Multi-GPU (`Vulkan0,Vulkan1`) secara teknis bisa dicoba lewat
+`LLAMA_VULKAN_DEVICE`, tetapi **tidak disarankan**: arsitektur berbeda, model
+4B (Q5_K_M ±3 GB) sudah muat penuh di RX 6600 XT 8 GB, dan RX 580 tidak stabil
+untuk komputasi Vulkan.
 
 ### Mengapa base dibuat dengan konverter lama
 

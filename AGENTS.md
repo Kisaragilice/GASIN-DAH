@@ -352,6 +352,13 @@ disebut di bagian “Baca Dulu”.
   server tetap web + backend; inference AI dijalankan terpisah lewat
   `inference/docker-compose.cpu.yml` dengan alias network `inference`.
   Ini mencegah `docker compose up -d --build` tanpa sengaja menyentuh RX 580.
+- **Iterasi 21 Des 2026 (lanjutan 3) — pemilihan GPU Vulkan**: server
+  terdeteksi memiliki RX 580 (`Vulkan0`, gfx803) dan RX 6600 XT (`Vulkan1`,
+  gfx1032). `inference/docker-compose.vulkan.yml` kini memakai
+  `--device ${LLAMA_VULKAN_DEVICE:-Vulkan1}` sehingga hanya RX 6600 XT yang
+  dipakai; RX 580 tidak disentuh. Multi-GPU secara teknis bisa lewat Vulkan,
+  tetapi tidak disarankan (arsitektur berbeda, model 3 GB muat di satu GPU,
+  RX 580 tidak stabil).
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan

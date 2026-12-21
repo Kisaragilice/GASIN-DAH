@@ -4,6 +4,10 @@
 # (docker-compose.yml di direktori yang sama). Jangan jalankan keduanya
 # bersamaan: VRAM RX 6600 XT (8 GB) tidak cukup.
 #
+# Default hanya memakai RX 6600 XT (Vulkan1). RX 580 (Vulkan0) sengaja TIDAK
+# dipakai karena gfx803/Polaris pernah membuat link PCIe jatuh dari bus.
+# Ganti LLAMA_VULKAN_DEVICE hanya bila benar-benar paham risikonya.
+#
 #   docker compose -f inference/docker-compose.vulkan.yml up -d
 #   curl http://127.0.0.1:5001/health
 #
@@ -39,6 +43,10 @@ services:
       # (ia mencocokkan data[].id dengan AI_MODEL).
       - --alias
       - qwen3.5-4b-pupr-lora
+      # Pilih GPU secara eksplisit. Vulkan0 = RX 580 (tidak dipakai),
+      # Vulkan1 = RX 6600 XT. Daftar device: llama-server --list-devices.
+      - --device
+      - "${LLAMA_VULKAN_DEVICE:-Vulkan1}"
       # Seluruh layer di GPU. Terbukti ~29x lebih cepat dari CPU (2,0 -> 57,5 t/s).
       - --n-gpu-layers
       - "99"
