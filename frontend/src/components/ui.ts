@@ -218,7 +218,8 @@ export function openApprovalDialog(analysis: Analysis, onDone: () => void): void
               <input type="radio" name="approval-choice" value="${escapeHtml(option.value)}" ${optionIndex === 0 ? 'checked' : ''}>
               <span><strong>${escapeHtml(option.label)}</strong><small class="muted">${escapeHtml(option.description || '')}</small>${option.impact ? `<small class="muted">Dampak: ${escapeHtml(option.impact)}</small>` : ''}</span>
             </label>`).join('')}
-        </fieldset>`,
+        </fieldset>
+        <p class="field-note">${icon('i-info')} Keputusan Anda tidak mengubah angka RAB — angka selalu dihitung sistem dari data proyek. Yang berubah adalah status proyek dan apakah hasil boleh dipakai: disetujui berarti hasil diterima dan status proyek berjalan; diminta revisi berarti perbaikan diproses lewat analisis ulang.</p>`,
       footer: `<button type="button" class="btn btn-ghost" data-dialog-close>Batal</button>
         <button type="button" class="btn btn-primary" id="approval-submit">${icon('i-check')} Kirim keputusan</button>`,
       onMount: (dialog, close) => {
