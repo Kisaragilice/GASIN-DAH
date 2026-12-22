@@ -195,21 +195,24 @@ rumah-tumbuh.example.com {
 Mode `deterministic` melewati LLM dan menyelesaikan analisis dalam hitungan
 detik; berguna saat inference service sedang mati.
 
-Root `docker-compose.yml` menjalankan `web` + `backend` dengan satu perintah
-`docker compose up -d --build`. Inference AI default adalah **CPU-only** di
-`inference/docker-compose.cpu.yml` (tanpa `/dev/dri`), dijalankan terpisah dan
-terhubung lewat network internal `rumah-tumbuh-ai` dengan alias `inference`
-(`http://inference:5000/v1`) sehingga tidak dipublikasikan ke host. Service
-`inference` GPU/ROCm di root compose kini **opt-in** lewat
-`--profile gpu-inference` dan tidak boleh dipakai di server dengan RX 580.
-Tanpa inference, backend tetap berjalan dengan `AGENT_MODE=deterministic`.
+Root `docker-compose.yml` menjalankan **web + backend + AI** dengan satu
+perintah `docker compose up -d`. Service `inference` memakai llama.cpp
+(`ghcr.io/ggml-org/llama.cpp:server-vulkan`, juga menyertakan backend CPU) dan
+`inference/start-inference.sh` memilih mode otomatis: GPU Vulkan bila node
+`/dev/dri/renderD*` bisa diakses, CPU-only (`--n-gpu-layers 0`) bila tidak.
+Service `model-init` mengunduh model GGUF dari
+[Hugging Face](https://huggingface.co/kisaragilice/qwen35-4b-pupr) (~3,2 GB)
+ke volume `rumah-tumbuh-models` saat pertama kali. Backend memanggil AI lewat
+network internal `rumah-tumbuh-ai` dengan alias `inference`
+(`http://inference:5000/v1`) sehingga tidak dipublikasikan ke host.
+Bila `backend/.env` belum ada, `JWT_SECRET` dibuat otomatis dan disimpan di
+volume data. Tanpa layanan AI, backend tetap berjalan dengan
+`AGENT_MODE=deterministic`.
 
-`inference/docker-compose.yml` tetap tersedia untuk menjalankan inference saja
-(mis. saat pengembangan model); jangan menjalankannya bersamaan dengan compose
-root di GPU yang sama. Untuk server dengan RX 580 (gfx803), gunakan
-`inference/docker-compose.cpu.yml` (CPU-only, tanpa GPU) sebagai jalur default
-yang stabil dan hentikan kontainer inference GPU lebih dulu. Detail:
-`docs/INFERENCE_SERVICE.md`.
+Jalur manual di `inference/` (`docker-compose.cpu.yml`,
+`docker-compose.vulkan.yml`, `docker-compose.yml` ROCm) tetap tersedia untuk
+pengembangan model; jangan menjalankannya bersamaan dengan compose root di
+GPU yang sama. Detail historis: `docs/INFERENCE_SERVICE.md`.
 
 ### 2.6 Tahap 3 — antrean, kuota AI, dan admin
 

@@ -330,7 +330,7 @@ export async function renderAdmin(container: HTMLElement, _route: RouteInfo, use
     eyebrow: 'Administrator',
     title: 'Monitoring Admin',
     subtitle: 'Status server, inference/GPU, antrean AI, penggunaan per pengguna, dan log sistem.',
-    actions: '<a class="btn btn-secondary" href="/agents">AI Agents</a>',
+    actions: '<a class="btn btn-secondary" href="/agents">Agen AI</a>',
   })}
     <div id="admin-body">${skeleton(4)}</div>`;
 

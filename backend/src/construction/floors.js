@@ -303,7 +303,15 @@ export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
 export function buildFloorPlans(project, floorCount) {
   const count = Math.max(1, Math.min(8, Number(floorCount) || Number(project?.building_requirements?.floors) || 1));
   const declared = Array.isArray(project?.building_requirements?.rooms)
-    ? project.building_requirements.rooms.filter((room) => room && typeof room === 'object')
+    ? project.building_requirements.rooms
+      .filter((room) => room && typeof room === 'object')
+      .map((room) => {
+        const floor = Number(room.floor);
+        // Penugasan lantai di luar jumlah lantai proyek dirapatkan ke lantai
+        // terakhir agar ruang tidak hilang dari denah.
+        if (Number.isInteger(floor) && floor >= 1) return { ...room, floor: Math.min(count, floor) };
+        return room;
+      })
     : [];
   const assigned = declared.some((room) => Number.isInteger(Number(room.floor)) && Number(room.floor) >= 1);
 

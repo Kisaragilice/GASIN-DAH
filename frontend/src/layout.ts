@@ -23,7 +23,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { route: 'dashboard', href: '/dashboard', label: 'Dashboard', icon: 'i-grid' },
       { route: 'projects', href: '/projects', label: 'Proyek', icon: 'i-folder' },
-      { route: 'agents', href: '/agents', label: 'AI Agents', icon: 'i-bot', badge: '4' },
+      { route: 'agents', href: '/agents', label: 'Agen AI', icon: 'i-bot', badge: '4' },
     ],
   },
   {
@@ -49,7 +49,7 @@ const ROUTE_LABEL: Record<RouteName, string> = {
   projects: 'Proyek',
   'project-new': 'Proyek Baru',
   'project-detail': 'Proyek',
-  agents: 'AI Agents',
+  agents: 'Agen AI',
   planning: 'Perencanaan',
   budget: 'Budget & RAB',
   timeline: 'Timeline',
@@ -125,7 +125,7 @@ export function mountShell(user: User): void {
           </form>
           <div class="topbar-actions">
             <a class="btn btn-ghost btn-sm approval-link" href="/agents?filter=pending" id="approval-link">
-              ${icon('i-check-circle')} <span>Approval</span>
+              ${icon('i-check-circle')} <span>Persetujuan</span>
               <span class="count-dot" id="approval-count" hidden>0</span>
             </a>
             <button type="button" class="icon-btn has-dot" id="notif-btn" aria-label="Notifikasi" aria-expanded="false" aria-haspopup="dialog">${icon('i-bell')}</button>
@@ -248,7 +248,7 @@ export function updateNotificationDot(unread: number): void {
 
 export function updateQuotaCard(analyses: number, pending: number): void {
   const text = qs('#quota-text');
-  if (text) text.textContent = `${analyses} analisis · ${pending} approval`;
+  if (text) text.textContent = `${analyses} analisis · ${pending} persetujuan`;
   const fill = qs('#quota-fill');
   if (fill) fill.style.width = `${Math.min(100, Math.round((analyses / 12) * 100))}%`;
 }
@@ -364,7 +364,7 @@ async function renderNotifications(panel: HTMLElement): Promise<void> {
 }
 
 function notifItem(item: NotificationItem): string {
-  const tone = /approval|revisi/i.test(item.title) ? 'warning'
+  const tone = /approval|persetujuan|revisi/i.test(item.title) ? 'warning'
     : /selesai|disetujui/i.test(item.title) ? 'success' : 'info';
   const iconName = tone === 'warning' ? 'i-alert' : tone === 'success' ? 'i-check' : 'i-bot';
   return `<li class="notif-item ${item.is_read ? '' : 'unread'}">

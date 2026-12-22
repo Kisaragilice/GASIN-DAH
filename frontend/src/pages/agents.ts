@@ -51,15 +51,25 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
   container.className = 'view view-page';
   container.innerHTML = `
     ${pageHeader({
-    eyebrow: 'Orkestrasi',
-    title: 'AI Agents',
-    subtitle: 'Riwayat pekerjaan 4 agen AI, jejak perhitungan, dan keputusan yang perlu Anda setujui.',
+    eyebrow: 'Agen AI',
+    title: 'Agen AI',
+    subtitle: 'Lihat riwayat analisis proyek, hasil kerja 4 agen AI, dan keputusan yang menunggu persetujuan Anda.',
     actions: `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`,
   })}
+    <section class="card panel" aria-labelledby="agent-roles-title">
+      <div class="panel-head"><div><h2 id="agent-roles-title">Apa yang dikerjakan 4 agen AI?</h2><p>Setiap agen punya satu tugas. Angka selalu dihitung sistem dari data proyek; AI hanya membantu menjelaskan hasilnya.</p></div></div>
+      <div class="agent-role-grid">
+        ${SPECIALIST_CARDS.map((card, index) => `
+          <article class="agent-role-card">
+            <span class="agent-role-num">${index + 1}</span>
+            <div><strong>${card.label}</strong><p>${card.desc}</p></div>
+          </article>`).join('')}
+      </div>
+    </section>
     <section class="card toolbar" data-anim>
       <div class="segmented" role="tablist" aria-label="Filter analisis">
         <a class="seg ${!filter ? 'active' : ''}" role="tab" aria-selected="${!filter}" href="/agents">Semua</a>
-        <a class="seg ${filter === 'pending' ? 'active' : ''}" role="tab" aria-selected="${filter === 'pending'}" href="/agents?filter=pending">Menunggu approval</a>
+        <a class="seg ${filter === 'pending' ? 'active' : ''}" role="tab" aria-selected="${filter === 'pending'}" href="/agents?filter=pending">Menunggu persetujuan</a>
         <a class="seg ${filter === 'running' ? 'active' : ''}" role="tab" aria-selected="${filter === 'running'}" href="/agents?filter=running">Berjalan</a>
       </div>
       <p class="toolbar-note">${icon('i-info')} Perhitungan tetap berjalan tanpa model AI lokal — AI hanya menambah penjelasan bahasa.</p>
@@ -68,8 +78,8 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
     <section class="card panel" data-specialist-panel>
       <details data-specialist-details>
         <summary class="panel-summary">
-          <h2>Panggil satu agen langsung</h2>
-          <p>Tampilan tingkat lanjut untuk pengujian: satu agen dijalankan sendiri dengan parameter manual. Untuk penggunaan sehari-hari, gunakan alur proyek atau tab Orkestrasi di detail proyek.</p>
+          <h2>Coba satu agen secara manual</h2>
+          <p>Khusus pengujian/tingkat lanjut: jalankan satu agen sendiri dengan parameter teknis. Untuk pemakaian sehari-hari, cukup buat proyek lalu jalankan analisis, atau gunakan tab "Asisten AI" di detail proyek.</p>
         </summary>
         <form class="form-stack" data-specialist-form>
           <div class="specialist-picker" role="radiogroup" aria-label="Pilih agen">
@@ -88,11 +98,14 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
               <label class="check"><input type="checkbox" name="narrate"> <span>Tambahkan penjelasan AI (butuh layanan AI lokal)</span></label>
             </div>
           </div>
-          <label class="field">
-            <span>Parameter agen (JSON)</span>
-            <p class="field-hint muted small">Isi terisi otomatis sesuai agen yang dipilih. Ubah hanya bila tahu apa yang diubah.</p>
-            <textarea name="input" rows="3" spellcheck="false">{"occupants":4,"floors":1,"land":{"length":10,"width":8}}</textarea>
-          </label>
+          <details class="orch-details">
+            <summary>Pengaturan teknis (opsional)</summary>
+            <p class="field-hint muted small">Nilai contoh sudah terisi otomatis sesuai agen. Biarkan apa adanya bila tidak yakin — ubah hanya bila Anda tahu arti tiap nilainya.</p>
+            <label class="field">
+              <span>Parameter agen (format JSON)</span>
+              <textarea name="input" rows="4" spellcheck="false">{"occupants":4,"floors":1,"land":{"length":10,"width":8}}</textarea>
+            </label>
+          </details>
           <div class="orch-actions">
             <button class="btn btn-primary btn-sm" type="submit" data-specialist-run>${icon('i-play')} Jalankan agen</button>
           </div>
@@ -228,7 +241,7 @@ function renderList(
 
   list.innerHTML = `
     <div class="panel-head">
-      <div><h2>Riwayat analisis</h2><p>${total} analisis${filter === 'pending' ? ' menunggu approval' : filter === 'running' ? ' sedang berjalan' : ''}.</p></div>
+      <div><h2>Riwayat analisis</h2><p>${total} analisis${filter === 'pending' ? ' menunggu persetujuan' : filter === 'running' ? ' sedang berjalan' : ''}.</p></div>
     </div>
     <ul class="analysis-list">
       ${items.map((item) => `<li>
@@ -290,15 +303,15 @@ async function showDetail(container: HTMLElement, analysisId: number): Promise<v
       </li>`).join('')}
     </ul>
 
-    ${pending.length ? `<button class="btn btn-primary btn-block" type="button" id="agents-approve">${icon('i-check-circle')} Tinjau ${pending.length} approval</button>` : ''}
+    ${pending.length ? `<button class="btn btn-primary btn-block" type="button" id="agents-approve">${icon('i-check-circle')} Tinjau ${pending.length} persetujuan</button>` : ''}
 
     ${analysis.approvals.length ? `<div class="detail-block">
-      <h3>Keputusan</h3>
+      <h3>Keputusan persetujuan</h3>
       <ul class="approval-list compact">${analysis.approvals.map(approvalRow).join('')}</ul>
     </div>` : ''}
 
     ${analysis.tool_calls.length ? `<div class="detail-block">
-      <h3>Tool terakhir</h3>
+      <h3>Langkah perhitungan terakhir</h3>
       <ul class="trace-list">${analysis.tool_calls.slice(-6).reverse().map((call) => `<li>
         <code>${escapeHtml(call.tool_name)}</code>
         <span class="pill tone-${call.status === 'ok' ? 'success' : call.status === 'error' ? 'danger' : 'warning'}">${escapeHtml(statusWord(call.status))}</span>

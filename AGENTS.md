@@ -880,6 +880,38 @@ tidak memanggil LLM asli.
   iterasi20/orchestrator/planning/tahap4 tetap lulus (12/12, 2 admin skip
   tanpa token); image web/backend di-rebuild dengan `./up.sh --build`.
 
+- **Iterasi 22 lanjutan (22 Des 2026) — satu perintah `docker compose up -d`**:
+  1. *Satu service `inference` auto GPU/CPU*: service `inference-cpu` dan
+     `inference-vulkan` (profil) digantikan satu service `inference`
+     (`ghcr.io/ggml-org/llama.cpp:server-vulkan`, image yang sama juga punya
+     backend CPU) dengan entrypoint `inference/start-inference.sh`. Skrip
+     memeriksa node `/dev/dri/renderD*` (readable+writable): ada → Vulkan
+     `--n-gpu-layers 99`, tidak ada → CPU-only `--n-gpu-layers 0` (teruji dua
+     kondisi). `/dev/dri` di-bind sebagai volume (bukan `devices:` yang gagal
+     bila host tanpa `/dev/dri`; Docker membuat direktori kosong) dengan
+     `device_cgroup_rules: c 226:* rwm` + `group_add` GID render/video.
+     `depends_on: model-init` memastikan model terunduh. `docker compose up -d`
+     kini cukup — GPU dicabut/dipasang otomatis terpilih ulang saat container
+     dibuat ulang (tidak ada nomor Vulkan hardcoded).
+  2. `up.sh` disederhanakan menjadi pembungkus opsional (`up -d --build`,
+     `down`, progres unduhan model); `backend/.env` kini opsional di compose
+     (`env_file.required: false`); `config.js` membuat `JWT_SECRET` acak sekali
+     dan menyimpannya di volume data (`.jwt-secret`, mode 0600) bila produksi
+     tanpa secret ≥32 karakter, sehingga clone → `docker compose up -d` jalan.
+  3. *Frontend*: halaman Agen AI menampilkan penjelasan 4 agen di bagian atas
+     (grid `agent-role-grid`), panel uji manual dilipat dan parameter JSON
+     dipindah ke "Pengaturan teknis (opsional)" yang juga terlipat; label
+     "AI Agents"→"Agen AI", "Orkestrasi"→"Asisten AI", "Approval"→
+     "Persetujuan", "Orkestrator"→"agen AI"; dialog persetujuan diringkas
+     (angka RAB tidak berubah; manusia menentukan boleh/tidak hasil dipakai)
+     dan kode teknis temuan diganti label "Kritis/Perhatian"; pill status
+     boleh turun baris di ≤520 px. `floors.js` merapatkan `room.floor` di luar
+     jumlah lantai ke lantai terakhir.
+  4. README/docs diperbarui (`docker compose up -d` sebagai perintah utama,
+     tautan Hugging Face `kisaragilice/qwen35-4b-pupr`, variabel compose),
+     test backend **210/210**, frontend `npm run check` lulus; image
+     web/backend di-rebuild dan image lama proyek dibersihkan.
+
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:

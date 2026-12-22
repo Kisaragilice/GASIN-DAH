@@ -83,7 +83,7 @@ export const formatBytes = (bytes?: number | null): string => {
 export const STATUS_META: Record<ProjectStatus | string, { label: string; tone: string }> = {
   draft: { label: 'Draft', tone: 'neutral' },
   in_analysis: { label: 'Menganalisis', tone: 'warning' },
-  waiting_approval: { label: 'Menunggu approval', tone: 'warning' },
+  waiting_approval: { label: 'Menunggu persetujuan', tone: 'warning' },
   in_progress: { label: 'Konstruksi', tone: 'success' },
   completed: { label: 'Selesai', tone: 'success' },
   failed: { label: 'Gagal', tone: 'danger' },

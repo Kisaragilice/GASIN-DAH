@@ -2,22 +2,25 @@ name: rumah-tumbuh-ai
 
 # Satu perintah untuk menjalankan web + backend + AI:
 #
-#   ./up.sh              # deteksi GPU -> profil yang tepat, unduh model bila perlu
-#   ./up.sh --build      # sama, sekaligus rebuild image
-#   docker compose down  # matikan semuanya
+#   docker compose up -d        # jalankan semuanya (AI GPU/CPU dipilih otomatis)
+#   docker compose up -d --build  # sama, sekaligus build ulang image
+#   docker compose down         # matikan semuanya
 #
-# up.sh memeriksa apakah GPU AMD tersedia di host:
-# - ADA  -> service `inference-vulkan` (llama.cpp Vulkan, GPU)
-# - TIDAK -> service `inference-cpu` (llama.cpp CPU-only)
-# Keduanya bergabung ke network yang sama dengan alias `inference`, jadi
-# backend tidak perlu perubahan konfigurasi (AI_BASE_URL=http://inference:5000/v1).
+# Service `inference` memeriksa GPU AMD di host secara otomatis saat start:
+# - ADA  -> llama.cpp Vulkan (GPU)
+# - TIDAK -> CPU-only (--n-gpu-layers 0)
+# Backend memanggil AI lewat network internal dengan alias `inference`
+# (AI_BASE_URL=http://inference:5000/v1), jadi tidak ada konfigurasi tambahan.
 #
 # Model GGUF diunduh otomatis dari Hugging Face oleh service `model-init`
-# (https://huggingface.co/kisaragilice/qwen35-4b-pupr) ke volume `gasin-dah-models`
+# (https://huggingface.co/kisaragilice/qwen35-4b-pupr) ke volume `rumah-tumbuh-models`
 # saat pertama kali dijalankan (~3,2 GB, idempoten).
 #
-# Process build backend juga mengunduh model embedding dan membangun indeks
-# pengetahuan saat `--build` pertama kali (butuh internet sekali).
+# Proses build backend juga mengunduh model embedding dan membangun indeks
+# pengetahuan saat build pertama kali (butuh internet sekali, ±10-15 menit).
+#
+# `./up.sh` tersedia sebagai pembungkus singkat (opsional) dengan progres
+# unduhan model yang terlihat.
 
 services:
   # Unduh model GGUF dari Hugging Face bila belum ada. Dijalankan sinkron oleh
@@ -50,112 +53,43 @@ services:
         fi
         echo "Model siap."
 
-  # Inference CPU-only (llama.cpp). Profil `cpu-inference` — dipilih otomatis
-  # oleh up.sh saat tidak ada GPU AMD yang usable.
-  inference-cpu:
-    profiles: ["cpu-inference"]
-    image: ghcr.io/ggml-org/llama.cpp:server
-    entrypoint: ["/app/llama-server"]
-    container_name: rumah-tumbuh-inference-cpu
+  # Layanan AI (llama.cpp server). Satu service untuk GPU maupun CPU:
+  # `inference/start-inference.sh` memeriksa node GPU (/dev/dri/renderD*) dan
+  # memilih Vulkan (GPU) atau CPU-only secara otomatis. Tidak ada nomor
+  # Vulkan0/Vulkan1 yang di-hardcode sehingga GPU yang dicabut/dipasang kembali
+  # langsung terdeteksi ulang saat container dibuat ulang.
+  inference:
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
+    container_name: rumah-tumbuh-inference
     restart: unless-stopped
-    # Tanpa devices: proses AI tidak bisa menyentuh GPU sama sekali.
+    entrypoint: ["/bin/sh", "/scripts/start-inference.sh"]
     environment:
-      LLAMA_ARG_N_PREDICT: "768"
-      LLAMA_ARG_HOST: "0.0.0.0"
-      LLAMA_ARG_PORT: "5000"
-      LLAMA_ARG_JINJA: "1"
-    command:
-      - --model
-      - /models/qwen35-4b-base-b12342-Q5_K_M.gguf
-      - --lora
-      - /models/qwen35-4b-pupr-lora.gguf
-      - --alias
-      - qwen3.5-4b-pupr-lora
-      - --n-gpu-layers
-      - "0"
-      - --threads
-      - "${LLAMA_CPU_THREADS:-24}"
-      - --ctx-size
-      - "8192"
-      - --batch-size
-      - "2048"
-      - --ubatch-size
-      - "512"
-      - --reasoning-budget
-      - "0"
-      - --parallel
-      - "1"
+      LLAMA_MODEL_PATH: /models/qwen35-4b-base-b12342-Q5_K_M.gguf
+      LLAMA_LORA_PATH: /models/qwen35-4b-pupr-lora.gguf
+      LLAMA_ALIAS: qwen3.5-4b-pupr-lora
+      LLAMA_CPU_THREADS: "${LLAMA_CPU_THREADS:-24}"
+      LLAMA_CTX_SIZE: "${LLAMA_CTX_SIZE:-8192}"
+      # Lepas model dari VRAM saat idle; permintaan berikutnya memuat ulang.
+      LLAMA_SLEEP_IDLE_SECONDS: "${LLAMA_SLEEP_IDLE_SECONDS:-300}"
     volumes:
       - gasin-dah-models:/models:ro
-    depends_on:
-      model-init:
-        condition: service_completed_successfully
-    networks:
-      rumah-tumbuh:
-        aliases:
-          - inference
-    ports:
-      # Opsional: health/model check dari host. Backend memakai network internal.
-      - "127.0.0.1:${INFERENCE_HOST_PORT:-5001}:5000"
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 90s
-
-  # Inference GPU Vulkan (llama.cpp). Profil `gpu-inference` — dipilih otomatis
-  # oleh up.sh saat GPU AMD tersedia. Device GPU TIDAK di-hardcode: nomor
-  # Vulkan0/Vulkan1 berubah tergantung GPU mana terdeteksi saat boot, sehingga
-  # llama.cpp memakai semua GPU yang terlihat container (auto-detect).
-  inference-vulkan:
-    profiles: ["gpu-inference"]
-    image: ghcr.io/ggml-org/llama.cpp:server-vulkan
-    entrypoint: ["/app/llama-server"]
-    container_name: rumah-tumbuh-inference-vulkan
-    restart: unless-stopped
-    devices:
-      - /dev/dri
+      - ./inference/start-inference.sh:/scripts/start-inference.sh:ro
+      # Bind direktori DRI (bukan `devices:` yang gagal bila /dev/dri tidak
+      # ada). Bila host tanpa GPU, Docker membuat direktori kosong dan skrip
+      # otomatis memakai CPU. Aturan cgroup 226 = device DRM (GPU AMD).
+      - /dev/dri:/dev/dri
+    device_cgroup_rules:
+      - "c 226:* rwm"
     group_add:
       - "${RENDER_GID:-987}"
       - "${VIDEO_GID:-983}"
-    environment:
-      LLAMA_ARG_N_PREDICT: "768"
-      LLAMA_ARG_HOST: "0.0.0.0"
-      LLAMA_ARG_PORT: "5000"
-      LLAMA_ARG_JINJA: "1"
-    command:
-      - --model
-      - /models/qwen35-4b-base-b12342-Q5_K_M.gguf
-      - --lora
-      - /models/qwen35-4b-pupr-lora.gguf
-      - --alias
-      - qwen3.5-4b-pupr-lora
-      - --n-gpu-layers
-      - "99"
-      - --ctx-size
-      - "8192"
-      - --batch-size
-      - "2048"
-      - --ubatch-size
-      - "512"
-      - --reasoning-budget
-      - "0"
-      - --parallel
-      - "1"
-      # Lepas model dari VRAM setelah idle; permintaan berikutnya memuat ulang.
-      - --sleep-idle-seconds
-      - "${LLAMA_SLEEP_IDLE_SECONDS:-300}"
-    volumes:
-      - gasin-dah-models:/models:ro
     depends_on:
       model-init:
         condition: service_completed_successfully
     networks:
-      rumah-tumbuh:
-        aliases:
-          - inference
+      - rumah-tumbuh
     ports:
+      # Opsional: health/model check dari host. Backend memakai network internal.
       - "127.0.0.1:${INFERENCE_HOST_PORT:-5001}:5000"
     healthcheck:
       # Saat model tidur llama.cpp dapat membalas 503 "Loading model"; itu
@@ -178,8 +112,11 @@ services:
     restart: unless-stopped
     # Tidak bergantung pada service inference: backend tetap hidup dan memakai
     # inference internal (alias network `inference`) atau mode deterministik.
+    # Opsional: bila backend/.env belum ada, backend tetap jalan (JWT_SECRET
+    # dibuat otomatis dan disimpan di volume data saat NODE_ENV=production).
     env_file:
-      - ./backend/.env
+      - path: ./backend/.env
+        required: false
     environment:
       NODE_ENV: production
       PORT: "4000"

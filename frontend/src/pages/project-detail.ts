@@ -25,8 +25,8 @@ const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'denah', label: 'Denah', icon: 'i-layers' },
   { id: 'rab', label: 'RAB', icon: 'i-receipt' },
   { id: 'timeline', label: 'Timeline', icon: 'i-calendar' },
-  { id: 'ai', label: 'AI Insights', icon: 'i-bot' },
-  { id: 'orkestrasi', label: 'Orkestrasi', icon: 'i-share' },
+  { id: 'ai', label: 'Analisis Agen', icon: 'i-bot' },
+  { id: 'orkestrasi', label: 'Asisten AI', icon: 'i-share' },
   { id: 'dokumen', label: 'Dokumen', icon: 'i-file' },
 ];
 
@@ -106,7 +106,7 @@ function render(container: HTMLElement, project: ProjectDetail, analysis: Analys
     subtitle: `${project.location || 'Lokasi belum diisi'}${area ? ` · ${formatNumber(area)} m²` : ''}`,
     actions: `
         <a class="btn btn-ghost" href="/projects">${icon('i-chev-left')} Semua proyek</a>
-        ${pending.length ? `<button class="btn btn-secondary" type="button" id="btn-approval">${icon('i-check-circle')} Approval (${pending.length})</button>` : ''}
+        ${pending.length ? `<button class="btn btn-secondary" type="button" id="btn-approval">${icon('i-check-circle')} Persetujuan (${pending.length})</button>` : ''}
         <button class="btn btn-secondary" type="button" id="btn-edit-project">${icon('i-settings')} Edit data</button>
         <button class="btn btn-primary" type="button" id="btn-run-analysis">${icon('i-play')} ${analysis ? 'Analisis ulang' : 'Jalankan analisis'}</button>
         <button class="btn btn-ghost btn-danger-text" type="button" id="btn-delete-project">${icon('i-x')} Hapus proyek</button>`,
@@ -247,10 +247,10 @@ function overviewTab(project: ProjectDetail, analysis: Analysis | null): string 
       <dl class="fact-list">
         <div><dt>Kelayakan</dt><dd>${escapeHtml(String(feasibility.status ?? 'Belum dianalisis'))}</dd></div>
         <div><dt>Batas luas bangunan</dt><dd>${feasibility.kdb ? percent(Number(feasibility.kdb) * 100, 1) : '—'}</dd></div>
-        <div><dt>Approval tertunda</dt><dd>${pending.length} keputusan</dd></div>
+        <div><dt>Persetujuan tertunda</dt><dd>${pending.length} keputusan</dd></div>
         <div><dt>Analisis terakhir</dt><dd>${analysis ? `#${analysis.id} · ${shortDate(analysis.completed_at || analysis.created_at)}` : '—'}</dd></div>
       </dl>
-      ${pending.length ? `<div class="inline-alert">${icon('i-alert')} ${pending.length} keputusan menunggu persetujuanmu.</div>` : ''}
+      ${pending.length ? `<div class="inline-alert">${icon('i-alert')} ${pending.length} keputusan menunggu persetujuan Anda.</div>` : ''}
       ${recommendations.length ? `<ul class="bullet-list">${recommendations.slice(0, 4).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
     </section>
 
@@ -597,7 +597,7 @@ function aiTab(analysis: Analysis | null): string {
     </section>
 
     <section class="card panel" data-anim>
-      <div class="panel-head"><div><h2>Approval</h2><p>${approvals.length} keputusan · RAB ${escapeHtml(RAB_STATUS_LABEL[analysis.rab_status || 'unvalidated'] || analysis.rab_status || 'belum divalidasi')}</p></div></div>
+      <div class="panel-head"><div><h2>Persetujuan</h2><p>${approvals.length} keputusan · RAB ${escapeHtml(RAB_STATUS_LABEL[analysis.rab_status || 'unvalidated'] || analysis.rab_status || 'belum divalidasi')}</p></div></div>
       ${approvals.length ? `<ul class="approval-list">${approvals.map(approvalRow).join('')}</ul>` : '<p class="muted">Tidak ada approval untuk analisis ini.</p>'}
     </section>
 
@@ -875,7 +875,7 @@ async function runAnalysis(container: HTMLElement, project: ProjectDetail, butto
   const status = qs('#run-status', container);
   if (status) {
     status.hidden = false;
-    status.innerHTML = `<span class="spinner" aria-hidden="true"></span> Orkestrator menjalankan 4 agen berurutan…`;
+    status.innerHTML = `<span class="spinner" aria-hidden="true"></span> Menjalankan 4 agen AI berurutan…`;
   }
   try {
     const analysis = await runAnalysisFlow(project.id, (partial) => {
@@ -883,7 +883,7 @@ async function runAnalysis(container: HTMLElement, project: ProjectDetail, butto
       status.innerHTML = `<span class="spinner" aria-hidden="true"></span> Analisis berjalan · ${partial.progress}% · ${escapeHtml(partial.status)}`;
     });
     if (analysis.status === 'waiting_approval') {
-      toast('Analisis selesai. Beberapa keputusan menunggu approvalmu.', 'warning');
+      toast('Analisis selesai. Beberapa keputusan menunggu persetujuan Anda.', 'warning');
     } else if (analysis.status === 'failed') {
       toast(`Analisis gagal: ${analysis.error || 'lihat detail'}`, 'error');
     } else {

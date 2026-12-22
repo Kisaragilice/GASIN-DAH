@@ -30,7 +30,7 @@ const PAGE_TITLES: Record<RouteName, string> = {
   projects: 'Proyek',
   'project-new': 'Proyek Baru',
   'project-detail': 'Detail Proyek',
-  agents: 'AI Agents',
+  agents: 'Agen AI',
   planning: 'Perencanaan',
   budget: 'Budget & RAB',
   timeline: 'Timeline',

@@ -94,8 +94,8 @@ export function mountOrchestrator(
     <section class="card panel orchestrator" data-orch-root>
       <div class="panel-head">
         <div>
-          <h2>AI Orchestrator</h2>
-          <p>Tanyakan apa saja tentang proyek ini dalam kalimat sehari-hari — misalnya "hitung RAB saya". Empat agen bekerja berurutan di belakang layar; semua angka dihitung dari data proyek, AI hanya menjelaskan hasilnya.</p>
+          <h2>Asisten AI Proyek</h2>
+          <p>Tanyakan apa saja tentang proyek ini dalam kalimat sehari-hari — misalnya "hitung RAB saya". Tulis permintaan dalam bahasa sehari-hari; empat agen AI bekerja berurutan di belakang layar. Semua angka dihitung dari data proyek, AI hanya membantu menjelaskan hasilnya.</p>
         </div>
         <span class="pill tone-neutral" data-orch-conv>Percakapan baru</span>
       </div>
@@ -138,7 +138,7 @@ export function mountOrchestrator(
     </section>
 
     <section class="card panel" data-orch-history-panel>
-      <div class="panel-head"><div><h2>Riwayat orkestrasi</h2><p>Percakapan tersimpan per proyek.</p></div></div>
+      <div class="panel-head"><div><h2>Riwayat percakapan</h2><p>Percakapan tersimpan per proyek.</p></div></div>
       <div data-orch-history>${skeleton(2)}</div>
     </section>`;
 
@@ -306,7 +306,7 @@ export function mountOrchestrator(
   }
 
   function renderError(error: unknown): void {
-    const message = error instanceof Error ? error.message : 'Orkestrasi gagal.';
+    const message = error instanceof Error ? error.message : 'Permintaan AI gagal.';
     const code = error instanceof ApiError ? error.code : '';
     const hint = code === 'KNOWLEDGE_NOT_READY'
       ? 'Indeks pengetahuan belum dibangun di server.'
@@ -342,7 +342,7 @@ export function mountOrchestrator(
 
     setBusy(true);
     conversationId = nextConversation ?? conversationId;
-    output.innerHTML = `<div class="orch-loading">${skeleton(3)}<p class="muted">Menjalankan specialist…</p></div>`;
+    output.innerHTML = `<div class="orch-loading">${skeleton(3)}<p class="muted">Menjalankan agen…</p></div>`;
 
     try {
       const result = await api.runOrchestrator(projectId, {
@@ -366,7 +366,7 @@ export function mountOrchestrator(
     } catch (error) {
       if (disposed) return;
       renderError(error);
-      toast(error instanceof Error ? error.message : 'Orkestrasi gagal.', 'error');
+      toast(error instanceof Error ? error.message : 'Permintaan AI gagal.', 'error');
     } finally {
       if (!disposed) setBusy(false);
     }
@@ -407,7 +407,7 @@ export function mountOrchestrator(
 
 /** Ringkasan status orchestrator untuk dipakai di tempat lain (mis. kartu). */
 export function orchestratorSummaryLine(summary: OrchestratorSummary | null): string {
-  if (!summary) return 'Belum ada orkestrasi.';
+  if (!summary) return 'Belum ada percakapan.';
   const stages = summary.stages_run.map((stage) => stageLabel(stage)).join(' → ');
   return `${summary.status} · ${stages}`;
 }

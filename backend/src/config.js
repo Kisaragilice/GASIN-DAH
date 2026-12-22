@@ -1,4 +1,6 @@
 import path from 'node:path';
+import fs from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
@@ -21,11 +23,30 @@ const bool = (value, fallback = false) => {
 };
 
 const env = process.env.NODE_ENV || 'development';
-const jwtSecret = process.env.JWT_SECRET || 'dev-secret-ganti-di-produksi';
+let jwtSecret = process.env.JWT_SECRET || '';
 
-// Jangan pernah diam-diam memakai secret pengembangan di produksi.
-if (env === 'production' && (!process.env.JWT_SECRET || jwtSecret.length < 32)) {
-  throw new Error('JWT_SECRET wajib diisi minimal 32 karakter saat NODE_ENV=production');
+// Produksi wajib punya secret ≥32 karakter. Bila pengguna menjalankan
+// `docker compose up -d` tanpa menyalin .env, buat sekali secara acak dan
+// simpan di direktori database (volume) agar sesi login tetap stabil antar
+// restart. Nilai lama/terlalu pendek diperlakukan sama.
+if (env === 'production' && jwtSecret.length < 32) {
+  const dataDir = path.dirname(path.resolve(process.env.DATABASE_PATH || path.join(backendRoot, 'data', 'rumah-tumbuh.db')));
+  const secretFile = path.join(dataDir, '.jwt-secret');
+  try {
+    if (fs.existsSync(secretFile)) {
+      jwtSecret = fs.readFileSync(secretFile, 'utf8').trim();
+    }
+    if (jwtSecret.length < 32) {
+      jwtSecret = randomBytes(32).toString('hex');
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(secretFile, jwtSecret, { mode: 0o600 });
+    }
+    console.warn(`[config] JWT_SECRET tidak diisi; memakai secret tersimpan di ${secretFile}. Isi JWT_SECRET di backend/.env untuk produksi.`);
+  } catch (error) {
+    throw new Error('JWT_SECRET wajib diisi minimal 32 karakter saat NODE_ENV=production');
+  }
+} else if (!jwtSecret) {
+  jwtSecret = 'dev-secret-ganti-di-produksi';
 }
 
 export const config = {

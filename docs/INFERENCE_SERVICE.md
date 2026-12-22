@@ -1,5 +1,15 @@
 # Local AI Inference Service (Fase 2)
 
+> **Pembaruan terbaru (22 Des 2026):** jalur default root
+> `docker-compose.yml` kini **satu perintah** `docker compose up -d`: service
+> `inference` (llama.cpp `server-vulkan` yang juga punya backend CPU) memilih
+> GPU Vulkan atau CPU-only secara otomatis dari `/dev/dri`, dan model GGUF +
+> LoRA diunduh dari
+> [Hugging Face `kisaragilice/qwen35-4b-pupr`](https://huggingface.co/kisaragilice/qwen35-4b-pupr)
+> oleh service `model-init` (~3,2 GB, sekali saja). Isi dokumen di bawah
+> menjelaskan jalur ROCm/PyTorch dan eksperimen sebelumnya; semuanya tetap
+> tersimpan sebagai referensi, tetapi bukan lagi jalur default.
+
 Service inference lokal untuk Qwen3.5-4B Base + adapter LoRA hasil training
 PUPR (`~/qwen-training/output/qwen35-4b-qlora-pupr-school/adapter`), dengan
 integrasi Construction Knowledge Engine Fase 1.

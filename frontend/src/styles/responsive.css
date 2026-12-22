@@ -113,6 +113,8 @@
 
 @media (max-width: 520px) {
   .stats-grid { grid-template-columns: 1fr; }
+  /* Label status boleh turun baris agar tidak terpotong di layar sempit. */
+  .pill { white-space: normal; max-width: 100%; overflow: visible; text-overflow: clip; }
   .user-chip { padding: 3px; border-radius: 50%; }
   .topbar-actions { gap: 4px; min-width: 0; flex-shrink: 1; }
   .approval-link { display: none; }

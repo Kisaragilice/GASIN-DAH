@@ -141,8 +141,8 @@ function renderStatus(
   parts.push(`${active} proyek aktif`);
   if (running && analysis) parts.push(`analisis berjalan ${analysis.progress}%`);
   parts.push(dashboard.pending_approvals
-    ? `${dashboard.pending_approvals} approval menunggu`
-    : 'tidak ada approval tertunda');
+    ? `${dashboard.pending_approvals} persetujuan menunggu`
+    : 'tidak ada persetujuan tertunda');
   if (latest) parts.push(`fokus: ${latest.name}`);
 
   const tone = running ? 'warning' : dashboard.pending_approvals ? 'danger' : 'success';
@@ -166,7 +166,7 @@ function renderRail(container: HTMLElement, dashboard: DashboardData, analysis: 
       icon: 'i-building', tone: 'success', value: `${formatNumber(dashboard.avg_progress, 1)}%`, label: 'Rata-rata progres', hint: `${dashboard.tool_calls} tool call`,
     },
     {
-      icon: 'i-check-circle', tone: dashboard.pending_approvals ? 'danger' : 'neutral', value: String(dashboard.pending_approvals), label: 'Approval tertunda', hint: dashboard.pending_approvals ? 'perlu keputusan' : 'bersih',
+      icon: 'i-check-circle', tone: dashboard.pending_approvals ? 'danger' : 'neutral', value: String(dashboard.pending_approvals), label: 'Persetujuan tertunda', hint: dashboard.pending_approvals ? 'perlu keputusan' : 'bersih',
     },
     {
       icon: 'i-receipt', tone: 'info', value: rabTotal ? moneyShort(rabTotal) : '—', label: 'RAB analisis terbaru', hint: analysis ? `analisis #${analysis.id}` : 'belum ada',
@@ -233,7 +233,7 @@ function buildAttention(
   if (dashboard.pending_approvals > 0) {
     items.push({
       tone: 'warning', icon: 'i-check-circle',
-      title: `${dashboard.pending_approvals} approval menunggu`,
+      title: `${dashboard.pending_approvals} persetujuan menunggu`,
       detail: 'Agen menahan eksekusi sampai keputusanmu dicatat.',
       href: '/agents?filter=pending',
     });
@@ -244,7 +244,7 @@ function buildAttention(
     items.push({
       tone: 'warning', icon: 'i-clock',
       title: `Analisis “${waiting.project_name}” menunggu tinjauan`,
-      detail: 'Buka detail proyek untuk memeriksa hasil dan approval.',
+      detail: 'Buka detail proyek untuk memeriksa hasil dan persetujuan.',
       href: `/projects/${waiting.project_id}?tab=ai`,
     });
   }
@@ -317,7 +317,7 @@ function renderAttention(
           <div><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.detail)}</p></div>
           ${icon('i-chev-right')}
         </a>`).join('')}</div>`
-    : `<div class="dash-clear">${icon('i-check-circle')} <div><strong>Tidak ada hal mendesak</strong><p>Semua approval dan analisis dalam status terkendali.</p></div></div>`}`;
+    : `<div class="dash-clear">${icon('i-check-circle')} <div><strong>Tidak ada hal mendesak</strong><p>Semua persetujuan dan analisis dalam status terkendali.</p></div></div>`}`;
 }
 
 /* ----------------------------- Budget ----------------------------- */
@@ -387,7 +387,7 @@ function renderAgents(container: HTMLElement, analysis: Analysis | null): void {
 
   panel.innerHTML = `
     <div class="panel-head">
-      <div><h2>Pipeline agen</h2><p>${analysis ? `Analisis #${analysis.id} · ${escapeHtml(analysis.status)}` : 'Orkestrasi 4 agen spesialis'}</p></div>
+      <div><h2>Pipeline agen</h2><p>${analysis ? `Analisis #${analysis.id} · ${escapeHtml(analysis.status)}` : '4 agen AI bekerja berurutan'}</p></div>
       ${analysis ? statusPill(analysis.status) : '<span class="pill tone-success">Siaga</span>'}
     </div>
     ${analysis
@@ -405,16 +405,16 @@ function renderActivity(container: HTMLElement, notifications: NotificationItem[
   panel.innerHTML = `
     <div class="panel-head">
       <div><h2>Aktivitas terbaru</h2><p>Jejak eksekusi agen dan keputusan.</p></div>
-      <a class="link-btn" href="/agents">AI Agents ${icon('i-arrow-right')}</a>
+      <a class="link-btn" href="/agents">Agen AI ${icon('i-arrow-right')}</a>
     </div>
     ${notifications.length
     ? `<ul class="feed compact">${notifications.map((item) => feedItem(item)).join('')}</ul>`
     : `<div class="panel-empty">${emptyState('Belum ada aktivitas', 'Jalankan analisis pertama untuk melihat jejak agen.')}</div>`}
-    ${waiting ? `<a class="inline-alert" href="/agents?filter=pending">${icon('i-alert')} ${waiting} analisis menunggu approval.</a>` : ''}`;
+    ${waiting ? `<a class="inline-alert" href="/agents?filter=pending">${icon('i-alert')} ${waiting} analisis menunggu persetujuan.</a>` : ''}`;
 }
 
 function feedItem(item: NotificationItem): string {
-  const tone = /approval|revisi/i.test(item.title) ? 'warning'
+  const tone = /approval|persetujuan|revisi/i.test(item.title) ? 'warning'
     : /selesai|disetujui/i.test(item.title) ? 'success' : 'info';
   const iconName = tone === 'warning' ? 'i-alert' : tone === 'success' ? 'i-check' : 'i-bot';
   return `<li>

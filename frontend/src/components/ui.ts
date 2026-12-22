@@ -178,7 +178,7 @@ export async function runAnalysisFlow(projectId: number, onProgress?: (analysis:
       if (onProgress) onProgress(analysis);
       if (!['queued', 'running'].includes(analysis.status)) return analysis;
     }
-    throw new Error('Analisis melewati batas waktu 6 menit. Buka halaman AI Agents untuk memeriksa status.');
+    throw new Error('Analisis melewati batas waktu 6 menit. Buka halaman Agen AI untuk memeriksa status.');
   } finally {
     release();
   }
@@ -187,7 +187,7 @@ export async function runAnalysisFlow(projectId: number, onProgress?: (analysis:
 export function openApprovalDialog(analysis: Analysis, onDone: () => void): void {
   const approvals = (analysis.approvals || []).filter((approval) => approval.status === 'pending');
   if (!approvals.length) {
-    toast('Tidak ada approval tertunda untuk analisis ini.', 'info');
+    toast('Tidak ada persetujuan tertunda untuk analisis ini.', 'info');
     return;
   }
 
@@ -204,22 +204,22 @@ export function openApprovalDialog(analysis: Analysis, onDone: () => void): void
     ];
 
     openDialog({
-      title: approval.decision_type === 'budget_approval' ? 'Approval anggaran' : 'Approval kualitas & keselamatan',
-      subtitle: total > 1 ? `Keputusan ${index + 1} dari ${total}` : 'Keputusan manusia diperlukan sebelum agen melanjutkan.',
+      title: approval.decision_type === 'budget_approval' ? 'Persetujuan anggaran' : 'Persetujuan kualitas & keselamatan',
+      subtitle: total > 1 ? `Keputusan ${index + 1} dari ${total}` : 'Persetujuan Anda diperlukan agar hasil boleh dipakai.',
       size: 'md',
       body: `
         <p class="dialog-lead">${escapeHtml(approval.title)}</p>
         ${approval.description ? `<p class="muted">${escapeHtml(approval.description)}</p>` : ''}
-        ${issues.length ? `<ul class="finding-list">${issues.map((issue) => `<li><span class="pill tone-${issue.severity === 'critical' ? 'danger' : 'warning'}">${escapeHtml(issue.code || issue.severity || 'Temuan')}</span> ${escapeHtml(issue.message)}</li>`).join('')}</ul>` : ''}
+        ${issues.length ? `<ul class="finding-list">${issues.map((issue) => `<li><span class="pill tone-${issue.severity === 'critical' ? 'danger' : 'warning'}">${issue.severity === 'critical' ? 'Kritis' : 'Perhatian'}</span> ${escapeHtml(issue.message)}</li>`).join('')}</ul>` : ''}
         <fieldset class="choice-group">
           <legend>Pilih tindakan</legend>
           ${options.map((option, optionIndex) => `
             <label class="choice">
               <input type="radio" name="approval-choice" value="${escapeHtml(option.value)}" ${optionIndex === 0 ? 'checked' : ''}>
-              <span><strong>${escapeHtml(option.label)}</strong><small class="muted">${escapeHtml(option.description || '')}</small>${option.impact ? `<small class="muted">Dampak: ${escapeHtml(option.impact)}</small>` : ''}</span>
+              <span><strong>${escapeHtml(option.label)}</strong><small class="muted">${escapeHtml(option.description || '')}</small>${option.impact ? `<small class="muted">Akibatnya: ${escapeHtml(option.impact)}</small>` : ''}</span>
             </label>`).join('')}
         </fieldset>
-        <p class="field-note">${icon('i-info')} Keputusan Anda tidak mengubah angka RAB — angka selalu dihitung sistem dari data proyek. Yang berubah adalah status proyek dan apakah hasil boleh dipakai: disetujui berarti hasil diterima dan status proyek berjalan; diminta revisi berarti perbaikan diproses lewat analisis ulang.</p>`,
+        <p class="field-note">${icon('i-info')} Angka RAB tidak diubah oleh keputusan ini. Peran Anda: menentukan apakah hasil boleh dipakai — <strong>Setujui</strong> menerima hasil dan proyek lanjut; <strong>Tolak/Revisi</strong> menahan hasil dan meminta analisis ulang.</p>`,
       footer: `<button type="button" class="btn btn-ghost" data-dialog-close>Batal</button>
         <button type="button" class="btn btn-primary" id="approval-submit">${icon('i-check')} Kirim keputusan</button>`,
       onMount: (dialog, close) => {
@@ -233,7 +233,7 @@ export function openApprovalDialog(analysis: Analysis, onDone: () => void): void
           try {
             const decision = await api.decide(analysis.id, approval.id, { selected_option: selected.value });
             const rabNote = decision.rab_status ? ` Status RAB: ${rabStatusLabel(decision.rab_status)}.` : '';
-            toast((selected.value === 'reject' ? 'Keputusan ditolak.' : selected.value === 'adjust' || selected.value === 'engineer' ? 'Revisi diminta.' : 'Approval diterima.') + rabNote, selected.value === 'reject' ? 'warning' : 'success');
+            toast((selected.value === 'reject' ? 'Keputusan ditolak.' : selected.value === 'adjust' || selected.value === 'engineer' ? 'Revisi diminta.' : 'Persetujuan diterima.') + rabNote, selected.value === 'reject' ? 'warning' : 'success');
             index += 1;
             if (index < approvals.length) renderStep();
             else { closeDialog(); onDone(); }

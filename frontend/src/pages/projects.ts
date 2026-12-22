@@ -15,7 +15,7 @@ const STATUS_OPTIONS = [
   { value: '', label: 'Semua status' },
   { value: 'draft', label: 'Draft' },
   { value: 'in_analysis', label: 'Menganalisis' },
-  { value: 'waiting_approval', label: 'Menunggu approval' },
+  { value: 'waiting_approval', label: 'Menunggu persetujuan' },
   { value: 'in_progress', label: 'Konstruksi' },
   { value: 'completed', label: 'Selesai' },
   { value: 'failed', label: 'Gagal' },
