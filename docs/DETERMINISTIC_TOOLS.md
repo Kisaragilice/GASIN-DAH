@@ -38,6 +38,17 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
    dikonversi diam-diam.
 6. **Status jujur.** `complete` hanya bila semua komponen benar-benar punya
    koefisien dan harga.
+7. **Kode AHSP numerik dikenali.** `extractAhspCodes()` membaca kode berawalan
+   huruf (`A.2.2.1.9`) maupun kode numerik (`2.2.1.4.1`, `3.13.5`) dari catatan
+   sumber; `listWorkCatalog()` memilih kandidat yang benar-benar ada di katalog
+   AHSP dan tidak mengarang kode bila catatan tidak memuat kode.
+8. **Temuan diterjemahkan.** `issue-guide.js` memetakan kode internal
+   (`WORK_CODE_NOT_FOUND`, `COEFFICIENT_UNAVAILABLE`, `UNIT_MISMATCH`,
+   `PRICE_UNAVAILABLE`, ...) menjadi label, penjelasan, dan solusi untuk UI
+   serta export Excel. Satuan yang tidak cocok pada jalur analisis proyek
+   (`tolerateUnitMismatch`) dicatat sebagai temuan baris `unavailable`, bukan
+   menggagalkan seluruh RAB; API kalkulator tetap menolak dengan
+   `INCOMPATIBLE_UNIT`.
 
 ## Kontrak hasil (semua calculator)
 
@@ -65,6 +76,20 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
   overhead source). Field di luar `extra` stabil.
 - Nilai tidak pernah diformat di calculator. Format rupiah adalah urusan
   presentasi.
+
+## Modul pendukung
+
+- `issue-guide.js` — kamus kode temuan (`label`, `description`, `solution`,
+  `severity`), `formatEvidence()` untuk bukti terbaca di Excel (mis.
+  `volume: 12; total: Rp1.000`), dan `summarizeIssueCodes()` untuk ringkasan
+  per kode di UI/export.
+- `drawings.js` — generator gambar kerja skematik deterministik: cover
+  (identitas + ringkasan RAB aktual), denah SVG tiap lantai dari
+  `project_floors`, tampak depan/samping, potongan, jadwal volume, dan catatan
+  batas penggunaan. Diekspor sebagai HTML siap cetak lewat
+  `GET /api/projects/:id/drawings/export`, terpisah dari workbook Excel RAB.
+  Tidak menggambar detail struktur/arsitektur yang belum dihitung dan tidak
+  mengubah angka RAB.
 
 ## Rumus per modul
 

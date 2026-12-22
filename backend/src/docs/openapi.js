@@ -190,9 +190,26 @@ export const openapi = {
       get: {
         tags: ['Analysis'],
         summary: 'Export RAB aktual ke Excel (.xlsx)',
-        description: 'Workbook berisi sheet Ringkasan, RAB, Rekap Bagian, Temuan, dan Validasi & Riwayat. Sumber data adalah analysis_results terakhir (atau ?analysis_id= milik proyek) tanpa mengubah angka RAB.',
+        description: 'Workbook berisi sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan (kode + arti + solusi + bukti terbaca), Validasi & Riwayat, Timeline, dan Denah. Sumber data adalah analysis_results terakhir (atau ?analysis_id= milik proyek) tanpa mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'analysis_id', in: 'query', schema: { type: 'integer' } }],
         responses: { 200: { description: 'File .xlsx' }, 404: { description: 'Belum ada RAB/analisis' } },
+      },
+    },
+    '/api/projects/{id}/drawings': {
+      get: {
+        tags: ['Floors'],
+        summary: 'Gambar kerja skematik proyek (JSON)',
+        description: 'Denah tiap lantai, tampak depan/samping, potongan, jadwal volume dari RAB aktual, dan catatan. Bersifat skematik; tidak mengubah angka RAB.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: '{ project_id, project_name, generated_at, meta, sheets[] }' }, 404: { description: 'Proyek tidak ditemukan' } },
+      },
+    },
+    '/api/projects/{id}/drawings/export': {
+      get: {
+        tags: ['Floors'],
+        summary: 'Export gambar kerja sebagai HTML siap cetak/PDF',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'File HTML dengan SVG per lembar gambar' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
     },
     '/api/projects/{id}/timeline': { get: { tags: ['Analysis'], summary: 'Timeline konstruksi', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
@@ -209,7 +226,7 @@ export const openapi = {
     '/api/analyses': { get: { tags: ['Analysis'], summary: 'Daftar analisis pengguna (paginasi)', description: 'Query `status` opsional, dipisah koma (mis. `queued,running`), dipakai bilah progres analisis di shell. Setiap item menyertakan posisi antrean nyata (`queue_position`, `queue_total`, `queue_waiting_ms`) serta durasi berjalan (`started_at`, `elapsed_ms`) dari antrean in-process. Status tak dikenal → 422 INVALID_STATUS.', parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }, { name: 'status', in: 'query', schema: { type: 'string' }, example: 'queued,running' }], responses: { 200: { description: 'OK' }, 422: { description: 'INVALID_STATUS' } } } },
     '/api/analyses/{id}': { get: { tags: ['Analysis'], summary: 'Detail analisis + agen + tool calls + approval + audit trail', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK (termasuk rab_status, documents_used, audit_trail)' } } } },
     '/api/analyses/{id}/tools': { get: { tags: ['Analysis'], summary: 'Jejak tool calling', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
-    '/api/analyses/{id}/rab/export': { get: { tags: ['Analysis'], summary: 'Export RAB analisis tertentu ke Excel (.xlsx)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'File .xlsx' }, 404: { description: 'RAB belum tersedia' } } } },
+    '/api/analyses/{id}/rab/export': { get: { tags: ['Analysis'], summary: 'Export RAB analisis tertentu ke Excel (.xlsx)', description: 'Workbook berisi Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, Validasi & Riwayat, Timeline, dan Denah.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'File .xlsx' }, 404: { description: 'RAB belum tersedia' } } } },
     '/api/analyses/{id}/audit': { get: { tags: ['Approvals'], summary: 'Jejak audit keputusan manusia', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'approval_events[] (created, decided) beserta payload dampak' } } } },
     '/api/analyses/{id}/cost': { get: { tags: ['Analysis'], summary: 'Cost tracking token & biaya', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },
     '/api/analyses/{id}/approvals': { get: { tags: ['Approvals'], summary: 'Daftar approval', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },

@@ -120,7 +120,15 @@ yang juga dicatat di log JSON backend.
 | GET | `/api/projects/:id/budget` | RAB, limit, sisa, utilisasi |
 | POST | `/api/projects/:id/budget/estimate` | Estimasi RAB langsung |
 | POST | `/api/projects/:id/budget/optimization` | Saran penghematan + ROI |
-| GET | `/api/projects/:id/rab/export?analysis_id=` | Export RAB aktual ke Excel (sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, Validasi & Riwayat) |
+| GET | `/api/projects/:id/rab/export?analysis_id=` | Export RAB aktual ke Excel (sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, Validasi & Riwayat, Timeline, Denah) |
+| GET | `/api/projects/:id/drawings` | Gambar kerja skematik (JSON `sheets[]`: cover, denah per lantai, tampak depan/samping, potongan, jadwal volume, catatan) |
+| GET | `/api/projects/:id/drawings/export` | Gambar kerja terpisah sebagai HTML siap cetak/PDF (terpisah dari export RAB) |
+
+Sheet **Temuan** memuat kode, arti kode, penjelasan, risiko, rekomendasi,
+tindakan pengguna, solusi, dan bukti dalam teks terbaca (bukan JSON mentah).
+Sheet **Timeline** dan **Denah** memakai data timeline analisis dan
+`project_floors` (atau denah hasil generate deterministik bila belum tersimpan).
+Gambar kerja bersifat skematik dan tidak mengubah angka RAB.
 
 ## Timeline & fase
 
@@ -160,6 +168,20 @@ selalu dibuat; `approve` penuh → `rab_status=approved`, analysis `approved`,
 proyek `in_progress`. Reject/changes_requested → `rab_status=rejected` atau
 `changes_requested`, proyek tetap `waiting_approval`. Angka RAB tidak pernah
 diubah oleh keputusan (hanya blok `validation` di `rab_estimate`).
+
+Judul, deskripsi, dan opsi approval bersifat kontekstual per jenis
+(`budget_approval`, `safety_approval`, `rab_validation`); temuan QA hanya
+ditampilkan pada langkah kualitas, dan pengguna dapat menyertakan
+`rejection_reason` sebagai catatan keputusan. Saat analisis baru dijalankan,
+approval `pending` milik analisis lama proyek yang sama ditandai
+`status='superseded'` sehingga tidak ada pertanyaan menumpuk.
+
+## Form perencanaan
+
+`POST /api/planning/form` mengembalikan `fields[]` termasuk `land_area`
+(luas lahan m²) selain `length`/`width`; pola teks seperti "luas lahan 150 m2"
+atau "lahan 10x12 m" mengisi nilainya secara deterministik. Nilai
+`land_info.area` dipakai house planning dan take-off RAB.
 
 ## Construction Knowledge Engine (RAG)
 

@@ -91,8 +91,18 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
   (`POST /api/planning/form`, deterministik tanpa LLM). Jenis bangunan tidak
   dibatasi kategori tetap; ruang mengikuti jenis bangunan dan bisa ditambah
   atau dihapus. Tanpa input anggaran, karena RAB dihitung sistem.
-- **Form 3 langkah** — lahan & jenis, kebutuhan ruang, kualitas & prioritas;
+- **Form 3 langkah** — lahan & jenis (termasuk **luas lahan** yang bisa diisi
+  langsung dari sertifikat/denah), kebutuhan ruang, kualitas & prioritas;
   membuat proyek nyata lewat `POST /api/projects` lalu memicu analisis.
+- **Export RAB + gambar kerja** — tombol **Export Excel** menghasilkan satu
+  workbook berisi Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan
+  (kode + arti + solusi + bukti terbaca), Validasi & Riwayat, **Timeline**, dan
+  **Denah**. Tombol **Gambar kerja** terpisah menghasilkan HTML siap cetak
+  berisi denah tiap lantai, tampak, potongan, dan jadwal volume dari RAB aktual
+  (skematik, wajib diverifikasi arsitek/engineer).
+- **Temuan yang bisa dipahami** — kode temuan RAB diterjemahkan menjadi arti,
+  penyebab, dan solusi; baris yang belum/parsial dihitung diringkas beserta
+  langkah perbaikannya di web dan Excel.
 - **Denah 2D interaktif + kustomisasi** — tab **Denah** pada detail proyek
   menampilkan denah per lantai yang digenerate deterministik dari data proyek
   (lahan, jumlah lantai, daftar ruang). Ruang bisa digeser/diubah ukurannya
@@ -117,8 +127,11 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
   (halaman, tahun, kode, satuan, lokasi), dan lookup kode pekerjaan.
 - **LLM + fallback** — agen memakai model OpenAI-compatible (llama.cpp/Qwen),
   dengan *circuit breaker* dan fallback deterministik bila LLM gagal/timeout.
-- **Human-in-the-loop** — approval anggaran dan kualitas dengan opsi
-  setujui/sesuaikan/tolak; keputusan tercatat dan mengubah status analisis.
+- **Human-in-the-loop** — approval anggaran, kualitas, dan validasi akhir RAB
+  dengan pertanyaan kontekstual (bukan template berulang), opsi
+  setujui/sesuaikan/tolak, kolom catatan keputusan, dan riwayat audit; approval
+  lama dari analisis sebelumnya ditandai `superseded` saat analisis baru agar
+  tidak menumpuk.
 - **Audit & biaya** — log tool call, durasi, token, dan estimasi biaya per agen.
 - **Timeline opsional** — pengguna dapat memilih tanpa jadwal konstruksi;
   fase tetap dihitung untuk progres tetapi ditandai `timeline.enabled=false`.
@@ -653,7 +666,8 @@ Untuk konteks arsitektur, lanjutkan ke
 - **3D adalah massa bangunan, bukan render arsitektural.** Tidak ada material
   PBR, bayangan real-time, atau tekstur; tujuannya memberi konteks ruang.
   Perangkat tanpa WebGL akan melihat pesan kegagalan, bukan crash.
-- Rencana lanjutan: ekspor PDF RAB/denah, denah dengan bukaan/pintu, kolaborasi
+- Gambar kerja tersedia sebagai HTML siap cetak/PDF (skematik); rencana
+  lanjutan: ekspor PDF RAB/denah, denah dengan bukaan/pintu, kolaborasi
   tim, notifikasi email, dan marketplace kontraktor.
 
 ## Lisensi & Kredit

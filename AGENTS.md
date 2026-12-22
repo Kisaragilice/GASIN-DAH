@@ -912,6 +912,51 @@ tidak memanggil LLM asli.
      test backend **210/210**, frontend `npm run check` lulus; image
      web/backend di-rebuild dan image lama proyek dibersihkan.
 
+- **Iterasi 22 Des 2026 (lanjutan 2) — 8 poin pemilik**:
+  1. *Excel Temuan*: sheet Temuan kini memuat kode, arti kode, penjelasan,
+     risiko, rekomendasi, tindakan, solusi, dan bukti terbaca (`formatEvidence`,
+     mis. `volume: 12; total: Rp1.000`), bukan JSON mentah; ada tabel arti kode
+     & solusi di Ringkasan.
+  2. *Gambar kerja*: modul deterministik `construction/drawings.js` (cover,
+     denah SVG per lantai, tampak depan/samping, potongan, jadwal volume,
+     catatan) diekspor sebagai HTML siap cetak lewat
+     `GET /api/projects/:id/drawings` dan `/drawings/export`, terpisah dari
+     export RAB; tombol "Gambar kerja" di tab RAB dan Denah. Bersifat skematik.
+  3. *Approval kontekstual*: judul/deskripsi/opsi per jenis menyebut kondisi
+     aktual (selisih anggaran, temuan kritis, kelengkapan baris), temuan QA
+     hanya di langkah kualitas, kolom catatan keputusan; approval pending
+     analisis lama ditandai `superseded` saat analisis baru. Judul dialog
+     memakai `DECISION_TYPE_LABEL` (termasuk Validasi RAB).
+  4. *Luas lahan*: field `land_area` di form dinamis (`prompt-to-form.js`,
+     pola "luas lahan X m2"/dimensi), input di wizard proyek baru (sinkron
+     otomatis dari panjang × lebar, bisa diubah manual) dan dialog edit proyek;
+     `land_info.area` diteruskan ke house planning & take-off.
+  5. *`unavailable` di Rincian Item*: akar masalah kode AHSP numerik tidak
+     diekstrak; `extractAhspCodes()` kini mengenali kode numerik & huruf dan
+     `listWorkCatalog()` memilih kode yang ada di katalog AHSP. Ditambahkan
+     `issue-guide.js` (label/penjelasan/solusi), `issue_details` per baris dan
+     `issue_summary` RAB; UI menampilkan ringkasan solusi + arti tiap temuan.
+     Satuan tidak cocok di jalur analisis dicatat `UNIT_MISMATCH`
+     (`tolerateUnitMismatch`), API kalkulator tetap menolak. Uji data 120 m2
+     2 lantai: unavailable 30 → 14 baris, lengkap 36 → 52.
+  6. *PostgreSQL* (jawaban): **belum perlu** untuk kondisi sekarang
+     (single-server, SQLite sinkron cukup untuk demo/skala kecil). Migrasi
+     relevan bila multi-server/konkurensi tulis tinggi atau butuh fitur
+     PostgreSQL; bottleneck saat ini `node:sqlite` sinkron, bukan SQLite itu
+     sendiri.
+  7. *Timeline & Denah di Excel*: workbook RAB kini 8 sheet termasuk
+     **Timeline** (ringkasan + fase/tanggal/durasi/progres/tugas) dan
+     **Denah** (ringkasan lantai, daftar ruang x/y/lebar/kedalaman/luas,
+     sketsa grid). Route export meneruskan `project_floors` & timeline analisis.
+  8. *Durasi analisis <10 dtk vs >20 dtk* (jawaban): mode `auto` memakai narasi
+     LLM lokal (CPU ±4,8 tok/s atau GPU ±10 tok/s, satu generasi serentak)
+     yang panjang tokennya bervariasi; ada antrean/kuota; timeout/circuit
+     breaker membuat agen berikutnya deterministik (<10 dtk). Juga warm-up
+     knowledge engine/startup. Mode `deterministic` selalu cepat.
+  Test backend **214/214** (4 test baru `tests/iterasi22.test.js`); frontend
+  `npm run check` lulus; dokumentasi README, API_REFERENCE, DETERMINISTIC_TOOLS,
+  HUMAN_IN_THE_LOOP, openapi, dan AGENTS.md diperbarui.
+
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:

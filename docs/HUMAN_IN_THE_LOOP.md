@@ -7,8 +7,22 @@ agen. Analisis berhenti di `waiting_approval` sampai manusia memilih tindakan.
 
 | Tipe | Pemicu | Opsi |
 | --- | --- | --- |
-| `budget_approval` | `total_estimate > budget_limit` | `approve` (setujui anggaran lebih tinggi), `adjust` (sesuaikan kebutuhan), `reject` (tolak estimasi) |
-| `safety_approval` | Ada temuan `critical` atau `compliance_status != PASSED` | `approve` (setujui dengan modifikasi), `engineer` (review engineer), `reject` (tolak) |
+| `budget_approval` | `total_estimate > budget_limit` | `approve` (naikkan anggaran ke total RAB), `adjust` (kurangi lingkup), `reject` (tolak RAB ini) |
+| `safety_approval` | Ada temuan `critical` atau `compliance_status != PASSED` | `approve` (terima dengan catatan perbaikan), `engineer` (tahan untuk review engineer), `reject` (tolak dan perbaiki dulu) |
+| `rab_validation` | Selalu dibuat sebagai validasi akhir | `approve` (validasi dan pakai), `adjust` (minta revisi data/lingkup), `reject` (tolak RAB) |
+
+Agar dialog tidak terasa seperti pertanyaan template berulang:
+
+- Judul & deskripsi menyebut kondisi aktual: selisih anggaran (nominal dan
+  persentase), jumlah temuan kritis, jumlah baris lengkap/parsial/belum dapat
+  dihitung, dan total RAB.
+- Temuan QA hanya ditampilkan pada langkah `safety_approval`, tidak diulang di
+  langkah anggaran/validasi.
+- Pengguna bisa menambahkan catatan keputusan (`rejection_reason`) untuk
+  setiap langkah.
+- Saat analisis baru dibuat, approval `pending` dari analisis lama proyek yang
+  sama ditandai `superseded` (riwayat audit tetap ada) sehingga pengguna tidak
+  menjawab pertanyaan usang.
 
 ## Alur
 
