@@ -52,6 +52,10 @@ export function calculateRab(db, {
   rounding = null,
   overheadRate = null,
   reconcile = false,
+  // Jalur analisis proyek: satuan baris yang tidak cocok dengan AHSP dicatat
+  // sebagai temuan baris (UNIT_MISMATCH, unavailable) agar satu baris tidak
+  // menggagalkan seluruh RAB. API kalkulator tetap melempar error.
+  tolerateUnitMismatch = false,
 } = {}) {
   if (!Array.isArray(items) || items.length === 0) {
     return makeResult({
@@ -87,7 +91,9 @@ export function calculateRab(db, {
 
   const seenCodes = new Map();
   const lines = items.map((item, index) => {
-    const line = buildLine(db, item, index, { variant, useSourceOverhead, pricing, overheadRate });
+    const line = buildLine(db, item, index, {
+      variant, useSourceOverhead, pricing, overheadRate, tolerateUnitMismatch,
+    });
     const identity = lineIdentity(line);
     if (identity) seenCodes.set(identity, (seenCodes.get(identity) || 0) + 1);
     return line;
@@ -177,7 +183,9 @@ function applyRounding(value, rounding) {
 }
 
 /** Satu baris RAB dengan seluruh jejak sumber. */
-function buildLine(db, item, index, { variant, useSourceOverhead, pricing, overheadRate }) {
+function buildLine(db, item, index, {
+  variant, useSourceOverhead, pricing, overheadRate, tolerateUnitMismatch = false,
+}) {
   const issues = [];
   const warnings = [];
   const workCode = item.work_code || item.code || null;
@@ -249,7 +257,25 @@ function buildLine(db, item, index, { variant, useSourceOverhead, pricing, overh
   }
   line.name = line.name || ahsp.work_title;
 
-  const requirements = calculateRequirements(ahsp, { workVolume: line.volume, volumeUnit: unit });
+  let requirements;
+  try {
+    requirements = calculateRequirements(ahsp, { workVolume: line.volume, volumeUnit: unit });
+  } catch (error) {
+    // Satuan volume baris (mis. "buah") bisa tidak cocok dengan satuan AHSP
+    // ("unit"). Laporkan sebagai temuan baris, jangan gagalkan seluruh RAB.
+    if (error?.code === 'INCOMPATIBLE_UNIT') {
+      if (!tolerateUnitMismatch) throw error;
+      issues.push(RAB_ISSUES.UNIT_MISMATCH);
+      warnings.push(error.message);
+      line.status = 'unavailable';
+      line.total = null;
+      line.unit_price = line.unit_price ?? null;
+      line.partial_reason = 'unit_mismatch';
+      line.issues = issues;
+      return line;
+    }
+    throw error;
+  }
   const totalComponents = countComponents(requirements.components);
   const missingComponents = listMissingComponents(requirements.components);
   const missingPrices = missingComponents.length;

@@ -360,6 +360,7 @@ export async function computeQualityAssurance(input = {}, { db } = {}) {
     items,
     rounding: params.rounding_step ? { step: params.rounding_step, mode: 'nearest' } : null,
     reconcile: true,
+    tolerateUnitMismatch: true,
   });
   calculations.push({
     step: 'qa.rab',

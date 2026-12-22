@@ -19,6 +19,7 @@ import { runQualityAssurance, computeQualityAssurance } from './quality-assuranc
 import { SPECIALIST_STATUS } from './runtime.js';
 import { listWorkCatalog, findWorkByWbs, resolveCostParameters } from './knowledge.js';
 import { toPlanningRooms } from '../../planning/prompt-to-form.js';
+import { describeIssues, summarizeIssueCodes } from '../../construction/issue-guide.js';
 
 const round = (value, digits = 2) => {
   const factor = 10 ** digits;
@@ -201,9 +202,13 @@ async function housePlanningAgent(ctx) {
   const envelope = await runHousePlanning({
     input: {
       occupants: inputs.occupants,
-      land: inputs.land.length || inputs.land.width
-        ? { length: inputs.land.length, width: inputs.land.width }
-        : (inputs.land.area ? { area: inputs.land.area } : undefined),
+      land: inputs.land.length || inputs.land.width || inputs.land.area
+        ? {
+          ...(Number(inputs.land.length) > 0 ? { length: Number(inputs.land.length) } : {}),
+          ...(Number(inputs.land.width) > 0 ? { width: Number(inputs.land.width) } : {}),
+          ...(Number(inputs.land.area) > 0 ? { area: Number(inputs.land.area) } : {}),
+        }
+        : undefined,
       floors: inputs.floors,
       // Ruang dari form pengguna dipakai apa adanya; bila kosong, specialist
       // menurunkan program ruang sendiri dan menandainya sebagai asumsi.
@@ -290,6 +295,8 @@ export function toLegacyCostEstimate(envelope) {
     total: line.total ?? null,
     status: line.status ?? null,
     issues: Array.isArray(line.issues) ? line.issues : [],
+    // Terjemahan kode temuan untuk UI/export: label, penjelasan, solusi.
+    issue_details: describeIssues(line.issues),
     partial_reason: line.partial_reason ?? null,
     missing_price_count: line.missing_price_count ?? 0,
     missing_components: Array.isArray(line.missing_components) ? line.missing_components : [],
@@ -329,6 +336,8 @@ export function toLegacyCostEstimate(envelope) {
     // Rekap harga satuan dasar (bahan/upah/alat) dari komponen AHSP; dipakai
     // sheet "Rekap Harga Dasar" dan panel rekap di UI. Angka dari calculator.
     basic_prices: result.basic_prices ?? null,
+    // Ringkasan kode temuan beserta arti & solusinya (untuk UI/export).
+    issue_summary: summarizeIssueCodes(fullLines),
     assumptions: envelope.assumptions,
     missing_information: envelope.missing_information,
     warnings: envelope.warnings,

@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import type { RouteInfo } from '../router.js';
 import { buildUrl, navigate } from '../router.js';
 import type {
-  Analysis, Approval, BuildingRequirements, ProjectDetail, ProjectFile, RabEstimate, Timeline,
+  Analysis, Approval, BuildingRequirements, ProjectDetail, ProjectFile, RabEstimate, RabLine, Timeline,
 } from '../types.js';
 import {
   DECISION_TYPE_LABEL, emptyState, escapeHtml, formatBytes, formatNumber, icon, money, moneyShort, openDialog,
@@ -268,6 +268,9 @@ function floorplanTab(): string {
     <section class="card panel" data-anim>
       <div class="panel-head">
         <div><h2>Denah &amp; visualisasi bangunan</h2><p>Denah awal digenerate dari data proyek (lahan, lantai, daftar ruang). Kustomisasi tersimpan per proyek dan dipakai visualisasi 2D maupun 3D.</p></div>
+        <div class="row-actions">
+          <button class="btn btn-secondary btn-sm" type="button" data-export-drawings>${icon('i-plan')} Gambar kerja (HTML)</button>
+        </div>
       </div>
       <div id="floorplan-host">${skeleton(3)}</div>
     </section>
@@ -359,6 +362,7 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
           <span class="pill tone-${rabStatusTone(rabStatus)}">RAB: ${escapeHtml(RAB_STATUS_LABEL[rabStatus] || rabStatus)}</span>
           <span class="pill tone-${over ? 'danger' : 'success'}">${utilization !== null ? `${formatNumber(utilization, 1)}% dari anggaran` : 'Tanpa batas anggaran'}</span>
           <button class="btn btn-secondary btn-sm" type="button" data-export-rab>${icon('i-download')} Export Excel</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-export-drawings>${icon('i-plan')} Gambar kerja</button>
         </div></div>
       <div class="rab-total"><strong>${money(total)}</strong><span class="muted">${rab.building_area
         ? `Luas bangunan ${formatNumber(Number(rab.building_area))} m² · ${formatNumber(Number(rab.takeoff?.floors) || 1)} lantai`
@@ -401,6 +405,7 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
 
     <section class="card panel span-2" data-anim>
       <div class="panel-head"><div><h2>Rincian item</h2><p>${lines.length ? `${lines.length} baris RAB aktual (termasuk yang belum dapat dihitung).` : `${items.length} item material &amp; upah.`}</p></div></div>
+      ${lines.length && counts && (counts.partial || counts.unavailable) ? incompleteSummaryBlock(rab) : ''}
       ${lines.length ? `<div class="table-wrap"><table class="data-table">
         <thead><tr><th>WBS</th><th>Uraian</th><th class="num">Volume</th><th>Satuan</th><th class="num">Harga satuan</th><th class="num">Jumlah</th><th>Status</th><th>Temuan / komponen kurang</th></tr></thead>
         <tbody>${lines.map((line) => `<tr>
@@ -410,8 +415,8 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
           <td>${escapeHtml(line.unit || '—')}</td>
           <td class="num">${line.unit_price !== null && line.unit_price !== undefined ? money(Number(line.unit_price)) : '—'}</td>
           <td class="num"><strong>${line.total !== null && line.total !== undefined ? money(Number(line.total)) : '—'}</strong></td>
-          <td><span class="pill tone-${line.status === 'complete' ? 'success' : line.status === 'partial' ? 'warning' : 'danger'}">${escapeHtml(line.status || '—')}</span></td>
-          <td>${line.issues?.length ? `<span class="muted small">${escapeHtml(line.issues.join(', '))}</span>` : ''}
+          <td><span class="pill tone-${line.status === 'complete' ? 'success' : line.status === 'partial' ? 'warning' : 'danger'}">${escapeHtml(STATUS_LINE_LABEL[line.status || ''] || line.status || '—')}</span></td>
+          <td>${issueDetailsHtml(line)}
             ${line.missing_components?.length ? `<br><small class="muted">Komponen belum berharga: ${escapeHtml(line.missing_components.map((comp) => comp.uraian || comp.identity || 'komponen').join(', '))}</small>` : ''}</td>
         </tr>`).join('')}</tbody>
         <tfoot><tr><td colspan="5">Total estimasi</td><td class="num"><strong>${money(total)}</strong></td><td colspan="2"></td></tr></tfoot>
@@ -430,6 +435,39 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
       ${rab.warnings?.length ? `<ul class="bullet-list assumptions">${rab.warnings.slice(0, 8).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
       ${rab.assumptions?.length ? `<ul class="bullet-list assumptions">${rab.assumptions.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
     </section>
+  </div>`;
+}
+
+const STATUS_LINE_LABEL: Record<string, string> = {
+  complete: 'Lengkap',
+  partial: 'Sebagian',
+  unavailable: 'Belum dapat dihitung',
+};
+
+/** Penjelasan kode temuan per baris: arti + solusi, bukan kode mentah. */
+function issueDetailsHtml(line: RabLine): string {
+  const details = line.issue_details?.length
+    ? line.issue_details
+    : (line.issues || []).map((code) => ({ code, label: code, description: '', solution: '', severity: '' }));
+  if (!details.length) return '';
+  return details.map((detail) => `<div class="issue-note">
+      <strong>${escapeHtml(detail.label)}</strong> <code>${escapeHtml(detail.code)}</code>
+      ${detail.description ? `<br><small class="muted">${escapeHtml(detail.description)}</small>` : ''}
+      ${detail.solution ? `<br><small class="muted">Solusi: ${escapeHtml(detail.solution)}</small>` : ''}
+    </div>`).join('');
+}
+
+/** Ringkasan & solusi baris yang belum/parsial dihitung (bukan sekadar kode). */
+function incompleteSummaryBlock(rab: RabEstimate): string {
+  const summary = rab.issue_summary ?? [];
+  const partial = Number(rab.counts?.partial) || 0;
+  const unavailable = Number(rab.counts?.unavailable) || 0;
+  const items = summary.slice(0, 6);
+  return `<div class="inline-alert issue-summary-alert">
+    ${icon('i-alert')} <strong>${formatNumber(partial)} baris sebagian dan ${formatNumber(unavailable)} baris belum dapat dihitung.</strong>
+    Angka baris tersebut tidak masuk total RAB (atau hanya komponen berharga yang dihitung), jadi total belum lengkap.
+    ${items.length ? `<ul class="bullet-list">${items.map((item) => `<li><strong>${escapeHtml(item.label)}</strong> (${formatNumber(Number(item.count) || 0)} baris) — ${escapeHtml(item.description)} <em>Solusi: ${escapeHtml(item.solution)}</em></li>`).join('')}</ul>` : ''}
+    <small class="muted">Rincian tiap baris beserta solusinya ada di tabel di bawah dan sheet "Temuan" pada export Excel.</small>
   </div>`;
 }
 
@@ -737,6 +775,26 @@ function bindTab(
     });
   });
 
+  panel.querySelectorAll<HTMLButtonElement>('[data-export-drawings]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      setBusy(button, true, 'Menyiapkan…');
+      try {
+        const blob = await api.downloadDrawings(project.id);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Gambar-Kerja-${project.id}.html`;
+        link.click();
+        URL.revokeObjectURL(url);
+        toast('Gambar kerja berhasil dibuat. Buka file HTML lalu cetak/simpan PDF.', 'success');
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Gagal membuat gambar kerja.', 'error');
+      } finally {
+        setBusy(button, false);
+      }
+    });
+  });
+
   // Aktifkan kembali timeline opsional langsung dari tab Timeline.
   qs('#btn-enable-timeline', panel)?.addEventListener('click', (event) => {
     void enableTimeline(project, event.currentTarget as HTMLButtonElement, tab);
@@ -983,6 +1041,10 @@ function openEditProject(project: ProjectDetail, onDone: () => void): void {
         <label class="field"><span>Panjang lahan (m)</span><input type="number" name="length" min="1" step="0.5" value="${Number(land.length) || ''}"></label>
         <label class="field"><span>Lebar lahan (m)</span><input type="number" name="width" min="1" step="0.5" value="${Number(land.width) || ''}"></label>
       </div>
+      <label class="field"><span>Luas lahan (m²)</span>
+        <input type="number" name="area" min="9" step="1" value="${Number(land.area) || ''}" placeholder="otomatis dari panjang × lebar">
+        <small class="field-note">Boleh diisi langsung sesuai sertifikat/denah; kosongkan agar dihitung dari panjang × lebar.</small>
+      </label>
       <label class="field"><span>Batas anggaran (opsional)</span><input type="number" name="budget_limit" min="1000000" step="1000000" value="${Number(project.budget_limit) || ''}">
         <small class="field-note">Kosongkan bila tidak ingin memakai batas; RAB tetap dihitung sistem.</small>
       </label>
@@ -997,6 +1059,7 @@ function openEditProject(project: ProjectDetail, onDone: () => void): void {
         const data = new FormData(form);
         const length = Number(data.get('length')) || Number(land.length) || 0;
         const width = Number(data.get('width')) || Number(land.width) || 0;
+        const area = Number(data.get('area')) || (length * width) || Number(land.area) || 0;
         const name = String(data.get('name') || '').trim();
         if (name.length < 2) { toast('Nama proyek minimal 2 karakter.', 'warning'); return; }
         try {
@@ -1004,7 +1067,7 @@ function openEditProject(project: ProjectDetail, onDone: () => void): void {
             name,
             location: String(data.get('location') || '').trim() || undefined,
             budget_limit: Number(data.get('budget_limit')) || undefined,
-            land_info: { ...land, length, width, area: length * width },
+            land_info: { ...land, length, width, area },
           });
           close();
           toast('Data proyek diperbarui.', 'success');

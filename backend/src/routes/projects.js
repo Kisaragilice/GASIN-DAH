@@ -415,7 +415,15 @@ router.get('/:id/rab/export', wrap(async (req, res) => {
      FROM approval_events e LEFT JOIN users u ON u.id = e.user_id
      WHERE e.analysis_id = ? ORDER BY e.id`
   ).all(analysisId);
-  const buffer = buildRabWorkbook({ project, analysis, auditTrail });
+  const floors = db.prepare('SELECT * FROM project_floors WHERE project_id = ? ORDER BY floor_index')
+    .all(project.id).map((row) => ({ ...row, rooms: parseJson(row.rooms, []) }));
+  const buffer = buildRabWorkbook({
+    project,
+    analysis,
+    auditTrail,
+    floors: floors.length ? floors : null,
+    timeline: analysis.timeline,
+  });
   const filename = rabExportFilename({ project, analysis });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

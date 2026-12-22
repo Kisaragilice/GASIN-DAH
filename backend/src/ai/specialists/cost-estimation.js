@@ -276,6 +276,7 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
   const rab = calculateRab(db, {
     items: rabItems,
     rounding: roundTo ? { step: roundTo, mode: 'nearest' } : null,
+    tolerateUnitMismatch: true,
   });
 
   // Sumber dari calculator berbentuk referensi AHSP mentah; bungkus ke

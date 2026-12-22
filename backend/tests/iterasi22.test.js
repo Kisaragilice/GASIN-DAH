@@ -1,0 +1,217 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import AdmZip from 'adm-zip';
+
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_PATH = ':memory:';
+process.env.AGENT_MODE = 'deterministic';
+process.env.JWT_SECRET = 'test-secret-iterasi22-rumah-tumbuh';
+process.env.UPLOAD_DIR = './tmp-test-uploads-iterasi22';
+process.env.AI_BASE_URL = 'http://127.0.0.1:1/v1';
+process.env.AI_API_KEY = 'test';
+
+const { createApp } = await import('../src/server.js');
+const { closeDb } = await import('../src/db.js');
+const { promptToForm } = await import('../src/planning/prompt-to-form.js');
+const {
+  extractAhspCodes, extractAhspCode, listWorkCatalog,
+} = await import('../src/ai/specialists/knowledge.js');
+const { describeIssue, formatEvidence, summarizeIssueCodes } = await import('../src/construction/issue-guide.js');
+const { getKnowledgeEngine } = await import('../src/knowledge/retrieve.js');
+
+let server;
+let base;
+let token;
+
+async function request(pathname, { method = 'GET', body, auth = true } = {}) {
+  const response = await fetch(base + pathname, {
+    method,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    return { status: response.status, body: await response.json() };
+  }
+  return { status: response.status, headers: response.headers, buffer: Buffer.from(await response.arrayBuffer()), text: '' };
+}
+
+function readXlsx(buf) {
+  const zip = new AdmZip(buf);
+  const text = (name) => {
+    const entry = zip.getEntry(name);
+    return entry ? entry.getData().toString('utf8') : '';
+  };
+  const workbook = text('xl/workbook.xml');
+  const shared = text('xl/sharedStrings.xml');
+  const sheetXml = zip.getEntries()
+    .filter((entry) => /^xl\/worksheets\/sheet\d+\.xml$/.test(entry.entryName))
+    .map((entry) => entry.getData().toString('utf8'))
+    .join('\n');
+  const decode = (value) => value
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  const strings = [...`${shared}\n${sheetXml}`.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)]
+    .map((m) => decode(m[1]));
+  const sheets = [...workbook.matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1]
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+  return { sheets, strings, raw: `${workbook}\n${shared}` };
+}
+
+before(async () => {
+  const app = createApp();
+  await new Promise((resolve) => {
+    server = app.listen(0, '127.0.0.1', () => {
+      base = `http://127.0.0.1:${server.address().port}`;
+      resolve();
+    });
+  });
+  const login = await request('/api/auth/login', {
+    method: 'POST',
+    auth: false,
+    body: { email: 'demo@rumahtumbuh.ai', password: 'demo123' },
+  });
+  token = login.body.data.token;
+});
+
+after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  closeDb();
+});
+
+/* ------------------------------ poin 5 ------------------------------ */
+
+test('kode AHSP numerik diekstrak dan dipilih yang ada di katalog', async () => {
+  assert.deepEqual(
+    extractAhspCodes('AHSP: 2.2.1.4.1 Beton Mutu Rendah'),
+    ['2.2.1.4.1'],
+  );
+  assert.equal(extractAhspCode('AHSP: A.2.2.1.9 Pembersihan'), 'A.2.2.1.9');
+  assert.equal(extractAhspCodes('AHSP: 3.9.8.6 / 3.9.8.14 lantai')[0], '3.9.8.6');
+
+  const engine = await getKnowledgeEngine();
+  const catalog = listWorkCatalog(engine.db);
+  const numeric = catalog.filter((row) => row.ahsp_code && /^\d/.test(row.ahsp_code));
+  assert.ok(numeric.length > 0, 'katalog harus memakai kode AHSP numerik bila tersedia');
+  // Kode yang dipilih dari catatan sumber harus benar-benar ada di katalog AHSP.
+  const ahspCodes = new Set(
+    engine.db.prepare("SELECT work_code FROM knowledge_items WHERE category = 'ahsp'").all().map((row) => row.work_code),
+  );
+  for (const row of catalog) {
+    if (row.ahsp_note && /AHSP:/i.test(row.ahsp_note)) {
+      if (!row.ahsp_code) {
+        // Catatan tanpa kode AHSP (mis. hanya nama pekerjaan) tidak boleh dikarang kodenya.
+        assert.doesNotMatch(row.ahsp_note, /\d+\.\d+\.\d+/);
+        continue;
+      }
+      if (ahspCodes.has(row.ahsp_code)) continue;
+      // Kode cadangan hanya boleh berasal dari catatan sumber (bukan dikarang).
+      assert.ok(row.ahsp_note.includes(row.ahsp_code), `kode ${row.ahsp_code} harus ada di catatan sumber`);
+    }
+  }
+});
+
+test('panduan temuan menerjemahkan kode dan merapikan bukti', () => {
+  const guide = describeIssue('WORK_CODE_NOT_FOUND');
+  assert.equal(guide.label, 'Acuan AHSP belum ditemukan');
+  assert.ok(guide.solution.length > 10);
+  assert.match(formatEvidence({ volume: 12, total: 1000, nested: { a: 1 } }), /volume: 12; total: 1000; nested: a: 1/);
+  assert.doesNotMatch(formatEvidence({ a: 1 }), /[{}]/);
+  const summary = summarizeIssueCodes([{ issues: ['A', 'B'] }, { issues: ['A'] }]);
+  assert.equal(summary[0].code, 'A');
+  assert.equal(summary[0].count, 2);
+});
+
+/* ------------------------------ poin 4 ------------------------------ */
+
+test('form proyek menerima luas lahan eksplisit', () => {
+  const explicit = promptToForm('Rumah 2 lantai di lahan 15x20 m, luas lahan 350 m2');
+  assert.ok(explicit.fields.some((field) => field.key === 'land_area'));
+  assert.equal(explicit.values.land_area, 350);
+  assert.ok(explicit.detected.includes('luas lahan'));
+
+  const dims = promptToForm('Rumah 1 lantai, lahan 10 x 12 m');
+  assert.equal(dims.values.length, 10);
+  assert.equal(dims.values.width, 12);
+  assert.equal(dims.values.land_area, 120);
+
+  const parsed = promptToForm('Rumah 2 lantai di Bandung');
+  assert.ok(parsed.values.land_area > 0, 'ada nilai awal yang bisa diubah');
+});
+
+/* ------------------------- poin 1, 2, 3, 7 ------------------------- */
+
+test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja terpisah', async () => {
+  const created = await request('/api/projects', {
+    method: 'POST',
+    body: {
+      name: `Proyek Iterasi 22 ${Date.now()}`,
+      location: 'Bandar Lampung',
+      budget_limit: 50000000,
+      land_info: { length: 12, width: 10, area: 150 },
+      building_requirements: { floors: 2, bedrooms: 3, bathrooms: 2, rooms: [] },
+    },
+  });
+  assert.equal(created.status, 201);
+  const project = created.body.data;
+
+  const analyzed = await request(`/api/projects/${project.id}/analyze?wait=1`, {
+    method: 'POST',
+    body: { mode: 'deterministic', wait: true },
+  });
+  assert.equal(analyzed.status, 200);
+  const analysis = analyzed.body.data;
+  assert.equal(analysis.status, 'waiting_approval');
+
+  // Poin 3: judul & deskripsi approval berbeda konteks, bukan template sama.
+  const rabApproval = analysis.approvals.find((approval) => approval.decision_type === 'rab_validation');
+  assert.ok(rabApproval);
+  assert.equal(rabApproval.title, 'Validasi akhir RAB');
+  assert.match(rabApproval.description, /Kondisi RAB:/);
+  const titles = analysis.approvals.map((approval) => approval.title);
+  assert.equal(new Set(titles).size, titles.length, 'judul approval tidak boleh kembar');
+  const descriptions = analysis.approvals.map((approval) => approval.description);
+  assert.equal(new Set(descriptions).size, descriptions.length, 'deskripsi approval tidak boleh template yang sama');
+
+  // Poin 5: baris unavailable membawa arti kode + solusi.
+  const rab = analysis.rab_estimate;
+  assert.ok(Array.isArray(rab.issue_summary));
+  const linesWithIssues = rab.lines.filter((line) => line.issues?.length);
+  assert.ok(linesWithIssues.length > 0);
+  assert.ok(linesWithIssues.every((line) => Array.isArray(line.issue_details) && line.issue_details[0].solution));
+
+  // Poin 1 & 7: sheet Excel bertambah Timeline & Denah, bukti terbaca (bukan JSON).
+  const exported = await request(`/api/projects/${project.id}/rab/export`);
+  assert.equal(exported.status, 200);
+  const xlsx = readXlsx(exported.buffer);
+  for (const sheet of ['Ringkasan', 'RAB', 'Rekap Harga Dasar', 'Temuan', 'Validasi & Riwayat', 'Timeline', 'Denah']) {
+    assert.ok(xlsx.sheets.includes(sheet), `sheet ${sheet} harus ada`);
+  }
+  assert.ok(xlsx.strings.some((s) => s.includes('DENAH 2D')), 'sheet Denah memuat judul denah');
+  assert.ok(xlsx.strings.some((s) => s.includes('TIMELINE KONSTRUKSI')), 'sheet Timeline memuat jadwal');
+  assert.ok(xlsx.strings.some((s) => s.includes('Arti Kode')), 'Temuan memakai arti kode');
+  const findingRows = xlsx.strings.filter((s) => s.includes('volume ') && s.includes('harga satuan'));
+  assert.ok(findingRows.length > 0);
+  assert.ok(findingRows.every((s) => !s.trim().startsWith('{')), 'bukti temuan bukan JSON mentah');
+
+  // Poin 2: gambar kerja terpisah (JSON + HTML siap cetak).
+  const drawings = await request(`/api/projects/${project.id}/drawings`);
+  assert.equal(drawings.status, 200);
+  const ids = drawings.body.data.sheets.map((sheet) => sheet.id);
+  assert.ok(ids.includes('cover'));
+  assert.ok(ids.includes('denah-lantai-1'));
+  assert.ok(ids.includes('tampak-depan'));
+  assert.ok(ids.includes('potongan'));
+  assert.ok(ids.includes('jadwal-volume'));
+
+  const drawingHtml = await request(`/api/projects/${project.id}/drawings/export`);
+  assert.equal(drawingHtml.status, 200);
+  assert.match(drawingHtml.headers.get('content-type') || '', /text\/html/);
+  const html = drawingHtml.buffer.toString('utf8');
+  assert.match(html, /<svg/);
+  assert.match(html, /DENAH LANTAI 1/);
+  assert.match(html, /Gambar Kerja/);
+});

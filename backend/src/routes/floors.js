@@ -3,8 +3,11 @@ import { z } from 'zod';
 import { getDb, transaction } from '../db.js';
 import { ApiError, ok, safeJson, validate, wrap } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
-import { parseProject } from '../ai/orchestrator.js';
+import { getLatestAnalysis, parseProject } from '../ai/orchestrator.js';
 import { buildFloorPlans, ROOM_CATEGORIES } from '../construction/floors.js';
+import {
+  buildDrawingSheets, drawingsExportFilename, renderDrawingsHtml,
+} from '../construction/drawings.js';
 
 /**
  * Denah bangunan per lantai (Tahap 4).
@@ -221,6 +224,37 @@ router.post('/:id/floors/regenerate', wrap(async (req, res) => {
     for (const floor of generated) upsertFloor(project.id, floor);
   });
   return ok(res, loadFloors(project.id), 'Denah digenerate ulang dari data proyek');
+}));
+
+/**
+ * Gambar kerja skematik (poin 2): denah tiap lantai, tampak, potongan,
+ * jadwal volume dari RAB aktual, dan catatan batas penggunaan.
+ * Sumber: project_floors (atau generate dari data proyek bila belum ada) +
+ * analisis terbaru. Terpisah dari export RAB Excel.
+ */
+function resolveDrawings(project) {
+  let floors = loadFloors(project.id);
+  if (!floors.length) {
+    floors = buildFloorPlans(project, project.building_requirements?.floors);
+  }
+  const analysis = getLatestAnalysis(project.id);
+  return buildDrawingSheets({ project, analysis, floors });
+}
+
+router.get('/:id/drawings', wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  return ok(res, resolveDrawings(project), 'Gambar kerja proyek');
+}));
+
+router.get('/:id/drawings/export', wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const drawings = resolveDrawings(project);
+  const html = renderDrawingsHtml(drawings);
+  const filename = drawingsExportFilename({ project });
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.send(html);
 }));
 
 export default router;

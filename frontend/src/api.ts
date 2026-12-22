@@ -273,6 +273,22 @@ export const api = {
     }
     return response.blob();
   },
+  /** Gambar kerja skematik (HTML siap cetak) — terpisah dari export RAB. */
+  downloadDrawings: async (projectId: number): Promise<Blob> => {
+    const token = getToken();
+    const response = await fetch(`${API_BASE}/projects/${projectId}/drawings/export`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      let message = 'Gambar kerja belum dapat diekspor.';
+      try {
+        const body = await response.json() as { error?: { message?: string } };
+        if (body?.error?.message) message = body.error.message;
+      } catch { /* respons bukan JSON */ }
+      throw new ApiError(response.status, 'EXPORT_FAILED', message);
+    }
+    return response.blob();
+  },
   downloadFile: async (projectId: number, fileId: number): Promise<Blob> => {
     const token = getToken();
     const response = await fetch(`${API_BASE}/projects/${projectId}/files/${fileId}/download`, {

@@ -75,13 +75,34 @@ export function resolveCostParameters(db) {
  *
  * Urutan baris mengikuti sheet RAB supaya sama dengan dokumen sumber.
  */
+/** Normalisasi kode AHSP agar "A.5.1.1 5" dan "A.5.1.1.5" dianggap sama. */
+export function normalizeAhspCode(code) {
+  return String(code || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9.]+/g, '.')
+    .replace(/\.+/g, '.')
+    .replace(/^\.|\.$/g, '');
+}
+
 export function listWorkCatalog(db) {
   const rabRows = listCategory(db, 'rab')
     .filter((row) => (row.attributes?.variant || 'base') === 'base')
     .sort((a, b) => (a.sheet_row || 0) - (b.sheet_row || 0));
 
+  // Kode AHSP yang benar-benar ada di katalog, untuk memilih kandidat yang
+  // cocok ketika catatan sumber menyebut lebih dari satu kode (mis.
+  // "3.9.8.6 / 3.9.8.14") atau kode berformat campuran.
+  const ahspCodeByNormalized = new Map();
+  for (const row of listCategory(db, 'ahsp')) {
+    if (row.work_code) ahspCodeByNormalized.set(normalizeAhspCode(row.work_code), row.work_code);
+  }
+
   return rabRows.map((row) => {
     const attributes = row.attributes || {};
+    const candidates = extractAhspCodes(attributes.ahsp_note);
+    const known = candidates
+      .map((code) => ahspCodeByNormalized.get(normalizeAhspCode(code)))
+      .find(Boolean);
     return {
       wbs_code: row.work_code,
       name: row.name,
@@ -91,7 +112,8 @@ export function listWorkCatalog(db) {
       total_price_source: attributes.total_price ?? row.value ?? null,
       section: attributes.section || null,
       // AHSP acuan: "AHSP: A.2.2.1.9 Pembersihan 1 m2 lapangan dan perataan"
-      ahsp_code: extractAhspCode(attributes.ahsp_note),
+      // atau kode numerik "AHSP: 2.2.1.4.1 Beton Mutu Rendah ...".
+      ahsp_code: known || candidates[0] || null,
       ahsp_note: attributes.ahsp_note || null,
       price_year: attributes.price_year ?? null,
       source: {
@@ -104,10 +126,29 @@ export function listWorkCatalog(db) {
   });
 }
 
-/** Ambil kode AHSP (mis. A.2.2.1.9) dari teks catatan. */
+/**
+ * Ambil semua kandidat kode AHSP dari teks catatan, termasuk kode numerik
+ * (mis. "2.2.1.4.1" atau "3.13.5") yang sebelumnya terlewat oleh pola
+ * berawalan huruf saja. Kode yang dikutip dari catatan sumber tetap harus
+ * diverifikasi ke katalog oleh pemanggil; fungsi ini tidak mengarang kode.
+ */
+export function extractAhspCodes(note) {
+  const text = String(note || '').replace(/^AHSP:\s*/i, '');
+  const matches = [...text.matchAll(/\b([A-Z]?\.?\d[\d]*(?:[.\s]\d+){1,6})\b/g)]
+    .map((match) => match[1].trim().replace(/\s+/g, '.').replace(/\.+/g, '.').replace(/^\.|\.$/g, ''))
+    // Kode AHSP numerik punya minimal tiga segmen (mis. 3.13.5 / 2.2.1.4.1),
+    // sedangkan angka desimal seperti "1.5" bukan kode.
+    .filter((code) => code.startsWith('A.') || code.split('.').length >= 3);
+  const out = [];
+  for (const code of matches) {
+    if (!out.includes(code)) out.push(code);
+  }
+  return out;
+}
+
+/** Ambil kode AHSP pertama dari teks catatan (kompatibilitas). */
 export function extractAhspCode(note) {
-  const match = String(note || '').match(/\b([A-Z]\.\d+(?:\.\d+)+)/);
-  return match ? match[1] : null;
+  return extractAhspCodes(note)[0] || null;
 }
 
 /**

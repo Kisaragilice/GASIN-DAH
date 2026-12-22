@@ -97,6 +97,7 @@ export interface WizardForm {
     building_type: string;
     length: number;
     width: number;
+    land_area: number;
     floors: number;
     occupants: number;
     rooms: RoomRequirement[];
@@ -236,6 +237,15 @@ export interface RabMissingComponent {
   reason?: string;
 }
 
+export interface RabIssueDetail {
+  code: string;
+  label: string;
+  description: string;
+  solution: string;
+  severity?: string;
+  count?: number;
+}
+
 export interface RabLine {
   wbs_code: string | null;
   work_code: string | null;
@@ -248,6 +258,7 @@ export interface RabLine {
   total: number | null;
   status: 'complete' | 'partial' | 'unavailable' | string;
   issues: string[];
+  issue_details?: RabIssueDetail[];
   partial_reason?: string | null;
   missing_price_count?: number;
   missing_components?: RabMissingComponent[];
@@ -335,6 +346,8 @@ export interface RabEstimate {
   takeoff?: RabTakeoff | null;
   /** Rekap harga satuan dasar dari komponen AHSP baris RAB (bahan/upah/alat). */
   basic_prices?: RabBasicPrices | null;
+  /** Ringkasan arti kode temuan baris RAB + solusinya. */
+  issue_summary?: RabIssueDetail[];
   confidence?: number;
 }
 

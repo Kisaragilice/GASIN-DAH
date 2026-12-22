@@ -6,7 +6,7 @@ import { buildUrl, navigate, projectUrl } from '../router.js';
 import { onRouteCleanup } from '../lifecycle.js';
 import { notifyAnalysisStarted } from './analysis-bar.js';
 import {
-  areaOf, closeDialog, escapeHtml, formatNumber, icon, moneyShort, openDialog, rabStatusLabel, statusPill, toast,
+  areaOf, closeDialog, DECISION_TYPE_LABEL, escapeHtml, formatNumber, icon, moneyShort, openDialog, rabStatusLabel, statusPill, toast,
 } from '../utils.js';
 
 export interface PageHeaderOptions {
@@ -197,20 +197,26 @@ export function openApprovalDialog(analysis: Analysis, onDone: () => void): void
   const renderStep = (): void => {
     const approval = approvals[index];
     if (!approval) { closeDialog(); onDone(); return; }
-    const issues = analysis.qa_report?.issues?.slice(0, 4) ?? [];
+    const isSafety = approval.decision_type === 'safety_approval';
+    // Temuan QA hanya relevan pada keputusan kualitas; jangan diulang di
+    // setiap langkah (anggaran & validasi RAB) agar dialog tidak terasa template.
+    const issues = isSafety ? (analysis.qa_report?.issues?.slice(0, 4) ?? []) : [];
     const options = approval.options.length ? approval.options : [
       { value: 'approve', label: 'Setujui', description: 'Agen melanjutkan.' },
       { value: 'reject', label: 'Tolak', description: 'Agen menahan eksekusi.' },
     ];
+    const title = DECISION_TYPE_LABEL[approval.decision_type] || 'Persetujuan diperlukan';
 
     openDialog({
-      title: approval.decision_type === 'budget_approval' ? 'Persetujuan anggaran' : 'Persetujuan kualitas & keselamatan',
-      subtitle: total > 1 ? `Keputusan ${index + 1} dari ${total}` : 'Persetujuan Anda diperlukan agar hasil boleh dipakai.',
+      title,
+      subtitle: total > 1
+        ? `Keputusan ${index + 1} dari ${total} · ${approval.title}`
+        : 'Persetujuan Anda diperlukan agar hasil boleh dipakai.',
       size: 'md',
       body: `
         <p class="dialog-lead">${escapeHtml(approval.title)}</p>
         ${approval.description ? `<p class="muted">${escapeHtml(approval.description)}</p>` : ''}
-        ${issues.length ? `<ul class="finding-list">${issues.map((issue) => `<li><span class="pill tone-${issue.severity === 'critical' ? 'danger' : 'warning'}">${issue.severity === 'critical' ? 'Kritis' : 'Perhatian'}</span> ${escapeHtml(issue.message)}</li>`).join('')}</ul>` : ''}
+        ${issues.length ? `<ul class="finding-list">${issues.map((issue) => `<li><span class="pill tone-${issue.severity === 'critical' ? 'danger' : 'warning'}">${issue.severity === 'critical' ? 'Kritis' : 'Perhatian'}</span> ${escapeHtml(issue.message)}${issue.recommendation ? `<br><small class="muted">Saran: ${escapeHtml(issue.recommendation)}</small>` : ''}</li>`).join('')}</ul>` : ''}
         <fieldset class="choice-group">
           <legend>Pilih tindakan</legend>
           ${options.map((option, optionIndex) => `
@@ -219,6 +225,9 @@ export function openApprovalDialog(analysis: Analysis, onDone: () => void): void
               <span><strong>${escapeHtml(option.label)}</strong><small class="muted">${escapeHtml(option.description || '')}</small>${option.impact ? `<small class="muted">Akibatnya: ${escapeHtml(option.impact)}</small>` : ''}</span>
             </label>`).join('')}
         </fieldset>
+        <label class="field"><span>Catatan untuk keputusan ini (opsional)</span>
+          <textarea id="approval-reason" rows="2" maxlength="1000" placeholder="Mis. lengkapi harga keramik dulu, atau setuju dengan catatan…"></textarea>
+        </label>
         <p class="field-note">${icon('i-info')} Angka RAB tidak diubah oleh keputusan ini. Peran Anda: menentukan apakah hasil boleh dipakai — <strong>Setujui</strong> menerima hasil dan proyek lanjut; <strong>Tolak/Revisi</strong> menahan hasil dan meminta analisis ulang.</p>`,
       footer: `<button type="button" class="btn btn-ghost" data-dialog-close>Batal</button>
         <button type="button" class="btn btn-primary" id="approval-submit">${icon('i-check')} Kirim keputusan</button>`,
@@ -228,10 +237,14 @@ export function openApprovalDialog(analysis: Analysis, onDone: () => void): void
           const button = event.currentTarget as HTMLButtonElement;
           const selected = dialog.querySelector<HTMLInputElement>('input[name="approval-choice"]:checked');
           if (!selected) { toast('Pilih salah satu tindakan.', 'warning'); return; }
+          const reason = dialog.querySelector<HTMLTextAreaElement>('#approval-reason')?.value.trim();
           button.disabled = true;
           button.innerHTML = '<span class="spinner" aria-hidden="true"></span> Mengirim…';
           try {
-            const decision = await api.decide(analysis.id, approval.id, { selected_option: selected.value });
+            const decision = await api.decide(analysis.id, approval.id, {
+              selected_option: selected.value,
+              ...(reason ? { rejection_reason: reason } : {}),
+            });
             const rabNote = decision.rab_status ? ` Status RAB: ${rabStatusLabel(decision.rab_status)}.` : '';
             toast((selected.value === 'reject' ? 'Keputusan ditolak.' : selected.value === 'adjust' || selected.value === 'engineer' ? 'Revisi diminta.' : 'Persetujuan diterima.') + rabNote, selected.value === 'reject' ? 'warning' : 'success');
             index += 1;

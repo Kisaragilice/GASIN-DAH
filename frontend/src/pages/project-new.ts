@@ -56,6 +56,7 @@ const EMPTY_VALUES: WizardForm['values'] = {
   building_type: '',
   length: 0,
   width: 0,
+  land_area: 0,
   floors: 1,
   occupants: 1,
   rooms: [],
@@ -360,6 +361,7 @@ function readValues(container: HTMLElement): WizardForm['values'] {
     building_type: String(data.get('building_type') ?? '').trim(),
     length: Number(data.get('length')) || 0,
     width: Number(data.get('width')) || 0,
+    land_area: Number(data.get('land_area')) || 0,
     floors: Number(data.get('floors')) || 1,
     occupants: Number(data.get('occupants')) || 1,
     rooms,
@@ -376,7 +378,7 @@ function updateSummary(container: HTMLElement): void {
   const summary = qs('#wizard-summary', container);
   if (!summary) return;
   if (form) form.values = { ...form.values, ...values };
-  const area = values.length * values.width;
+  const area = values.land_area || (values.length * values.width);
   const roomCount = values.rooms.reduce((sum, room) => sum + (room.count || 0), 0);
   summary.innerHTML = `
     <div><dt>Jenis</dt><dd>${escapeHtml(values.building_type || '—')}</dd></div>
@@ -408,6 +410,20 @@ function bindWizard(container: HTMLElement): void {
   const formNode = qs<HTMLFormElement>('#project-form', container);
   formNode?.addEventListener('input', () => updateSummary(container));
   formNode?.addEventListener('change', () => updateSummary(container));
+
+  // Luas lahan mengikuti panjang × lebar sampai pengguna mengubahnya manual.
+  const areaInput = qs<HTMLInputElement>('input[name="land_area"]', container);
+  const lengthInput = qs<HTMLInputElement>('input[name="length"]', container);
+  const widthInput = qs<HTMLInputElement>('input[name="width"]', container);
+  const syncArea = () => {
+    if (!areaInput || areaInput.dataset.manual === '1') return;
+    const length = Number(lengthInput?.value) || 0;
+    const width = Number(widthInput?.value) || 0;
+    if (length > 0 && width > 0) areaInput.value = String(Math.round(length * width * 100) / 100);
+  };
+  areaInput?.addEventListener('input', () => { areaInput.dataset.manual = areaInput.value.trim() ? '1' : ''; });
+  lengthInput?.addEventListener('input', syncArea);
+  widthInput?.addEventListener('input', syncArea);
   formNode?.addEventListener('submit', (event) => {
     // Enter di field tidak boleh melewati validasi langkah.
     event.preventDefault();
@@ -521,7 +537,7 @@ async function submitProject(container: HTMLElement): Promise<void> {
       land_info: {
         length: values.length,
         width: values.width,
-        area: values.length * values.width,
+        area: values.land_area || (values.length * values.width),
         location: values.location,
       },
       building_requirements: {

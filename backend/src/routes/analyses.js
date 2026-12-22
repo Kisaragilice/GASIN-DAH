@@ -107,7 +107,15 @@ router.get('/:id/rab/export', wrap(async (req, res) => {
   if (!analysis?.rab_estimate) throw new ApiError(404, 'BUDGET_NOT_FOUND', 'RAB belum tersedia untuk diekspor');
   const projectRow = getDb().prepare('SELECT * FROM projects WHERE id = ?').get(owned.project_id);
   const project = parseProject(projectRow);
-  const buffer = buildRabWorkbook({ project, analysis, auditTrail: analysis.audit_trail || [] });
+  const floors = getDb().prepare('SELECT * FROM project_floors WHERE project_id = ? ORDER BY floor_index')
+    .all(project.id).map((row) => ({ ...row, rooms: parseJson(row.rooms, []) }));
+  const buffer = buildRabWorkbook({
+    project,
+    analysis,
+    auditTrail: analysis.audit_trail || [],
+    floors: floors.length ? floors : null,
+    timeline: analysis.timeline,
+  });
   const filename = rabExportFilename({ project, analysis });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

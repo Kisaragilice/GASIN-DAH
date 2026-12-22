@@ -147,6 +147,7 @@ export async function computeBudgetOptimization(input = {}, { db } = {}) {
   const baselineRab = calculateRab(db, {
     items: baseline.items,
     rounding: params.rounding_step ? { step: params.rounding_step, mode: 'nearest' } : null,
+    tolerateUnitMismatch: true,
   });
 
   calculations.push({
@@ -207,6 +208,7 @@ export async function computeBudgetOptimization(input = {}, { db } = {}) {
         unit,
       }],
       rounding: params.rounding_step ? { step: params.rounding_step, mode: 'nearest' } : null,
+      tolerateUnitMismatch: true,
     });
 
     const baselineLine = baselineLines.find((line) => line.wbs_code === row.wbs_code);

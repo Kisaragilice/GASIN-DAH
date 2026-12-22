@@ -145,6 +145,10 @@ export function promptToForm(prompt = '') {
   const typeKey = detectType(text);
 
   const area = number((text.match(/(\d+(?:[.,]\d+)?)\s*m(?:2|²|eter)\b/i) ?? [])[1]);
+  // Luas lahan eksplisit, mis. "luas lahan 150 m2" atau "tanah 200 m²".
+  const explicitLandArea = number((
+    text.match(/(?:luas\s+(?:lahan|tanah)|(?:lahan|tanah)(?:\s+seluas|\s+luas)?)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*m(?:2|²|eter)?/i) ?? []
+  )[1]);
   const dims = text.match(/(\d+(?:[.,]\d+)?)\s*(?:m|meter)?\s*[x×]\s*(\d+(?:[.,]\d+)?)/i);
   const floors = number((text.match(/(\d+)\s*lantai/i) ?? [])[1]);
   const occupants = number((text.match(/(\d+)\s*(?:orang|penghuni|jiwa)/i) ?? [])[1]);
@@ -159,6 +163,10 @@ export function promptToForm(prompt = '') {
     width = Math.max(4, Math.round(area / length));
   }
   if (length && !width) width = Math.max(4, Math.round((area || length * length) / length));
+  const landArea = explicitLandArea
+    || (dims && length && width ? Math.round(length * width * 100) / 100 : null)
+    || area
+    || (length && width ? Math.round(length * width * 100) / 100 : null);
 
   // Kualitas: prompt boleh menyebut kombinasi, mis. "rumah premium, dinding hemat".
   // Kata tingkat yang menempel pada nama kelompok hanya berlaku bagi kelompok
@@ -196,7 +204,8 @@ export function promptToForm(prompt = '') {
   const template = TEMPLATES[typeKey] ?? TEMPLATES.umum;
 
   const detected = [];
-  if (area || (length && width)) detected.push('dimensi lahan');
+  if (area || (length && width) || explicitLandArea) detected.push('dimensi lahan');
+  if (explicitLandArea) detected.push('luas lahan');
   if (floors) detected.push('jumlah lantai');
   if (bedrooms || bathrooms) detected.push('kamar');
   if (locationMatch) detected.push('lokasi');
@@ -208,6 +217,7 @@ export function promptToForm(prompt = '') {
     building_type: template.label,
     length: length ?? 12,
     width: width ?? 10,
+    land_area: landArea ?? (12 * 10),
     floors: floors ? Math.min(8, Math.max(1, Math.round(floors))) : 2,
     occupants: occupants ? Math.round(occupants) : 4,
     rooms,
@@ -231,6 +241,10 @@ export function promptToForm(prompt = '') {
     },
     { key: 'length', type: 'number', label: 'Panjang lahan (m)', min: 3, max: 200, step: 0.5, required: true },
     { key: 'width', type: 'number', label: 'Lebar lahan (m)', min: 3, max: 200, step: 0.5, required: true },
+    {
+      key: 'land_area', type: 'number', label: 'Luas lahan (m²)', min: 9, max: 40000, step: 1,
+      hint: 'Terisi otomatis dari panjang × lebar. Ubah langsung bila luas lahan sudah diketahui dari sertifikat/denah.',
+    },
     { key: 'floors', type: 'number', label: 'Jumlah lantai', min: 1, max: 8, step: 1, required: true },
     { key: 'occupants', type: 'number', label: 'Jumlah penghuni', min: 1, max: 30, step: 1 },
     { key: 'rooms', type: 'rooms', label: 'Kebutuhan ruang', options: Object.entries(ROOM_OPTIONS).map(([key, meta]) => ({ key, label: meta.label })) },
