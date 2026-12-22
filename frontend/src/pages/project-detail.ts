@@ -5,8 +5,8 @@ import type {
   Analysis, Approval, BuildingRequirements, ProjectDetail, ProjectFile, RabEstimate, Timeline,
 } from '../types.js';
 import {
-  emptyState, escapeHtml, formatBytes, formatNumber, icon, money, moneyShort, openDialog,
-  percent, qs, qsa, setBusy, shortDate, skeleton, statusPill, toast,
+  DECISION_TYPE_LABEL, emptyState, escapeHtml, formatBytes, formatNumber, icon, money, moneyShort, openDialog,
+  percent, qs, qsa, setBusy, shortDate, skeleton, statusPill, statusWord, toast,
 } from '../utils.js';
 import { animatePage } from '../animations.js';
 import { setBreadcrumb } from '../layout.js';
@@ -354,7 +354,7 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
 
   return `<div class="tab-grid">
     <section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Total RAB</h2><p>Estimasi deterministik dari AHSP dan harga sumber proyek.</p></div>
+      <div class="panel-head"><div><h2>Total RAB</h2><p>Hasil hitung otomatis dari standar satuan bangunan (AHSP) dan harga pada data proyek Anda.</p></div>
         <div class="row-actions">
           <span class="pill tone-${rabStatusTone(rabStatus)}">RAB: ${escapeHtml(RAB_STATUS_LABEL[rabStatus] || rabStatus)}</span>
           <span class="pill tone-${over ? 'danger' : 'success'}">${utilization !== null ? `${formatNumber(utilization, 1)}% dari anggaran` : 'Tanpa batas anggaran'}</span>
@@ -368,7 +368,7 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
         agar RAB mengikuti proyek.</p>` : ''}
       <div class="meter large" aria-label="Pemakaian anggaran"><span style="width:${Math.min(100, utilization ?? 0)}%"></span></div>
       <div class="rab-meta"><span>Batas anggaran ${moneyShort(limit)}</span><span>${over ? `Kelebihan ${moneyShort(total - limit)}` : `Sisa ${moneyShort(Math.max(0, limit - total))}`}</span></div>
-      ${counts ? `<p class="muted small">Kelengkapan: ${formatNumber(counts.complete)} lengkap · ${formatNumber(counts.partial)} parsial · ${formatNumber(counts.unavailable)} belum dapat dihitung. Harga: ${escapeHtml(rab.price_status || 'unknown')}${rab.price_year ? ` · tahun ${escapeHtml(String(rab.price_year))}` : ' · tahun harga tidak tercatat'}.</p>` : ''}
+      ${counts ? `<p class="muted small">Kelengkapan: ${formatNumber(counts.complete)} lengkap · ${formatNumber(counts.partial)} parsial · ${formatNumber(counts.unavailable)} belum dapat dihitung. Harga: ${escapeHtml(statusWord(rab.price_status || 'unknown', 'Belum diketahui'))}${rab.price_year ? ` · tahun ${escapeHtml(String(rab.price_year))}` : ' · tahun harga tidak tercatat'}.</p>` : ''}
       ${validation ? `<p class="muted small">Validasi manusia: ${escapeHtml(RAB_STATUS_LABEL[validation.status] || validation.status)}${validation.note ? ` — ${escapeHtml(validation.note)}` : ''}</p>` : ''}
       ${breakdownBlock(rab.breakdown, total)}
       ${docs.length ? `<div class="inline-alert">${icon('i-file')} ${docs.length} dokumen proyek menjadi konteks analisis (${docs.filter((doc) => doc.extraction_status === 'extracted' || doc.extraction_status === 'partial').length} terbaca teksnya): ${escapeHtml(docs.map((doc) => doc.file_name).join(', '))}. Isi dokumen tidak mengubah angka RAB otomatis.</div>` : ''}
@@ -564,7 +564,7 @@ function aiTab(analysis: Analysis | null): string {
 
   return `<div class="tab-grid">
     <section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Eksekusi agen</h2><p>Analisis #${analysis.id} · mode ${escapeHtml(analysis.mode)}</p></div>${statusPill(analysis.status)}</div>
+      <div class="panel-head"><div><h2>Eksekusi agen</h2><p>Analisis #${analysis.id} · mode ${escapeHtml(statusWord(analysis.mode))}</p></div>${statusPill(analysis.status)}</div>
       <ul class="agent-list">${analysis.agents.map(agentRow).join('')}</ul>
     </section>
 
@@ -583,7 +583,7 @@ function aiTab(analysis: Analysis | null): string {
     </section>
 
     <section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Laporan QA</h2><p>${qa?.compliance_status ? escapeHtml(qa.compliance_status) : 'Belum tersedia'}</p></div></div>
+      <div class="panel-head"><div><h2>Laporan QA</h2><p>${qa?.compliance_status ? escapeHtml(statusWord(qa.compliance_status)) : 'Belum tersedia'}</p></div></div>
       ${qa ? `
         <div class="rab-total"><strong>${qa.quality_score !== undefined ? formatNumber(Number(qa.quality_score) * 100, 0) : '—'}</strong><span class="muted">skor kualitas</span></div>
         ${qa.issues?.length ? `<ul class="finding-list">${qa.issues.map((issue) => `<li>
@@ -610,11 +610,11 @@ function aiTab(analysis: Analysis | null): string {
           <br><small class="muted">${escapeHtml(event.actor_type === 'human' ? (event.user_name || `pengguna #${event.user_id}`) : 'sistem')} · ${shortDate(event.created_at)}${event.reason ? ` · alasan: ${escapeHtml(event.reason)}` : ''}</small>
           ${impact ? `<br><small>Dampak: ${escapeHtml(impact)}</small>` : ''}</li>`;
       }).join('')}</ul>` : '<p class="muted">Belum ada peristiwa audit.</p>'}
-      ${analysis.documents_used?.length ? `<p class="muted small">Dokumen konteks: ${escapeHtml(analysis.documents_used.map((doc) => `${doc.file_name} (${doc.extraction_status})`).join(', '))}</p>` : ''}
+      ${analysis.documents_used?.length ? `<p class="muted small">Dokumen konteks: ${escapeHtml(analysis.documents_used.map((doc) => `${doc.file_name} (${statusWord(doc.extraction_status, 'Status tidak diketahui')})`).join(', '))}</p>` : ''}
     </section>
 
     ${cost ? `<section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Biaya & token</h2><p>Mode ${escapeHtml(cost.mode)}${cost.llm_disabled_after_error ? ' · fallback deterministik aktif' : ''}</p></div></div>
+      <div class="panel-head"><div><h2>Biaya & token</h2><p>Mode ${escapeHtml(statusWord(cost.mode))}${cost.llm_disabled_after_error ? ' · cadangan hitung otomatis aktif' : ''}</p></div></div>
       <div class="cost-grid">
         <div><span>Prompt token</span><strong>${formatNumber(cost.total_prompt_tokens)}</strong></div>
         <div><span>Completion token</span><strong>${formatNumber(cost.total_completion_tokens)}</strong></div>
@@ -631,7 +631,7 @@ function agentRow(agent: Analysis['agents'][number]): string {
     <span class="agent-icon tone-${agent.mode === 'llm' ? 'success' : 'neutral'}">${icon('i-bot')}</span>
     <div class="agent-info">
       <div class="agent-line"><strong>${escapeHtml(agent.agent_label || AGENT_LABEL[agent.agent_name] || agent.agent_name)}</strong><span class="pill tone-${agent.status === 'completed' ? 'success' : agent.status === 'failed' ? 'danger' : 'warning'}">${escapeHtml(agent.status)}</span></div>
-      <p>${agent.mode === 'llm' ? 'LLM tool calling' : agent.mode === 'deterministic' ? 'Deterministik' : 'Menunggu'} · ${formatNumber(agent.tokens_input)} input / ${formatNumber(agent.tokens_output)} output token</p>
+      <p>${agent.mode === 'llm' ? 'AI (dengan penjelasan)' : agent.mode === 'deterministic' ? 'Hitung otomatis' : 'Menunggu'} · ${formatNumber(agent.tokens_input)} input / ${formatNumber(agent.tokens_output)} output token</p>
       <div class="meter small"><span style="width:${progress}%"></span></div>
       ${agent.error ? `<small class="error-text">${escapeHtml(agent.error)}</small>` : ''}
     </div>
@@ -645,7 +645,7 @@ function approvalRow(approval: Approval): string {
     <div><strong>${escapeHtml(approval.title)}</strong><p>${escapeHtml(approval.description || '')}</p>
       ${approval.selected_option ? `<p class="small">Keputusan: <strong>${escapeHtml(selected?.label || approval.selected_option)}</strong>${selected?.impact ? ` — ${escapeHtml(selected.impact)}` : ''}</p>` : ''}
       ${approval.rejection_reason ? `<p class="muted small">Alasan: ${escapeHtml(approval.rejection_reason)}</p>` : ''}
-      <small>${escapeHtml(approval.decision_type)} · ${shortDate(approval.created_at)}</small></div>
+      <small>${escapeHtml(DECISION_TYPE_LABEL[approval.decision_type] || approval.decision_type)} · ${shortDate(approval.created_at)}</small></div>
     ${statusPill(approval.status)}
   </li>`;
 }

@@ -4,12 +4,21 @@
 # (docker-compose.yml di direktori yang sama). Jangan jalankan keduanya
 # bersamaan: VRAM RX 6600 XT (8 GB) tidak cukup.
 #
-# Default hanya memakai RX 6600 XT (Vulkan1). RX 580 (Vulkan0) sengaja TIDAK
-# dipakai karena gfx803/Polaris pernah membuat link PCIe jatuh dari bus.
-# Ganti LLAMA_VULKAN_DEVICE hanya bila benar-benar paham risikonya.
+# Device GPU dipilih OTOMATIS: secara default tidak ada --device yang
+# dikirim, sehingga llama.cpp memakai SEMUA Vulkan yang terdeteksi saat
+# kontainer start. Kalau RX 6600 XT dicabut (device hilang) atau terpasang
+# kembali (nomor Vulkan0/Vulkan1 berubah), tidak ada konfigurasi yang perlu
+# diubah — cukup `docker compose up -d` / `down`.
 #
 #   docker compose -f inference/docker-compose.vulkan.yml up -d
 #   curl http://127.0.0.1:5001/health
+#
+# Override manual (jarang diperlukan): set LLAMA_VULKAN_DEVICE=Vulkan0 dsb.
+# di .env bila perlu memaksa device tertentu. Daftar device:
+#   docker exec gasin-dah-inference-vulkan /app/llama-server --list-devices
+#
+# RX 580 dulu pernah jatuh dari bus PCIe; bila ia terpasang kembali dan ikut
+# terdeteksi, set LLAMA_VULKAN_DEVICE eksplisit ke RX 6600 XT.
 #
 # Model tidak disimpan di repo: arahkan GGUF_MODEL_DIR ke direktori model.
 name: gasin-dah-vulkan
@@ -33,42 +42,20 @@ services:
       LLAMA_ARG_HOST: "0.0.0.0"
       LLAMA_ARG_PORT: "5000"
       LLAMA_ARG_JINJA: "1"
-    command:
-      - --model
-      - /models/qwen35-4b-base-b12342-Q5_K_M.gguf
-      - --lora
-      - /models/qwen35-4b-pupr-lora.gguf
-      # Nama model yang dilaporkan /v1/models. Tanpa alias, llama.cpp memakai
-      # path file sehingga LLMClient.health() melaporkan model_available: false
-      # (ia mencocokkan data[].id dengan AI_MODEL).
-      - --alias
-      - qwen3.5-4b-pupr-lora
-      # Pilih GPU secara eksplisit. Vulkan0 = RX 580 (tidak dipakai),
-      # Vulkan1 = RX 6600 XT. Daftar device: llama-server --list-devices.
-      - --device
-      - "${LLAMA_VULKAN_DEVICE:-Vulkan1}"
-      # Seluruh layer di GPU. Terbukti ~29x lebih cepat dari CPU (2,0 -> 57,5 t/s).
-      - --n-gpu-layers
-      - "99"
-      - --ctx-size
-      - "8192"
-      - --batch-size
-      - "2048"
-      - --ubatch-size
-      - "512"
-      # Backend hanya membaca choices[0].message.content. Tanpa ini model menulis
-      # penalaran ke reasoning_content dan content menjadi kosong. Budget 0
-      # membuat thinking langsung berakhir: payload backend tetap kompatibel.
-      - --reasoning-budget
-      - "0"
-      # Satu slot: satu generasi serentak, sama seperti service PyTorch.
-      - --parallel
-      - "1"
-      # Lepas model dari VRAM setelah idle (default 300 s), sama seperti
-      # IDLE_UNLOAD_SECONDS service PyTorch. Permintaan berikutnya memuat ulang
-      # otomatis. Isi 0 atau -1 untuk menonaktifkan.
-      - --sleep-idle-seconds
-      - "${LLAMA_SLEEP_IDLE_SECONDS:-300}"
+    # Command string: --device hanya dikirim bila LLAMA_VULKAN_DEVICE diisi
+    # (auto-detect otherwise).
+    command: >-
+      --model /models/qwen35-4b-base-b12342-Q5_K_M.gguf
+      --lora /models/qwen35-4b-pupr-lora.gguf
+      --alias qwen3.5-4b-pupr-lora
+      --n-gpu-layers 99
+      --ctx-size 8192
+      --batch-size 2048
+      --ubatch-size 512
+      --reasoning-budget 0
+      --parallel 1
+      --sleep-idle-seconds ${LLAMA_SLEEP_IDLE_SECONDS:-300}
+      ${LLAMA_VULKAN_DEVICE:+--device ${LLAMA_VULKAN_DEVICE}}
     volumes:
       # Model read-only: file tidak dimodifikasi oleh service.
       - ${GGUF_MODEL_DIR:-/home/server/models/gasin-dah}:/models:ro

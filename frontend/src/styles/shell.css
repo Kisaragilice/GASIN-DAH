@@ -114,7 +114,7 @@
 
 .icon-btn.menu-btn { display: none; }
 
-.breadcrumb { display: flex; align-items: center; gap: 7px; font-size: .82rem; color: var(--muted); white-space: nowrap; }
+.breadcrumb { display: flex; align-items: center; gap: 7px; font-size: .82rem; color: var(--muted); white-space: nowrap; min-width: 0; }
 .breadcrumb a:hover { color: var(--text); }
 .breadcrumb strong { color: var(--text); font-weight: 600; }
 .breadcrumb .icon { color: var(--muted-2); }
@@ -294,6 +294,7 @@
   .topbar { padding: 0 16px; gap: 10px; }
   .breadcrumb a { display: none; }
   .breadcrumb .icon { display: none; }
+  .breadcrumb strong { overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
   .topbar-search { display: none; }
   .user-chip-text { display: none; }
   .view { padding: 18px 16px; }
@@ -312,7 +313,7 @@
 @media (max-width: 430px) {
   .topbar { padding: 0 10px; gap: 6px; }
   .topbar-actions { gap: 6px; }
-  .breadcrumb strong { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
+  .breadcrumb strong { font-size: .78rem; }
   .approval-link { display: none; }
   .user-chip { padding: 3px 6px 3px 3px; gap: 4px; }
   .user-chip > .icon { display: none; }

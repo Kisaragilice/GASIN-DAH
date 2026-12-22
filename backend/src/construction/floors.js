@@ -69,6 +69,11 @@ export function allocateRooms(rooms, targetArea) {
     const count = Math.max(1, Math.min(30, Number(room.count) || 1));
     const area = Number(room.area);
     const baseKey = String(room.key || room.type || 'ruang');
+    // Instance boleh berada di lantai berbeda (`floor` opsional per baris);
+    // kunci tetap unik lintas lantai karena UI dan server menolak duplikat.
+    const floorIndex = Number.isInteger(Number(room.floor)) && Number(room.floor) >= 1
+      ? Math.min(8, Number(room.floor))
+      : null;
     for (let i = 0; i < count; i += 1) {
       // Kunci wajib unik: UI mencari ruang lewat `data-room`, jadi dua entri
       // wizard dengan kunci sama (mis. `kamar` count 1 dua kali) akan membuat
@@ -85,6 +90,7 @@ export function allocateRooms(rooms, targetArea) {
         label: count > 1 ? `${room.label || room.key || 'Ruang'} ${i + 1}` : String(room.label || room.key || 'Ruang'),
         area: Number.isFinite(area) && area > 0 ? area : null,
         category: categoryForRoom(room),
+        floor: floorIndex,
       });
     }
   }
@@ -284,25 +290,87 @@ export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
 }
 
 /**
- * Denah untuk seluruh lantai proyek. Lantai 1 digenerate dari data; lantai
- * di atasnya disalin dari lantai 1 (ditandai `derived_from_floor: 1`) dan
- * dapat dikustomisasi terpisah per lantai.
+ * Denah untuk seluruh lantai proyek.
  *
- * Salinan harus DALAM (deep): versi sebelumnya memakai `{ ...base }`, sehingga
- * array `rooms` beserta objek ruangnya dipakai bersama semua lantai — menggeser
- * ruang di lantai 2 ikut menggesernya di lantai 1.
+ * - Bila data proyek memuat penugasan ruang per lantai (`room.floor`), tiap
+ *   lantai digenerate dari ruang yang memang ditugaskan di lantai itu —
+ *   lantai tidak lagi identik. Lantai tanpa penugasan (atau data lama tanpa
+ *   field `floor`) mendapat salinan lantai 1 seperti sebelumnya.
+ * - Salinan harus DALAM (deep): versi sebelumnya memakai `{ ...base }`,
+ *   sehingga array `rooms` beserta objek ruangnya dipakai bersama semua
+ *   lantai — menggeser ruang di lantai 2 ikut menggesernya di lantai 1.
  */
 export function buildFloorPlans(project, floorCount) {
   const count = Math.max(1, Math.min(8, Number(floorCount) || Number(project?.building_requirements?.floors) || 1));
-  const base = generateFloorPlan(project, 1, count);
-  const floors = [base];
-  for (let index = 2; index <= count; index += 1) {
+  const declared = Array.isArray(project?.building_requirements?.rooms)
+    ? project.building_requirements.rooms.filter((room) => room && typeof room === 'object')
+    : [];
+  const assigned = declared.some((room) => Number.isInteger(Number(room.floor)) && Number(room.floor) >= 1);
+
+  if (!assigned) {
+    const base = generateFloorPlan(project, 1, count);
+    const floors = [base];
+    for (let index = 2; index <= count; index += 1) {
+      floors.push({
+        ...base,
+        rooms: base.rooms.map((room) => ({ ...room })),
+        notes: [...base.notes, 'Lantai ini disalin dari denah lantai 1; gunakan tombol Kustomisasi untuk mengubah.'],
+        floor_index: index,
+        derived_from_floor: 1,
+      });
+    }
+    return floors;
+  }
+
+  // Ruang per lantai:instances di-alokasi sekali terhadap TOTAL luas bangunan
+  // (tapak × jumlah lantai) agar luas yang tidak tercatat tetap proporsional,
+  // lalu dibagi per lantai dan ditata di tapak masing-masing.
+  const land = project?.land_info || {};
+  const hasLandDims = Number(land.length) > 0 && Number(land.width) > 0;
+  const landWidth = round2(Number(land.length) || DEFAULT_WIDTH_M);
+  const landDepth = round2(Number(land.width) || DEFAULT_DEPTH_M);
+  const kdb = Math.min(0.9, Math.max(0.3, Number(land.kdb) || 0.6));
+  const scale = Math.sqrt(kdb);
+  const width = round2(landWidth * scale);
+  const depth = round2(landDepth * scale);
+  const footprint = round2(width * depth);
+  const ceilingHeight = round2(Number(project?.building_requirements?.ceiling_height_m) || DEFAULT_CEILING_HEIGHT_M);
+
+  const instances = allocateRooms(declared, round2(footprint * count));
+  const floors = [];
+  for (let index = 1; index <= count; index += 1) {
+    const floorRooms = instances.filter((room) => room.floor === index || (!room.floor && index === 1));
+    const notes = [`Tapak bangunan ${width} × ${depth} m; luas tapak ${format(footprint)} m².`];
+    if (!hasLandDims) {
+      notes.push('Dimensi lahan belum diisi — denah memakai ukuran umum 10 × 8 m sebagai titik awal dan wajib dikustomisasi.');
+    }
+    const targetArea = round2(footprint * (floorRooms.length ? 1 : 0));
+    let rooms = [];
+    if (floorRooms.length) {
+      const roomTarget = floorRooms.reduce((sum, room) => sum + (room.area || 0), 0);
+      rooms = layoutRooms(floorRooms, width, depth);
+      if (!roomTarget) notes.push('Luas ruang lantai ini dibagi proporsional terhadap tapak.');
+    } else {
+      notes.push('Tidak ada ruang yang ditugaskan di lantai ini — tata letak dasar dibuat dan harus dikustomisasi.');
+      const fallback = [
+        { key: `ruang_utama_l${index}`, label: 'Ruang utama', count: 1, area: round2(footprint * 0.55), category: 'living' },
+        { key: `sirkulasi_l${index}`, label: 'Sirkulasi', count: 1, area: round2(footprint * 0.45), category: 'circulation' },
+      ];
+      rooms = layoutRooms(fallback.map((room) => ({ ...room, area_source: 'derived' })), width, depth);
+    }
+    const placedArea = round2(rooms.reduce((sum, room) => sum + room.width * room.depth, 0));
+    if (targetArea && placedArea > footprint * 1.02) {
+      notes.push(`Total luas ruang melebihi luas tapak (${format(footprint)} m²); ruang digambar proporsional agar tetap muat.`);
+    }
     floors.push({
-      ...base,
-      rooms: base.rooms.map((room) => ({ ...room })),
-      notes: [...base.notes, 'Lantai ini disalin dari denah lantai 1; gunakan tombol Kustomisasi untuk mengubah.'],
       floor_index: index,
-      derived_from_floor: 1,
+      width_m: width,
+      depth_m: depth,
+      ceiling_height_m: ceilingHeight,
+      building_area_m2: placedArea,
+      land: { length: landWidth, width: landDepth, kdb },
+      notes,
+      rooms,
     });
   }
   return floors;

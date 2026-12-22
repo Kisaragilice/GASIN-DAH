@@ -40,6 +40,45 @@ Alur demo yang disarankan:
    **Simpan denah**; klik **Lihat 3D** untuk massa bangunan interaktif.
 7. Cek notifikasi di ikon lonceng dan aktivitas terbaru di dashboard.
 
+## Menjalankan dengan Satu Perintah (Docker)
+
+Clone repo lalu jalankan — tidak perlu mengetik perintah panjang atau
+mengatur GPU secara manual:
+
+```bash
+git clone https://github.com/Kisaragilice/GASIN-DAH.git
+cd GASIN-DAH
+./up.sh
+```
+
+`up.sh` melakukan semuanya otomatis:
+
+1. **Deteksi GPU** — bila GPU AMD tersedia di host, inference AI berjalan di
+   GPU (llama.cpp Vulkan); bila tidak ada, otomatis fallback ke **CPU-only**.
+   Tidak ada nomor device yang di-hardcode, jadi GPU yang dicabut/dipasang
+   kembali tidak memerlukan perubahan konfigurasi.
+2. **Unduh model AI** — model Qwen3.5-4B + adapter LoRA diunduh dari
+   [Hugging Face: kisaragilice/qwen35-4b-pupr](https://huggingface.co/kisaragilice/qwen35-4b-pupr)
+   (~3,2 GB, hanya saat pertama kali) ke volume Docker.
+3. **Jalankan web + backend + AI** — buka `http://<IP-SERVER>:8235`, login
+   dengan akun demo (`demo@rumahtumbuh.ai` / `demo123`).
+
+Perintah sehari-hari:
+
+```bash
+./up.sh              # jalankan / terapkan perubahan konfigurasi
+./up.sh --build      # build ulang image (setelah update kode) lalu jalankan
+./up.sh down         # matikan semua (data tetap aman di volume)
+```
+
+Model AI juga tersedia di Hugging Face:
+[`kisaragilice/qwen35-4b-pupr`](https://huggingface.co/kisaragilice/qwen35-4b-pupr)
+(base GGUF + adapter LoRA, Apache-2.0).
+
+Catatan: build pertama kali juga mengunduh model embedding dan membangun
+indeks pengetahuan di image backend (butuh internet sekali, ±10–15 menit di
+CPU). Setelah itu runtime sepenuhnya offline.
+
 ## Fitur Utama
 
 - **Dashboard terhubung API** — statistik proyek, total anggaran, progres,
@@ -235,11 +274,13 @@ Jangan commit file `.env`.
 
 ### Docker Compose (root)
 
-File [`docker-compose.yml`](docker-compose.yml) menjalankan **web + backend**
-dengan satu perintah. Inference AI default adalah CPU-only lewat
-`inference/docker-compose.cpu.yml` (lihat `docs/INFERENCE_SERVICE.md`); service
-GPU di root compose bersifat opt-in (`--profile gpu-inference`). Nilai dibaca
-dari environment shell atau `--env-file` (mis. `.env.docker.example`):
+File [`docker-compose.yml`](docker-compose.yml) menjalankan **web + backend +
+AI** dengan satu perintah lewat skrip [`up.sh`](up.sh): deteksi GPU otomatis
+(profil `gpu-inference` = llama.cpp Vulkan, `cpu-inference` = CPU-only) dan
+unduhan model GGUF dari Hugging Face (`model-init`). Service `inference-cpu`
+dan `inference-vulkan` Bergabung ke network yang sama dengan alias
+`inference`, jadi backend tidak perlu konfigurasi tambahan. Nilai dibaca dari
+environment shell atau `--env-file` (mis. `.env.docker.example`):
 
 | Variabel | Default | Keterangan |
 | --- | --- | --- |
@@ -336,9 +377,8 @@ nano backend/.env
 Catatan: `docker-compose.yml` root sudah men-set `AI_BASE_URL`/`AI_MODEL`
 menuju service **inference** internal (`http://inference:5000/v1`), jadi nilai
 LLM di `backend/.env` terutama dipakai saat menjalankan backend di luar Docker.
-Khusus server dengan RX 580 (gfx803), jalur inference yang dipakai adalah
-`inference/docker-compose.cpu.yml` (CPU-only, tanpa akses `/dev/dri`); detail di
-`docs/INFERENCE_SERVICE.md`.
+`up.sh` memilih inference GPU/CPU secara otomatis; manual/experimental paths
+tetap tersedia di `inference/` (lihat `docs/INFERENCE_SERVICE.md`).
 
 Nilai minimum untuk produksi:
 
@@ -382,10 +422,20 @@ Docker).
 
 ### 4. Build dan jalankan
 
+Cara termudah (direkomendasikan):
+
 ```bash
-docker compose --env-file .env.docker.example up -d --build
-docker compose --env-file .env.docker.example ps
-docker compose --env-file .env.docker.example logs -f backend
+./up.sh            # deteksi GPU + unduh model + jalankan
+./up.sh --build    # setelah update kode
+```
+
+Manual (tanpa `up.sh`) juga bisa:
+
+```bash
+docker compose --profile gpu-inference up -d --build   # dengan GPU AMD
+docker compose --profile cpu-inference up -d --build   # tanpa GPU / CPU-only
+docker compose --profile gpu-inference ps
+docker compose --profile gpu-inference logs -f backend
 ```
 
 Tanpa `--env-file` juga bisa selama root `.env` berformat `KEY=VALUE`.

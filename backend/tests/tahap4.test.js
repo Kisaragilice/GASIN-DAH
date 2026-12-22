@@ -197,6 +197,55 @@ test('generator denah: tapak mengikuti KDB, tanpa ruang keluar batas', () => {
   assert.ok(noLand.notes.some((note) => note.includes('kustomisasi')));
 });
 
+test('generator denah: ruang per lantai menghasilkan lantai yang berbeda', () => {
+  const project = {
+    land_info: { length: 12, width: 10, area: 120, kdb: 0.6 },
+    building_requirements: {
+      floors: 3,
+      rooms: [
+        { key: 'tamu', label: 'Ruang Tamu', count: 1, area: 20, floor: 1 },
+        { key: 'kamar_tidur', label: 'Kamar Tidur', count: 2, area: 12, floor: 2 },
+        { key: 'kamar_mandi', label: 'Kamar Mandi', count: 2, floor: 2 },
+        { key: 'dapur', label: 'Dapur', count: 1, area: 9, floor: 1 },
+        { key: 'ruang_kerja', label: 'Ruang Kerja', count: 1, floor: 3 },
+      ],
+    },
+  };
+  const floors = buildFloorPlans(project, 3);
+  assert.equal(floors.length, 3);
+
+  const keysOf = (floor) => floor.rooms.map((room) => room.key).sort();
+  assert.deepEqual(keysOf(floors[0]), ['dapur', 'tamu']);
+  assert.deepEqual(keysOf(floors[1]), ['kamar_mandi_1', 'kamar_mandi_2', 'kamar_tidur_1', 'kamar_tidur_2']);
+  assert.deepEqual(keysOf(floors[2]), ['ruang_kerja']);
+
+  // Lantai berbeda: penugasan per lantai tidak lagi menghasilkan salinan.
+  assert.notDeepEqual(keysOf(floors[0]), keysOf(floors[1]));
+  assert.equal(floors[1].derived_from_floor, undefined);
+
+  // Semua ruang tetap di dalam tapak.
+  for (const floor of floors) {
+    for (const room of floor.rooms) {
+      assert.ok(room.x + room.width <= floor.width_m + 0.05, `${room.key} keluar lebar`);
+      assert.ok(room.y + room.depth <= floor.depth_m + 0.05, `${room.key} keluar kedalaman`);
+    }
+  }
+
+  // Kunci unik lintas lantai (server menolak duplikat per lantai; UI mencari
+  // lewat key).
+  const allKeys = floors.flatMap((floor) => floor.rooms.map((room) => room.key));
+  assert.equal(new Set(allKeys).size, allKeys.length);
+
+  // Data lama tanpa penugasan lantai tetap disalin (kompatibilitas).
+  const legacy = {
+    land_info: { length: 10, width: 8 },
+    building_requirements: { floors: 2, rooms: [{ key: 'a', count: 1, area: 10 }] },
+  };
+  const legacyFloors = buildFloorPlans(legacy, 2);
+  assert.equal(legacyFloors[1].derived_from_floor, 1);
+  assert.deepEqual(legacyFloors[1].rooms, legacyFloors[0].rooms);
+});
+
 /* ------------------------------------------------------------------ */
 /* API denah                                                          */
 /* ------------------------------------------------------------------ */

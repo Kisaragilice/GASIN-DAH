@@ -112,7 +112,7 @@ const FINDING_GUIDANCE = {
   },
   VOLUME_INVALID: {
     risk: 'Volume tidak valid (kosong/nol/negatif) membuat pekerjaan tidak dapat dihitung.',
-    recommendation: 'Isi volume pekerjaan dengan angka positif dari take-off.',
+    recommendation: 'Isi volume pekerjaan dengan angka positif dari hasil perhitungan volume.',
     user_action: 'Perbaiki data volume pada baris terkait.',
   },
   UNIT_MISMATCH: {

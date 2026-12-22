@@ -369,8 +369,8 @@ export async function runSpecialist({
 
   if (result.narration === null) {
     warnings.push(result.skipped
-      ? 'Narasi LLM dilewati (inference service belum dikonfigurasi); hasil deterministik tetap lengkap.'
-      : `Narasi LLM gagal: ${result.error}. Hasil deterministik tetap lengkap.`);
+      ? 'Narasi AI dilewati (layanan AI belum dikonfigurasi); hasil perhitungan tetap lengkap.'
+      : `Narasi AI gagal: ${result.error}. Hasil perhitungan tetap lengkap.`);
   } else if (!result.ok) {
     warnings.push(
       `Narasi LLM memuat angka yang tidak ada di hasil tool (${result.unverified_numbers.join(', ')}); `

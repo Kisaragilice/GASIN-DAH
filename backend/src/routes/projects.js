@@ -35,6 +35,8 @@ const roomSchema = z.object({
   label: z.string().max(80).optional(),
   count: z.number().int().min(1).max(20).optional(),
   area: z.number().positive().max(500).optional(),
+  // Penugasan ruang ke lantai tertentu (1-8); kosong = lantai 1 / semua.
+  floor: z.number().int().min(1).max(8).optional(),
 }).passthrough().refine((room) => Boolean(room.key || room.type), {
   message: 'Ruang butuh key atau type',
 });

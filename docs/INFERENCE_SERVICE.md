@@ -434,11 +434,19 @@ Jalur ini **tidak dipakai default** dan hanya untuk eksperimen. Service
 berbasis llama.cpp, berdiri sendiri, dan tidak menggantikan service PyTorch di
 atas. Compose: `inference/docker-compose.vulkan.yml`.
 
-Server ini memiliki dua GPU: RX 580 (Vulkan0, gfx803/Polaris) dan RX 6600 XT
-(Vulkan1, gfx1032/Navi23). Compose Vulkan **hanya memakai RX 6600 XT** lewat
-`--device ${LLAMA_VULKAN_DEVICE:-Vulkan1}`. RX 580 tidak dipakai untuk
-komputasi AI karena pernah memicu `device lost from bus` dan membutuhkan
-reboot host.
+Server ini memiliki dua GPU: RX 580 (gfx803/Polaris) dan RX 6600 XT
+(gfx1032/Navi23). **Nomor Vulkan device berubah-ubah** tergantung GPU mana
+yang terdeteksi saat boot — setelah RX 580 dicabut dari bus, RX 6600 XT
+menjadi `Vulkan0`. Karena itu compose Vulkan **tidak lagi hardcode
+`--device`**: secara default tidak ada `--device` yang dikirim sehingga
+llama.cpp memakai semua GPU Vulkan yang terdeteksi (auto-detect). Kalau
+RX 6600 XT dicabut atau terpasang kembali, tidak ada yang perlu diubah —
+cukup `docker compose up -d` / `down`.
+
+RX 580 tidak dipakai untuk komputasi AI karena pernah memicu `device lost
+from bus` dan membutuhkan reboot host. Bila ia terpasang kembali dan ikut
+terdeteksi, set `LLAMA_VULKAN_DEVICE` eksplisit (mis. `Vulkan1`) di `.env`
+untuk memaksa RX 6600 XT.
 
 ```bash
 # Hentikan inference CPU/PyTorch dulu: satu alias network & satu port.

@@ -378,7 +378,7 @@ function renderAgents(container: HTMLElement, analysis: Analysis | null): void {
       <span class="agent-icon tone-${agent.tone}">${icon(agent.icon)}</span>
       <div class="agent-info">
         <div class="agent-line"><strong>${agent.label}</strong><span class="status-dot status-${escapeHtml(state)}" title="${escapeHtml(state)}"></span></div>
-        <p>${agent.desc}${execution?.mode === 'llm' ? ' · LLM' : execution ? ' · deterministik' : ''}</p>
+        <p>${agent.desc}${execution?.mode === 'llm' ? ' · dengan penjelasan AI' : execution ? ' · hitung otomatis' : ''}</p>
         <div class="meter small"><span style="width:${progress}%"></span></div>
       </div>
       <span class="agent-pct">${progress}%</span>

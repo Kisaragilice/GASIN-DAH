@@ -238,7 +238,7 @@
 .task-list li.done { color: var(--success); }
 
 .approval-list { display: flex; flex-direction: column; }
-.approval-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.approval-row { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .approval-row:last-child { border-bottom: 0; }
 .approval-row strong { font-size: .83rem; }
 .approval-row p { font-size: .77rem; color: var(--muted); }
@@ -285,9 +285,9 @@
 .prompt-example:hover { border-color: var(--cat-yellow-strong); color: var(--text); }
 
 .rooms-field .room-rows { display: flex; flex-direction: column; gap: 8px; }
-.room-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 78px 96px 34px; gap: 8px; align-items: center; }
-.room-row input { height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: .82rem; background: #fff; min-width: 0; }
-.room-row input:focus { outline: 2px solid var(--cat-yellow-soft); border-color: var(--cat-yellow-strong); }
+.room-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 78px 96px 76px 34px; gap: 8px; align-items: center; }
+.room-row input, .room-row select { height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: .82rem; background: #fff; min-width: 0; }
+.room-row input:focus, .room-row select:focus { outline: 2px solid var(--cat-yellow-soft); border-color: var(--cat-yellow-strong); }
 .room-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
 .room-add select, .room-add input { height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: .8rem; background: #fff; }
 
@@ -356,7 +356,7 @@
 .detail-block h3 { font-size: .8rem; margin-bottom: 8px; }
 .trace-list { display: flex; flex-direction: column; gap: 6px; }
 .trace-list li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--card-muted); border-radius: 8px; font-size: .76rem; }
-.trace-list code { flex: 1; background: none; padding: 0; }
+.trace-list code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: none; padding: 0; }
 .trace-list small { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ----------------------------- Cross-project pages ----------------------------- */
@@ -377,6 +377,7 @@
 .project-picker select {
   height: 36px;
   min-width: 220px;
+  max-width: 100%;
   padding: 0 30px 0 11px;
   background: #fff;
   border: 1px solid var(--line-strong);
@@ -890,7 +891,9 @@
 .fp-legend-item i { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
 
 .fp-room-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.fp-room-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+.fp-room-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; }
+.fp-room-size { display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; color: var(--muted); }
+.fp-room-size input { width: 58px; height: 34px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; font-size: .78rem; background: #fff; }
 .fp-room-row input, .fp-room-row select { height: 34px; font-size: .78rem; }
 .fp-save-row { display: flex; flex-direction: column; gap: 8px; }
 
@@ -904,6 +907,46 @@
 }
 .fp-3d-help span { display: inline-flex; align-items: center; gap: 6px; }
 .fp-3d-help .icon { width: 14px; height: 14px; color: var(--cat-yellow-strong); }
+.viewer3d-tip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(20, 20, 18, .92);
+  color: #fff;
+  font-size: .78rem;
+  line-height: 1.35;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+}
+.viewer3d-tip strong { font-size: .82rem; }
+.viewer3d-tip span { color: rgba(255, 255, 255, .75); }
+
+/* Kartu pilihan agen di panel pemanggilan langsung (tab AI Agents). */
+.specialist-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.specialist-card { position: relative; display: block; cursor: pointer; }
+.specialist-card input { position: absolute; opacity: 0; pointer-events: none; }
+.specialist-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface, #fff);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.specialist-card-body strong { font-size: .88rem; }
+.specialist-card-body small { font-size: .76rem; color: var(--muted); line-height: 1.45; }
+.specialist-card input:checked + .specialist-card-body {
+  border-color: var(--cat-yellow-strong);
+  box-shadow: 0 0 0 3px var(--cat-yellow-soft);
+}
+.specialist-card input:focus-visible + .specialist-card-body { outline: 2px solid var(--cat-yellow-strong); outline-offset: 2px; }
 
 @media (max-width: 980px) {
   .fp-stage { grid-template-columns: 1fr; }

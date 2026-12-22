@@ -90,9 +90,9 @@ function checkZoningRules(args = {}) {
   const score = round(passed / 3, 2);
   const recommendations = [];
 
-  if (!checks.coverage_ok) recommendations.push(`KDB ${round(kdb * 100, 1)}% melebihi batas 60%; kurangi footprint atau tambah lantai.`);
-  if (!checks.floor_area_ok) recommendations.push(`KLB ${round(klb, 2)} melebihi batas 1,2; redistribusi luas bangunan.`);
-  if (!checks.green_space_ok) recommendations.push(`KDH ${round(kdh * 100, 1)}% di bawah 20%; sisakan area hijau.`);
+  if (!checks.coverage_ok) recommendations.push(`KDB (maksimal 60% lahan tertutup bangunan) ${round(kdb * 100, 1)}% melebihi batas; kurangi footprint atau tambah lantai.`);
+  if (!checks.floor_area_ok) recommendations.push(`KLB (total luas lantai maksimal 1,2 kali lahan) ${round(klb, 2)} melebihi batas; redistribusi luas bangunan.`);
+  if (!checks.green_space_ok) recommendations.push(`KDH (area hijau minimal 20%) ${round(kdh * 100, 1)}% di bawah batas; sisakan area hijau.`);
   if (checks.coverage_ok && checks.floor_area_ok) recommendations.push('Zonasi dasar memenuhi asumsi KDB/KLB; lanjutkan ke denah alternatif.');
 
   return {
@@ -425,7 +425,7 @@ function validateSpecifications(args = {}) {
     issues.push({ code: 'STRUCTURAL_REVIEW', severity: 'critical', message: 'Bangunan lebih dari 2 lantai memerlukan review struktur khusus.' });
   }
   if (buildingArea > landArea * 1.2) {
-    issues.push({ code: 'KLB_EXCEEDED', severity: 'critical', message: 'Luas bangunan melampaui KLB maksimum 1,2.' });
+    issues.push({ code: 'KLB_EXCEEDED', severity: 'critical', message: 'Luas bangunan melampaui KLB (total luas lantai maksimal 1,2 kali lahan).' });
   }
 
   const critical = issues.filter((issue) => issue.severity === 'critical').length;

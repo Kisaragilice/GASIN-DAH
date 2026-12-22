@@ -232,11 +232,11 @@ function renderOverview(
 
     <div class="split-grid">
       <section class="card panel">
-        <div class="panel-head"><div><h2>VRAM GPU</h2><p>${gpu.available ? 'Dilaporkan inference service.' : 'Tidak tersedia.'}</p></div></div>
+        <div class="panel-head"><div><h2>VRAM GPU</h2><p>${gpu.available ? 'Dilaporkan layanan AI.' : 'Tidak tersedia.'}</p></div></div>
         ${gpuMarkup}
       </section>
       <section class="card panel">
-        <div class="panel-head"><div><h2>RAM proses inference</h2><p>${sysMem.available ? 'Dilaporkan inference service.' : 'Tidak tersedia.'}</p></div></div>
+        <div class="panel-head"><div><h2>RAM proses inference</h2><p>${sysMem.available ? 'Dilaporkan layanan AI.' : 'Tidak tersedia.'}</p></div></div>
         ${memMarkup}
       </section>
     </div>

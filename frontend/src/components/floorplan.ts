@@ -176,7 +176,7 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
     const dim = showDim
       ? `<text x="${x + room.width / 2}" y="${y + room.depth / 2 + fontSize + 0.3}" text-anchor="middle" class="fp-room-dim">${formatNumber(room.width, 1)} × ${formatNumber(room.depth, 1)} m${derived ? ' ·' : ''}</text>`
       : '';
-    return `<g class="fp-room ${state.editMode ? 'draggable' : ''}" data-room="${escapeHtml(room.key)}" tabindex="0" role="button" aria-label="${escapeHtml(room.label || room.key)}">
+    return `<g class="fp-room ${state.editMode ? 'draggable' : ''}" data-room="${escapeHtml(room.key)}"${state.editMode ? ' tabindex="0" role="button"' : ''} aria-label="${escapeHtml(room.label || room.key)}">
       <rect x="${x}" y="${y}" width="${room.width}" height="${room.depth}" fill="${meta.fill}" stroke="${meta.stroke}" stroke-width="0.07" rx="0.08"/>
       ${label}
       ${dim}
@@ -346,6 +346,11 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
         <select data-category="${index}" aria-label="Kategori ruang">
           ${CATEGORY_ORDER.map((category) => `<option value="${category}" ${(room.category || 'other') === category ? 'selected' : ''}>${CATEGORY_META[category].label}</option>`).join('')}
         </select>
+        <span class="fp-room-size">
+          <input type="number" value="${room.width}" min="0.5" max="${floor.width_m}" step="0.1" data-w="${index}" aria-label="Lebar ${escapeHtml(room.label || room.key)} (meter)" title="Lebar (m)">
+          <span aria-hidden="true">×</span>
+          <input type="number" value="${room.depth}" min="0.5" max="${floor.depth_m}" step="0.1" data-d="${index}" aria-label="Kedalaman ${escapeHtml(room.label || room.key)} (meter)" title="Kedalaman (m)">
+        </span>
         <button type="button" class="icon-btn danger" data-remove="${index}" aria-label="Hapus ruang">${icon('i-x')}</button>
       </div>`).join('');
 
@@ -361,6 +366,32 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
         activeFloor().rooms[Number(select.dataset.category)].category = select.value as RoomCategory;
         markDirty();
         renderPlan();
+      });
+    });
+    // Ubah ukuran ruang lewat form: dibatasi ukuran tapak lalu dirapatkan.
+    const resizeRoom = (index: number, axis: 'width' | 'depth', value: number): void => {
+      const floorNow = activeFloor();
+      const room = floorNow.rooms[index];
+      if (!room || !(value > 0)) return;
+      const limit = axis === 'width' ? floorNow.width_m : floorNow.depth_m;
+      room[axis] = clamp(round1(value), 0.5, limit);
+      fitRoomsIntoBounds(floorNow);
+      markDirty();
+      renderPlan();
+      renderEditorList();
+      updateStats();
+      if (value > limit) {
+        toast(`Ukuran ruang disesuaikan ke batas tapak (${limit} m).`, 'info');
+      }
+    };
+    qsa<HTMLInputElement>('[data-w]', list).forEach((input) => {
+      input.addEventListener('change', () => {
+        resizeRoom(Number(input.dataset.w), 'width', Number(input.value));
+      });
+    });
+    qsa<HTMLInputElement>('[data-d]', list).forEach((input) => {
+      input.addEventListener('change', () => {
+        resizeRoom(Number(input.dataset.d), 'depth', Number(input.value));
       });
     });
     qsa<HTMLButtonElement>('[data-remove]', list).forEach((button) => {

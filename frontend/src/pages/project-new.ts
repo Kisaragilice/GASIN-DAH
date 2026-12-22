@@ -91,7 +91,7 @@ export async function renderProjectNew(container: HTMLElement, route: RouteInfo)
         <span>Contoh:</span>
         ${EXAMPLE_PROMPTS.map((text) => `<button type="button" class="prompt-example" data-example="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join('')}
       </div>
-      <p class="field-note">${icon('i-info')} Form dibuat deterministik dari teksmu. Semua nilai bisa diubah sebelum proyek dibuat.</p>
+      <p class="field-note">${icon('i-info')} Form diisi otomatis dari teks Anda berdasarkan data — bukan tebakan. Semua nilai bisa diubah sebelum proyek dibuat.</p>
     </section>
 
     <div id="wizard-host" aria-live="polite"></div>`;
@@ -262,16 +262,21 @@ function renderRoomsField(field: WizardField, wizard: WizardForm): string {
       <input type="text" id="room-add-label" placeholder="Nama ruang" hidden maxlength="60" aria-label="Nama ruang baru">
       <button class="btn btn-secondary btn-sm" type="button" id="room-add">${icon('i-plus')} Tambah</button>
     </div>
-    <p class="field-note">${icon('i-info')} Ruang mengikuti jenis bangunan dan dapat ditambah, diubah, atau dihapus.</p>
+    <p class="field-note">${icon('i-info')} Ruang mengikuti jenis bangunan dan dapat ditambah, diubah, atau dihapus. Pilih "Lt." untuk menugaskan ruang ke lantai tertentu — denah tiap lantai mengikuti penugasan ini.</p>
   </div>`;
 }
 
 function roomRow(room: RoomRequirement, options: Array<{ key: string; label: string }>): string {
   const label = room.label || options.find((option) => option.key === room.key)?.label || room.key;
+  const floors = Math.max(1, Math.min(8, Number(form?.values.floors) || 1));
+  const floorOptions = Array.from({ length: floors }, (_, index) => index + 1);
   return `<div class="room-row" data-room="${escapeHtml(room.key)}">
     <input type="text" name="room_label" value="${escapeHtml(label)}" maxlength="60" aria-label="Nama ruang">
     <input type="number" name="room_count" value="${Number(room.count) || 1}" min="1" max="20" step="1" aria-label="Jumlah ${escapeHtml(label)}">
     <input type="number" name="room_area" value="${Number(room.area) || ''}" min="1" max="500" step="0.5" placeholder="luas m²" aria-label="Luas ${escapeHtml(label)} per unit">
+    <select name="room_floor" aria-label="Lantai ${escapeHtml(label)}">
+      ${floorOptions.map((floor) => `<option value="${floor}" ${(Number(room.floor) || 1) === floor ? 'selected' : ''}>Lt. ${floor}</option>`).join('')}
+    </select>
     <button type="button" class="icon-btn" data-room-remove aria-label="Hapus ${escapeHtml(label)}">${icon('i-x')}</button>
   </div>`;
 }
@@ -330,12 +335,17 @@ function readValues(container: HTMLElement): WizardForm['values'] {
   if (!node) return EMPTY_VALUES;
   const data = new FormData(node);
 
-  const rooms: RoomRequirement[] = qsa<HTMLElement>('.room-row', container).map((row) => ({
-    key: row.dataset.room ?? 'custom',
-    label: (qs<HTMLInputElement>('input[name="room_label"]', row)?.value ?? '').trim(),
-    count: Math.max(1, Number(qs<HTMLInputElement>('input[name="room_count"]', row)?.value) || 1),
-    area: Number(qs<HTMLInputElement>('input[name="room_area"]', row)?.value) || undefined,
-  }));
+  const rooms: RoomRequirement[] = qsa<HTMLElement>('.room-row', container).map((row) => {
+    const floor = Number(qs<HTMLSelectElement>('select[name="room_floor"]', row)?.value) || 1;
+    return {
+      key: row.dataset.room ?? 'custom',
+      label: (qs<HTMLInputElement>('input[name="room_label"]', row)?.value ?? '').trim(),
+      count: Math.max(1, Number(qs<HTMLInputElement>('input[name="room_count"]', row)?.value) || 1),
+      area: Number(qs<HTMLInputElement>('input[name="room_area"]', row)?.value) || undefined,
+      // floor 1 = default; field hanya dikirim bila pengguna menugaskan lantai lain.
+      floor: floor > 1 ? floor : undefined,
+    };
+  });
 
   const quality: Record<string, QualityLevel> = {};
   qsa<HTMLButtonElement>('[data-quality].active', container).forEach((button) => {
@@ -414,6 +424,18 @@ function bindWizard(container: HTMLElement): void {
         sibling.setAttribute('aria-pressed', String(active));
       });
       updateSummary(container);
+    });
+  });
+
+  // Jumlah lantai berubah: sesuaikan pilihan lantai pada tiap baris ruang.
+  const floorsInput = qs<HTMLInputElement>('input[name="floors"]', container);
+  floorsInput?.addEventListener('change', () => {
+    const maxFloor = Math.max(1, Math.min(8, Number(floorsInput.value) || 1));
+    qsa<HTMLSelectElement>('select[name="room_floor"]', container).forEach((select) => {
+      const current = Number(select.value) || 1;
+      select.innerHTML = Array.from({ length: maxFloor }, (_, index) => index + 1)
+        .map((floor) => `<option value="${floor}" ${Math.min(current, maxFloor) === floor ? 'selected' : ''}>Lt. ${floor}</option>`)
+        .join('');
     });
   });
 

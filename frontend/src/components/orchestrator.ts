@@ -95,7 +95,7 @@ export function mountOrchestrator(
       <div class="panel-head">
         <div>
           <h2>AI Orchestrator</h2>
-          <p>Empat specialist bekerja berurutan. Angka dihitung tools, model hanya menjelaskan.</p>
+          <p>Tanyakan apa saja tentang proyek ini dalam kalimat sehari-hari — misalnya "hitung RAB saya". Empat agen bekerja berurutan di belakang layar; semua angka dihitung dari data proyek, AI hanya menjelaskan hasilnya.</p>
         </div>
         <span class="pill tone-neutral" data-orch-conv>Percakapan baru</span>
       </div>
@@ -131,7 +131,7 @@ export function mountOrchestrator(
             <button class="btn btn-primary" type="submit" data-orch-run>${icon('i-play')} Jalankan</button>
           </div>
         </div>
-        <p class="orch-hint muted">Narasi AI butuh inference service; bila mati, hasil tetap lengkap tanpa narasi.</p>
+        <p class="orch-hint muted">Penjelasan AI butuh layanan model AI lokal; bila tidak tersedia, hasil tetap lengkap tanpa penjelasan.</p>
       </form>
 
       <div data-orch-output aria-live="polite"></div>

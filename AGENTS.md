@@ -354,11 +354,18 @@ disebut di bagian “Baca Dulu”.
   Ini mencegah `docker compose up -d --build` tanpa sengaja menyentuh RX 580.
 - **Iterasi 21 Des 2026 (lanjutan 3) — pemilihan GPU Vulkan**: server
   terdeteksi memiliki RX 580 (`Vulkan0`, gfx803) dan RX 6600 XT (`Vulkan1`,
-  gfx1032). `inference/docker-compose.vulkan.yml` kini memakai
-  `--device ${LLAMA_VULKAN_DEVICE:-Vulkan1}` sehingga hanya RX 6600 XT yang
-  dipakai; RX 580 tidak disentuh. Multi-GPU secara teknis bisa lewat Vulkan,
-  tetapi tidak disarankan (arsitektur berbeda, model 3 GB muat di satu GPU,
-  RX 580 tidak stabil).
+  gfx1032). Compose Vulkan memakai `--device` eksplisit. Multi-GPU secara
+  teknis bisa lewat Vulkan, tetapi tidak disarankan (arsitektur berbeda,
+  model 3 GB muat di satu GPU, RX 580 tidak stabil).
+- **GPU Vulkan auto-detect (Pasca-reboot, RX 580 dicabut)**: setelah RX 580
+  dilepas dari bus, RX 6600 XT menjadi `Vulkan0` sehingga `--device Vulkan1`
+  hardcoded membuat kontainer Vulkan **exit(1) setiap reboot**.
+  `inference/docker-compose.vulkan.yml` kini TIDAK mengirim `--device` secara
+  default (llama.cpp memakai semua GPU Vulkan terdeteksi); override manual
+  lewat `LLAMA_VULKAN_DEVICE` di `.env` bila perlu. Alur pengguna cukup
+  `docker compose -f inference/docker-compose.vulkan.yml up -d` / `down`.
+  Terverifikasi: kontainer start, `/health` ok, chat 30 token ±6 s, VRAM
+  ±3,3 GB terpakai.
 - Folder `prompts/` **sudah tidak dipakai** dan diabaikan Git. Jangan
   mengembalikannya ke repo.
 - `graphify-out/` (hasil audit graph) **ter-track di Git**. Jalankan
@@ -841,6 +848,37 @@ tidak memanggil LLM asli.
     `price_available: false` dan biaya kosong (bukan 0). Dipakai panel tab RAB
     dan sheet "Rekap Harga Dasar" pada export Excel. Tahun harga tetap tidak
     tercatat (`price_status: unknown`).
+
+- **Iterasi 22 Des 2026 — 9 perbaikan pemilik + one-command deploy**:
+  1. *GPU auto-detect + satu perintah*: root `docker-compose.yml` kini punya
+     service `inference-cpu` dan `inference-vulkan` (profil `cpu-inference` /
+     `gpu-inference`, network alias `inference`, tanpa `--device` hardcoded)
+     plus `model-init` yang mengunduh GGUF dari Hugging Face
+     `kisaragilice/qwen35-4b-pupr` (~3,2 GB, idempoten, volume
+     `rumah-tumbuh-models`). Skrip `up.sh` memilih profil dari deteksi GPU
+     AMD (PCI vendor 0x1002 + render node readable; override `FORCE_CPU`/
+     `FORCE_GPU`), membuat `backend/.env` dari example bila belum ada, dan
+     menjalankan `model-init` sebelum `up -d`. Pemakaian sehari-hari:
+     `./up.sh`, `./up.sh --build`, `./up.sh down`.
+  2. *Denah per lantai*: baris ruang di wizard proyek baru punya pilihan
+     lantai ("Lt. N", data `room.floor`, backend `roomSchema` menerima
+     `floor` 1–8). `buildFloorPlans()` kini allocating ruang sesuai
+     penugasan lantai (lantai berbeda, kunci unik lintas lantai); data lama
+     tanpa penugasan tetap disalin dari lantai 1 (kompatibel + test).
+  3. *Editor denah 2D*: setiap baris ruang punya input lebar × kedalaman
+     (dibatasi ukuran tapak, `fitRoomsIntoBounds` dirapatkan ulang).
+  4. *3D viewer*: wheel zoom memanggil `scheduleRender` (bug lama: zoom
+     tidak pernah menggambar ulang), tooltip klik-ruang, orbit drag +
+     inertia — diverifikasi E2E baru `frontend/e2e/iterasi21.e2e.mjs`
+     (3/3 lulus: 2D klik tanpa symbol focus besar, panel Agents tanpa
+     skeleton abadi, kartu specialist terlipat default).
+  5. *Bahasa*: "deterministik"/"inference service" di pesan runtime ->
+     "hasil perhitungan"/"layanan AI"; admin "Dilaporkan layanan AI".
+  6. README: seksi "Menjalankan dengan Satu Perintah (Docker)" + link
+     Hugging Face model.
+  Test backend **210/210**; frontend `npm run check` lulus; E2E
+  iterasi20/orchestrator/planning/tahap4 tetap lulus (12/12, 2 admin skip
+  tanpa token); image web/backend di-rebuild dengan `./up.sh --build`.
 
 ## Prioritas Pengembangan Berikutnya
 

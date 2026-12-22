@@ -13,6 +13,7 @@ declare module 'three' {
   export class Vector2 {
     x: number;
     y: number;
+    constructor(x?: number, y?: number);
     set(x: number, y: number): this;
   }
 
@@ -118,6 +119,8 @@ declare module 'three' {
 
   export class MeshStandardMaterial extends Material {
     constructor(parameters?: MeshStandardMaterialParameters);
+    color: Color;
+    emissive: Color;
   }
 
   export class Mesh extends Object3D {
@@ -140,6 +143,13 @@ declare module 'three' {
   export class LineSegments extends Object3D {
     constructor(geometry?: BufferGeometry, material?: Material | Material[]);
     material: Material | Material[];
+  }
+
+  /** Picker untuk hover/klik ruang (raycast dari koordinat NDC kamera). */
+  export class Raycaster {
+    constructor();
+    setFromCamera(coords: Vector2, camera: PerspectiveCamera): void;
+    intersectObjects(objects: Object3D[], recursive?: boolean): Array<{ object: Object3D; distance: number }>;
   }
 
   export class Texture {

@@ -234,7 +234,7 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
       }
       if (built.unmatched.length > 0) {
         warnings.push(
-          `${built.unmatched.length} baris take-off tidak ada di katalog referensi: `
+          `${built.unmatched.length} baris hasil perhitungan volume tidak ada di katalog referensi: `
           + `${built.unmatched.slice(0, 5).map((entry) => entry.wbs_code).join(', ')}.`,
         );
       }

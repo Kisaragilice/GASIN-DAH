@@ -40,6 +40,8 @@ export interface RoomRequirement {
   label?: string;
   count: number;
   area?: number;
+  /** Penugasan ruang ke lantai tertentu (1-8); kosong = lantai 1/semua. */
+  floor?: number;
 }
 
 export interface BuildingRequirements {

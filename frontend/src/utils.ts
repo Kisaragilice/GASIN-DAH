@@ -101,6 +101,53 @@ export const statusPill = (status: string): string => {
   return `<span class="pill tone-${meta.tone}">${escapeHtml(meta.label)}</span>`;
 };
 
+/** Label ramah untuk jenis keputusan approval manusia. */
+export const DECISION_TYPE_LABEL: Record<string, string> = {
+  budget_approval: 'Persetujuan anggaran',
+  safety_approval: 'Keputusan keamanan/kualitas',
+  rab_validation: 'Validasi RAB',
+};
+
+/** Status RAB dalam kata-kata sederhana (nilai tersimpan tidak diubah). */
+export const rabStatusLabel = (status?: string | null): string => ({
+  approved: 'Disetujui',
+  changes_requested: 'Perlu revisi',
+  rejected: 'Ditolak',
+  pending_review: 'Menunggu',
+  pending: 'Menunggu',
+  unvalidated: 'Belum divalidasi',
+}[status ?? ''] || status || 'Belum divalidasi');
+
+/** Status generik -> kata Indonesia sederhana untuk rendering. */
+export const statusWord = (status?: string | null, fallback = '—'): string => {
+  const text = String(status ?? '').trim();
+  if (!text) return fallback;
+  const map: Record<string, string> = {
+    passed: 'Lulus',
+    passed_with_warnings: 'Lulus dengan catatan',
+    failed: 'Gagal',
+    complete: 'Lengkap',
+    partial: 'Sebagian',
+    pending: 'Menunggu',
+    running: 'Berjalan',
+    queued: 'Antrean',
+    rejected: 'Ditolak',
+    unknown: 'Belum diketahui',
+    current: 'Tercatat',
+    metadata_only: 'Hanya metadata',
+    extracted: 'Teks terbaca',
+    ok: 'Berhasil',
+    in_progress: 'Berjalan',
+    waiting_approval: 'Menunggu persetujuan',
+    approved: 'Disetujui',
+    cancelled: 'Dibatalkan',
+    unsupported: 'Tidak didukung',
+    deterministic: 'Hitung otomatis',
+    llm: 'AI',
+  };
+  return map[text] || text;
+};
+
 export const debounce = <A extends unknown[]>(fn: (...args: A) => void, wait = 200): ((...args: A) => void) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return (...args: A) => {

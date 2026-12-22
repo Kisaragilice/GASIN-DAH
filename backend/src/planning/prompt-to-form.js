@@ -250,7 +250,7 @@ export function promptToForm(prompt = '') {
     fields,
     values,
     notes: [
-      'Form dihasilkan dari teks prompt secara deterministik (bukan tebakan LLM).',
+      'Form dihasilkan otomatis dari teks prompt — dihitung dari data, bukan tebakan LLM.',
       'Luas ruang awal memakai titik tengah rentang perencanaan internal, bukan standar teknis.',
       'Anggaran tidak diinput: RAB dihitung sistem dari kebutuhan ruang.',
     ],

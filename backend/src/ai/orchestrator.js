@@ -31,6 +31,16 @@ const round = (value, digits = 2) => {
 
 export const formatIDR = (value) => `Rp${Number(value || 0).toLocaleString('id-ID')}`;
 
+/** Label manusia untuk status RAB; nilai tersimpan tetap berupa token. */
+export const rabStatusLabel = (status) => ({
+  approved: 'disetujui',
+  changes_requested: 'perlu revisi',
+  rejected: 'ditolak',
+  pending_review: 'menunggu',
+  pending: 'menunggu',
+  unvalidated: 'belum divalidasi',
+}[status] || status);
+
 export function parseProject(row) {
   if (!row) return null;
   return {
@@ -217,33 +227,33 @@ function buildApprovals({ analysisId, project, cost, qa, documents = [] }) {
   const totalEstimate = Number(cost?.total_estimate) || 0;
   const counts = cost?.counts || {};
   const docStats = documentContextStats(documents);
+  const totalLines = (counts.complete ?? 0) + (counts.partial ?? 0) + (counts.unavailable ?? 0);
 
   if (budgetLimit > 0 && totalEstimate > budgetLimit) {
     approvals.push({
       decision_type: 'budget_approval',
       title: 'RAB melebihi batas anggaran',
-      description: `Estimasi ${formatIDR(totalEstimate)} melebihi batas ${formatIDR(budgetLimit)} (${round((totalEstimate / budgetLimit) * 100, 1)}%). `
-        + 'Keputusan ini mencatat persetujuan anggaran; angka RAB tidak diubah otomatis.',
+      description: `Biaya perkiraan ${formatIDR(totalEstimate)} melebihi anggaran ${formatIDR(budgetLimit)} (${round((totalEstimate / budgetLimit) * 100, 1)}%). Pilih persetujuan atau permintaan revisi.`,
       options: [
         {
           value: 'approve',
           label: 'Setujui anggaran lebih tinggi',
           description: 'Lanjutkan dengan batas anggaran baru.',
-          impact: 'RAB dianggap sesuai anggaran yang disetujui; proyek dapat masuk tahap pelaksanaan setelah semua keputusan selesai.',
+          impact: 'RAB disetujui dan proyek siap dilanjutkan ke pelaksanaan.',
           effect: { rab_status: 'approved', project_status: 'in_progress' },
         },
         {
           value: 'adjust',
           label: 'Sesuaikan kebutuhan',
           description: 'Kurangi lingkup ruang/material.',
-          impact: 'RAB ditandai perlu revisi (changes_requested) dan belum diterapkan sampai dihitung ulang.',
+          impact: 'RAB perlu diperbaiki dulu sebelum bisa dipakai.',
           effect: { rab_status: 'changes_requested', project_status: 'waiting_approval' },
         },
         {
           value: 'reject',
           label: 'Tolak estimasi',
           description: 'Minta agen menghitung ulang.',
-          impact: 'RAB ditandai ditolak dan tidak diterapkan; analisis perlu dijalankan ulang.',
+          impact: 'RAB ditolak; analisis perlu dijalankan ulang.',
           effect: { rab_status: 'rejected', project_status: 'waiting_approval' },
         },
       ],
@@ -257,28 +267,28 @@ function buildApprovals({ analysisId, project, cost, qa, documents = [] }) {
       decision_type: 'safety_approval',
       title: 'Temuan kualitas perlu keputusan manusia',
       description: critical.length > 0
-        ? `${critical.length} temuan kritis: ${critical.map((item) => item.message).join(' ')}`
-        : `Status kepatuhan ${qa?.compliance_status}; tinjau rekomendasi QA.`,
+        ? `${critical.length} temuan kritis, yang utama: ${critical[0].message}`
+        : 'Status kepatuhan belum lulus; tinjau rekomendasi QA di bawah.',
       options: [
         {
           value: 'approve',
           label: 'Setujui dengan modifikasi',
           description: 'Terima temuan dan lanjutkan dengan catatan perbaikan.',
-          impact: 'Temuan dicatat sebagai risiko yang diterima; validasi RAB tetap mengikuti keputusan approval validasi.',
+          impact: 'Temuan dicatat sebagai risiko yang diterima; proyek lanjut ke tahap berikutnya.',
           effect: { project_status: 'in_progress' },
         },
         {
           value: 'engineer',
           label: 'Minta review engineer',
           description: 'Tahan alur sampai review manual.',
-          impact: 'Analisis ditandai changes_requested; proyek ditahan pada waiting_approval sampai review selesai.',
+          impact: 'Proyek ditahan dulu sampai engineer selesai memeriksa.',
           effect: { rab_status: 'changes_requested', project_status: 'waiting_approval' },
         },
         {
           value: 'reject',
           label: 'Tolak',
           description: 'Tetap di tahap QA dan simpan laporan.',
-          impact: 'Temuan ditolak; analisis ditandai changes_requested dan RAB belum tervalidasi.',
+          impact: 'Temuan ditolak; RAB belum tervalidasi dan perlu perbaikan.',
           effect: { rab_status: 'changes_requested', project_status: 'waiting_approval' },
         },
       ],
@@ -290,30 +300,27 @@ function buildApprovals({ analysisId, project, cost, qa, documents = [] }) {
   approvals.push({
     decision_type: 'rab_validation',
     title: 'Validasi RAB sebelum dipakai',
-    description: `RAB berisi ${counts.complete ?? 0} baris lengkap, ${counts.partial ?? 0} parsial, `
-      + `${counts.unavailable ?? 0} belum dapat dihitung; total ${formatIDR(totalEstimate)}. `
-      + `${documents.length} dokumen proyek tersedia (${docStats.extracted} terbaca teksnya). `
-      + 'Keputusan manusia menentukan apakah RAB tervalidasi, perlu revisi, atau ditolak — angka tidak diubah otomatis.',
+    description: `RAB ${totalLines} baris siap, ${counts.complete ?? 0} lengkap, total ${formatIDR(totalEstimate)}. Validasi untuk menyetujui, revisi, atau menolak.`,
     options: [
       {
         value: 'approve',
         label: 'Setujui dan validasi RAB',
         description: 'RAB ditandai tervalidasi dan boleh dipakai sebagai dasar perencanaan.',
-        impact: 'rab_status menjadi approved; angka RAB tetap sama dan dicatat siapa yang memvalidasi.',
+        impact: 'RAB disetujui dan boleh dipakai sebagai dasar perencanaan.',
         effect: { rab_status: 'approved', project_status: 'in_progress' },
       },
       {
         value: 'adjust',
         label: 'Minta revisi RAB',
         description: 'RAB perlu diperbaiki sebelum dipakai.',
-        impact: 'rab_status menjadi changes_requested; RAB disimpan sebagai draf dan tidak diterapkan.',
+        impact: 'RAB disimpan sebagai draf dan belum bisa dipakai.',
         effect: { rab_status: 'changes_requested', project_status: 'waiting_approval' },
       },
       {
         value: 'reject',
         label: 'Tolak RAB',
         description: 'RAB tidak diterima dan perlu dihitung ulang.',
-        impact: 'rab_status menjadi rejected; RAB tidak diterapkan sampai analisis ulang.',
+        impact: 'RAB ditolak; analisis perlu dijalankan ulang.',
         effect: { rab_status: 'rejected', project_status: 'waiting_approval' },
       },
     ],

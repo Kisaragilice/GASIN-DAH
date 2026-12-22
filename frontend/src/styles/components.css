@@ -74,6 +74,9 @@
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border: 1px solid transparent;
 }
 .tone-success { background: var(--success-soft); color: var(--success); }
@@ -94,6 +97,12 @@
   box-shadow: var(--shadow-sm);
 }
 .panel { padding: 20px; }
+.panel-summary { cursor: pointer; }
+.panel-summary h2 { font-size: 1rem; }
+.panel-summary p { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+.panel-summary[open] { margin-bottom: 12px; }
+.panel-summary[open] h2 { margin-bottom: 2px; }
+.field-hint { margin: 2px 0 6px; }
 .panel-head {
   display: flex;
   align-items: flex-start;
@@ -341,7 +350,7 @@ input[type="range"]::-moz-range-thumb {
 .bullet-list.assumptions li { color: var(--muted); font-size: .78rem; }
 
 .finding-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.finding-list li { display: flex; gap: 8px; align-items: flex-start; font-size: .81rem; }
+.finding-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; font-size: .81rem; }
 .finding-list .pill { flex: none; }
 
 .fact-list { display: flex; flex-direction: column; }
@@ -356,6 +365,8 @@ input[type="range"]::-moz-range-thumb {
 
 .segmented {
   display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
   padding: 3px;
   gap: 2px;
   background: #f1f1ec;

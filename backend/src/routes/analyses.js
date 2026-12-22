@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getDb, transaction } from '../db.js';
 import { ApiError, ok, parseJson, parsePagination, validate, wrap } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
-import { applyRabValidation, getAnalysisDetail, parseProject } from '../ai/orchestrator.js';
+import { applyRabValidation, getAnalysisDetail, parseProject, rabStatusLabel } from '../ai/orchestrator.js';
 import { buildRabWorkbook, rabExportFilename } from '../export/rab-export.js';
 import { getAiQueue } from '../ai/queue.js';
 
@@ -210,11 +210,11 @@ router.post('/:id/approvals/:approvalId/decision', wrap(async (req, res) => {
       notification = rejectedRows.length > 0
         ? {
           title: 'Approval meminta revisi',
-          message: `Keputusan manusia menandai RAB ${rabStatus}. Angka RAB disimpan sebagai draf dan tidak diterapkan sampai direvisi/dianalisis ulang.`,
+          message: `Keputusan manusia menandai RAB ${rabStatusLabel(rabStatus)}. Angka RAB disimpan sebagai draf dan belum dipakai sampai direvisi atau dihitung ulang.`,
         }
         : {
           title: 'Approval disetujui',
-          message: 'Semua keputusan disetujui. RAB ditandai tervalidasi dan proyek masuk tahap pelaksanaan.',
+          message: 'Semua keputusan disetujui. RAB tervalidasi dan proyek masuk tahap pelaksanaan.',
         };
     } else {
       rabStatus = 'pending_review';
@@ -240,7 +240,7 @@ router.post('/:id/approvals/:approvalId/decision', wrap(async (req, res) => {
         ? 'RAB divalidasi manusia; angka hasil hitung tidak diubah.'
         : rabStatus === 'pending_review'
           ? 'Menunggu keputusan approval lainnya.'
-          : 'RAB belum diterapkan; perlu revisi atau analisis ulang.',
+          : 'RAB belum dipakai; perlu revisi atau analisis ulang.',
       decisions: allDecisions,
     });
 

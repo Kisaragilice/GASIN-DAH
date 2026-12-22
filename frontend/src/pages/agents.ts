@@ -3,7 +3,7 @@ import type { RouteInfo } from '../router.js';
 import { buildUrl, navigate, projectUrl } from '../router.js';
 import type { Analysis, AnalysisSummary, Approval } from '../types.js';
 import {
-  emptyState, errorState, escapeHtml, formatNumber, icon, qs, qsa, shortDate, skeleton, statusPill,
+  DECISION_TYPE_LABEL, emptyState, errorState, escapeHtml, formatNumber, icon, qs, qsa, shortDate, skeleton, statusPill, statusWord,
 } from '../utils.js';
 import { pageHeader, openApprovalDialog, runAnalysisFlow } from '../components/ui.js';
 import { animatePage } from '../animations.js';
@@ -13,11 +13,35 @@ import { toast } from '../utils.js';
 const PAGE_SIZE = 10;
 
 const AGENT_LABEL: Record<string, string> = {
-  house_planning: 'House Planning',
-  cost_estimation: 'Cost Estimation',
-  budget_optimization: 'Budget Optimization',
-  quality_assurance: 'Quality Assurance',
+  house_planning: 'Perencanaan Ruang',
+  cost_estimation: 'Perkiraan Biaya',
+  budget_optimization: 'Optimasi Anggaran',
+  quality_assurance: 'Pengecekan Kualitas',
 };
+
+/** Kartu penjelasan 4 agen untuk panel pemanggilan langsung. */
+const SPECIALIST_CARDS: Array<{ value: string; label: string; desc: string }> = [
+  {
+    value: 'house_planning',
+    label: 'Perencanaan Ruang',
+    desc: 'Menyusun pembagian ruang dan kebutuhan luas bangunan dari jumlah penghuni dan ukuran lahan.',
+  },
+  {
+    value: 'cost_estimation',
+    label: 'Perkiraan Biaya',
+    desc: 'Menghitung RAB: kebutuhan bahan, upah, dan alat dari standar satuan bangunan dan harga data proyek.',
+  },
+  {
+    value: 'budget_optimization',
+    label: 'Optimasi Anggaran',
+    desc: 'Mencari cara menghemat biaya tanpa mengurangi kebutuhan utama, dengan pilihan penghematan yang jelas.',
+  },
+  {
+    value: 'quality_assurance',
+    label: 'Pengecekan Kualitas',
+    desc: 'Memeriksa konsistensi data dan aturan bangunan (seperti batas tutupan lahan), lalu melaporkan risikonya.',
+  },
+];
 
 export async function renderAgents(container: HTMLElement, route: RouteInfo): Promise<void> {
   const filter = route.query.get('filter') ?? '';
@@ -29,7 +53,7 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
     ${pageHeader({
     eyebrow: 'Orkestrasi',
     title: 'AI Agents',
-    subtitle: 'Riwayat analisis 4 agen spesialis, jejak tool calling, dan keputusan manusia.',
+    subtitle: 'Riwayat pekerjaan 4 agen AI, jejak perhitungan, dan keputusan yang perlu Anda setujui.',
     actions: `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`,
   })}
     <section class="card toolbar" data-anim>
@@ -38,41 +62,43 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
         <a class="seg ${filter === 'pending' ? 'active' : ''}" role="tab" aria-selected="${filter === 'pending'}" href="/agents?filter=pending">Menunggu approval</a>
         <a class="seg ${filter === 'running' ? 'active' : ''}" role="tab" aria-selected="${filter === 'running'}" href="/agents?filter=running">Berjalan</a>
       </div>
-      <p class="toolbar-note">${icon('i-info')} Mode deterministik tetap berjalan tanpa model AI lokal.</p>
+      <p class="toolbar-note">${icon('i-info')} Perhitungan tetap berjalan tanpa model AI lokal — AI hanya menambah penjelasan bahasa.</p>
     </section>
 
     <section class="card panel" data-specialist-panel>
-      <div class="panel-head">
-        <div>
-          <h2>Panggil specialist langsung</h2>
-          <p>Empat specialist dapat dipanggil sendiri tanpa orchestrator. Input berupa JSON; angka tetap dihitung tools.</p>
-        </div>
-      </div>
-      <form class="form-stack" data-specialist-form>
-        <div class="field-row">
-          <label class="field">
-            <span>Specialist</span>
-            <select name="specialist">
-              <option value="house_planning">House Planning</option>
-              <option value="cost_estimation">Cost Estimation</option>
-              <option value="budget_optimization">Budget Optimization</option>
-              <option value="quality_assurance">Quality Assurance</option>
-            </select>
-          </label>
-          <div class="field">
-            <span>Narasi AI</span>
-            <label class="check"><input type="checkbox" name="narrate"> <span>Pakai narasi AI (butuh inference service)</span></label>
+      <details data-specialist-details>
+        <summary class="panel-summary">
+          <h2>Panggil satu agen langsung</h2>
+          <p>Tampilan tingkat lanjut untuk pengujian: satu agen dijalankan sendiri dengan parameter manual. Untuk penggunaan sehari-hari, gunakan alur proyek atau tab Orkestrasi di detail proyek.</p>
+        </summary>
+        <form class="form-stack" data-specialist-form>
+          <div class="specialist-picker" role="radiogroup" aria-label="Pilih agen">
+            ${SPECIALIST_CARDS.map((card) => `
+              <label class="specialist-card">
+                <input type="radio" name="specialist" value="${card.value}" ${card.value === 'house_planning' ? 'checked' : ''}>
+                <span class="specialist-card-body">
+                  <strong>${card.label}</strong>
+                  <small>${card.desc}</small>
+                </span>
+              </label>`).join('')}
           </div>
-        </div>
-        <label class="field">
-          <span>Input (JSON)</span>
-          <textarea name="input" rows="3" spellcheck="false">{"occupants":4,"floors":1,"land":{"length":10,"width":8}}</textarea>
-        </label>
-        <div class="orch-actions">
-          <button class="btn btn-primary btn-sm" type="submit" data-specialist-run>${icon('i-play')} Jalankan specialist</button>
-        </div>
-      </form>
-      <div data-specialist-output aria-live="polite"></div>
+          <div class="field-row">
+            <div class="field">
+              <span>Penjelasan AI</span>
+              <label class="check"><input type="checkbox" name="narrate"> <span>Tambahkan penjelasan AI (butuh layanan AI lokal)</span></label>
+            </div>
+          </div>
+          <label class="field">
+            <span>Parameter agen (JSON)</span>
+            <p class="field-hint muted small">Isi terisi otomatis sesuai agen yang dipilih. Ubah hanya bila tahu apa yang diubah.</p>
+            <textarea name="input" rows="3" spellcheck="false">{"occupants":4,"floors":1,"land":{"length":10,"width":8}}</textarea>
+          </label>
+          <div class="orch-actions">
+            <button class="btn btn-primary btn-sm" type="submit" data-specialist-run>${icon('i-play')} Jalankan agen</button>
+          </div>
+        </form>
+        <div data-specialist-output aria-live="polite"></div>
+      </details>
     </section>
 
     <div class="agents-layout">
@@ -105,7 +131,17 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
   renderList(container, pageItems, selectedId, filter, safePage, pages, filtered.length);
 
   const target = selectedId ?? pageItems[0]?.id ?? filtered[0]?.id ?? null;
-  if (target) void showDetail(container, target);
+  if (target) {
+    void showDetail(container, target);
+  } else {
+    // Tanpa target (daftar kosong / filter tidak ada hasilnya) panel detail
+    // harus diberi state kosong, bukan skeleton yang "loading" selamanya.
+    const detail = qs('#analysis-detail', container);
+    if (detail) {
+      detail.innerHTML = `<div class="panel-head"><div><h2>Detail analisis</h2></div></div>
+        ${emptyState('Tidak ada yang bisa ditampilkan', filter ? 'Filter saat ini tidak menemukan analisis. Coba filter "Semua".' : 'Jalankan analisis pada sebuah proyek untuk melihat detail di sini.')}`;
+    }
+  }
 
   animatePage(container);
 }
@@ -121,12 +157,16 @@ function bindSpecialistPanel(container: HTMLElement): void {
   const form = qs<HTMLFormElement>('[data-specialist-form]', container);
   const output = qs<HTMLElement>('[data-specialist-output]', container);
   if (!form || !output) return;
-  const select = qs<HTMLSelectElement>('select[name="specialist"]', form)!;
   const inputArea = qs<HTMLTextAreaElement>('textarea[name="input"]', form)!;
 
-  select.addEventListener('change', () => {
-    inputArea.value = JSON.stringify(SPECIALIST_PRESETS[select.value] ?? {}, null, 2);
+  const syncPreset = (): void => {
+    const value = (qs<HTMLInputElement>('input[name="specialist"]:checked', form)?.value) ?? 'house_planning';
+    inputArea.value = JSON.stringify(SPECIALIST_PRESETS[value] ?? {}, null, 2);
+  };
+  qsa<HTMLInputElement>('input[name="specialist"]', form).forEach((radio) => {
+    radio.addEventListener('change', syncPreset);
   });
+  syncPreset();
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -144,25 +184,26 @@ function bindSpecialistPanel(container: HTMLElement): void {
     button.innerHTML = '<span class="spinner" aria-hidden="true"></span> Menjalankan…';
     output.innerHTML = skeleton(2);
     try {
-      const result = await api.runSpecialist(select.value, { input: parsed, narrate });
+      const specialist = qs<HTMLInputElement>('input[name="specialist"]:checked', form)?.value ?? 'house_planning';
+      const result = await api.runSpecialist(specialist, { input: parsed, narrate });
       output.innerHTML = `<div class="orch-result">
         <div class="orch-result-head">
-          <span class="pill tone-${result.status === 'complete' ? 'success' : result.status === 'partial' ? 'warning' : 'neutral'}">${escapeHtml(result.status)}</span>
+          <span class="pill tone-${result.status === 'complete' ? 'success' : result.status === 'partial' ? 'warning' : 'neutral'}">${escapeHtml(statusWord(result.status))}</span>
           <p>${escapeHtml(result.summary || '')}</p>
         </div>
         ${result.narration ? `<div class="orch-narration"><p class="orch-narration-label">${icon('i-sparkles')} Penjelasan AI — bukan sumber angka</p><p>${escapeHtml(result.narration)}</p></div>` : ''}
         ${result.warnings.length ? `<ul class="orch-list tone-warning">${result.warnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
-        <details class="orch-details"><summary>Hasil deterministik (JSON)</summary>
+        <details class="orch-details"><summary>Hasil perhitungan (JSON)</summary>
           <pre class="muted small" style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(JSON.stringify(result.result, null, 2))}</pre>
         </details>
       </div>`;
-      toast('Specialist selesai dijalankan.', 'success');
+      toast('Agen selesai dijalankan.', 'success');
     } catch (error) {
-      output.innerHTML = errorState(error instanceof Error ? error.message : 'Specialist gagal dijalankan.');
-      toast(error instanceof Error ? error.message : 'Specialist gagal dijalankan.', 'error');
+      output.innerHTML = errorState(error instanceof Error ? error.message : 'Agen gagal dijalankan.');
+      toast(error instanceof Error ? error.message : 'Agen gagal dijalankan.', 'error');
     } finally {
       button.disabled = false;
-      button.innerHTML = `${icon('i-play')} Jalankan specialist`;
+      button.innerHTML = `${icon('i-play')} Jalankan agen`;
     }
   });
 }
@@ -231,7 +272,7 @@ async function showDetail(container: HTMLElement, analysisId: number): Promise<v
 
   panel.innerHTML = `
     <div class="panel-head">
-      <div><h2>Analisis #${analysis.id}</h2><p>Mode ${escapeHtml(analysis.mode)} · ${statusPill(analysis.status)}</p></div>
+      <div><h2>Analisis #${analysis.id}</h2><p>Mode ${escapeHtml(statusWord(analysis.mode))} · ${statusPill(analysis.status)}</p></div>
       <a class="link-btn" href="${projectUrl(analysis.project_id, 'ai')}">Buka proyek ${icon('i-arrow-right')}</a>
     </div>
 
@@ -243,7 +284,7 @@ async function showDetail(container: HTMLElement, analysisId: number): Promise<v
         <span class="agent-icon tone-${agent.mode === 'llm' ? 'success' : 'neutral'}">${icon('i-bot')}</span>
         <div class="agent-info">
           <div class="agent-line"><strong>${escapeHtml(AGENT_LABEL[agent.agent_name] || agent.agent_label)}</strong>
-            <span class="pill tone-${agent.status === 'completed' ? 'success' : agent.status === 'failed' ? 'danger' : 'warning'}">${escapeHtml(agent.status)}</span></div>
+            <span class="pill tone-${agent.status === 'completed' ? 'success' : agent.status === 'failed' ? 'danger' : 'warning'}">${escapeHtml(statusWord(agent.status))}</span></div>
           <div class="meter small"><span style="width:${agent.status === 'completed' ? 100 : agent.progress}%"></span></div>
         </div>
       </li>`).join('')}
@@ -260,7 +301,7 @@ async function showDetail(container: HTMLElement, analysisId: number): Promise<v
       <h3>Tool terakhir</h3>
       <ul class="trace-list">${analysis.tool_calls.slice(-6).reverse().map((call) => `<li>
         <code>${escapeHtml(call.tool_name)}</code>
-        <span class="pill tone-${call.status === 'ok' ? 'success' : call.status === 'error' ? 'danger' : 'warning'}">${escapeHtml(call.status)}</span>
+        <span class="pill tone-${call.status === 'ok' ? 'success' : call.status === 'error' ? 'danger' : 'warning'}">${escapeHtml(statusWord(call.status))}</span>
         <small>${formatNumber(Number(call.duration_ms) || 0)} ms</small>
       </li>`).join('')}</ul>
     </div>` : ''}
@@ -299,7 +340,7 @@ async function showDetail(container: HTMLElement, analysisId: number): Promise<v
 function approvalRow(approval: Approval): string {
   return `<li class="approval-row">
     <div><strong>${escapeHtml(approval.title)}</strong><p>${escapeHtml(approval.description || '')}</p>
-      <small>${escapeHtml(approval.decision_type)} · ${shortDate(approval.approved_at || approval.created_at)}</small></div>
+      <small>${escapeHtml(DECISION_TYPE_LABEL[approval.decision_type] || approval.decision_type)} · ${shortDate(approval.approved_at || approval.created_at)}</small></div>
     ${statusPill(approval.status)}
   </li>`;
 }
