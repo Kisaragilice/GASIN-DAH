@@ -97,9 +97,11 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
 - **Export RAB + gambar kerja** — tombol **Export Excel** menghasilkan satu
   workbook berisi Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan
   (kode + arti + solusi + bukti terbaca), Validasi & Riwayat, **Timeline**, dan
-  **Denah**. Tombol **Gambar kerja** terpisah menghasilkan HTML siap cetak
-  berisi denah tiap lantai, tampak, potongan, dan jadwal volume dari RAB aktual
-  (skematik, wajib diverifikasi arsitek/engineer).
+  **Denah**. Tombol **Gambar kerja (PDF)** terpisah menghasilkan berkas PDF
+  vektor A4 landscape bergaya gambar teknik (kop gambar, denah tiap lantai
+  dengan as & dimensi, tampak depan/belakang/samping, potongan A-A/B-B,
+  rencana atap skematik, jadwal volume dari RAB aktual, dan catatan; skematik,
+  wajib diverifikasi arsitek/engineer).
 - **Temuan yang bisa dipahami** — kode temuan RAB diterjemahkan menjadi arti,
   penyebab, dan solusi; baris yang belum/parsial dihitung diringkas beserta
   langkah perbaikannya di web dan Excel.
@@ -666,8 +668,9 @@ Untuk konteks arsitektur, lanjutkan ke
 - **3D adalah massa bangunan, bukan render arsitektural.** Tidak ada material
   PBR, bayangan real-time, atau tekstur; tujuannya memberi konteks ruang.
   Perangkat tanpa WebGL akan melihat pesan kegagalan, bukan crash.
-- Gambar kerja tersedia sebagai HTML siap cetak/PDF (skematik); rencana
-  lanjutan: ekspor PDF RAB/denah, denah dengan bukaan/pintu, kolaborasi
+- Gambar kerja tersedia langsung sebagai **PDF vektor** (terpisah dari Excel
+  RAB; skematik, monokrom, dengan kop gambar dan daftar ruang); rencana
+  lanjutan: ekspor PDF RAB, denah dengan bukaan/pintu nyata, kolaborasi
   tim, notifikasi email, dan marketplace kontraktor.
 
 ## Lisensi & Kredit

@@ -1,22 +1,22 @@
-# Graph Report - GASIN-DAH  (2026-12-16)
+# Graph Report - GASIN-DAH  (2026-12-23)
 
 ## Corpus Check
-- 136 files · ~229,027 words
+- 150 files · ~277,466 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 13 file(s) not represented in the graph (top: (none) 6, .jsonl 3, .example 2)
+- Unclassified: 15 file(s) not represented in the graph (top: (none) 7, .jsonl 3, .example 2)
 
 ## Summary
-- 3954 nodes · 8325 edges · 182 communities (111 shown, 71 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 276 edges (avg confidence: 0.85)
+- 4294 nodes · 9153 edges · 212 communities (116 shown, 96 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 290 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `067ba50f`
+- Built from commit: `593312bd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- main.ts
+- router.ts
 - types.ts
 - GSAP Core Runtime
 - ApiError
@@ -26,7 +26,7 @@
 - AI Orchestration Pipeline
 - Deterministic Tool Library
 - Backend Routes & Auth
-- projects.js
+- ai/orchestrator.js
 - GSAP Vendor Internals A
 - GSAP Tween Engine
 - r
@@ -34,7 +34,7 @@
 - compilerOptions
 - GSAP Vendor Internals B
 - Specialist Agent Design
-- cost-estimation.js
+- budget-optimization.js
 - Tool Execution & Limits
 - Local LLM & Cost
 - LLM Client
@@ -49,9 +49,9 @@
 - GSAP Vendor Internals G
 - cb
 - Qa
-- e2e/package.json
+- drawings.js
 - HITL & Competition Narrative
-- ta
+- jl
 - GSAP Vendor Internals J
 - GSAP Vendor Internals K
 - GSAP Vendor Internals L
@@ -59,16 +59,16 @@
 - icon
 - retrieve.js
 - knowledge.js
-- config.js
-- qs
 - build.js
+- qs
+- server.js
 - ti
 - Nh
 - server.py
 - qsa
 - project-new.ts
 - project.js
-- ui.ts
+- inference-cpu
 - knowledge-eval-project.mjs
 - db.js
 - three.d.ts
@@ -84,7 +84,7 @@
 - Ii
 - project-detail.ts
 - ts
-- floorplan.ts
+- ThreeViewer
 - e
 - .parseObject
 - Jp
@@ -118,12 +118,12 @@
 - tr
 - vl
 - mountFloorPlan
-- toast
+- escapeHtml
 - jr
 - xr
 - zp
 - Vp
-- jn
+- om
 - nl
 - inference
 - xd
@@ -138,23 +138,23 @@
 - pm
 - pipeline.js
 - prompt-to-form.js
-- scripts
-- extract.js
+- orchestrator.ts
+- zl
 - bl
 - ua
 - tu
 - up
-- construction/floors.js
-- docker-compose.yml
+- analysis-bar.ts
+- model-init
 - backend
 - environment
-- .updateMatrix
-- Hn
+- ta
+- .constructor
 - nm
-- budget-optimization.js
+- recover-gpu.sh
 - house-planning.js
 - environment
-- na
+- xh
 - .parse
 - s
 - ou
@@ -162,7 +162,7 @@
 - Sc
 - Zh
 - healthcheck
-- ap
+- rp
 - Dh
 - $h
 - hp
@@ -171,20 +171,20 @@
 - Zu
 - mu
 - wh
-- su
+- volumes
 - .constructor
 - .constructor
 - Ci
 - dp
-- Gu
+- WebGLRenderer
 - Ph
-- $l
+- .isEmpty
 - qu
 - Rh
-- Yu
+- PerspectiveCamera
 - Zc
 - Z
-- iu
+- Raycaster
 - Qp
 - Xu
 - Fh
@@ -193,12 +193,42 @@
 - Oh
 - Uh
 - SRGBColorSpace
+- Md
+- Color
+- Object3D
+- Vector2
+- AmbientLight
+- BufferGeometry
+- CanvasTexture
+- CircleGeometry
+- ConeGeometry
+- CylinderGeometry
+- DirectionalLight
+- EdgesGeometry
+- HemisphereLight
+- LineBasicMaterial
+- Material
+- Mesh
+- MeshBasicMaterial
+- MeshLambertMaterial
+- MeshStandardMaterial
+- PlaneGeometry
+- SphereGeometry
+- SpriteMaterial
+- Texture
+- Vector3
+- start-inference.sh
+- up.sh
+- ACESFilmicToneMapping
+- BackSide
+- DoubleSide
+- RepeatWrapping
 
 ## God Nodes (most connected - your core abstractions)
 1. `Ui` - 109 edges
-2. `qs()` - 95 edges
-3. `icon()` - 95 edges
-4. `escapeHtml()` - 93 edges
+2. `qs()` - 108 edges
+3. `icon()` - 103 edges
+4. `escapeHtml()` - 101 edges
 5. `ti` - 91 edges
 6. `ei` - 73 edges
 7. `Nr` - 67 edges
@@ -232,31 +262,31 @@
 - **LLM Resilience Strategy (Circuit Breaker + Deterministic Fallback)** — docs_agent_architecture_circuit_breaker, docs_agent_architecture_deterministic_mode, readme_llm_fallback_circuit_breaker, docs_local_llm_small_model_limitations, docs_local_llm_qwen_35_4b [INFERRED 0.85]
 - **JavaScript-Free Prototype State Mechanisms** — references_readme_no_js_interaction, references_readme_hash_navigation, references_login_alt_views, references_uiux_prototype_new_project_wizard, references_uiux_prototype_house_plan_view [INFERRED 0.85]
 
-## Communities (182 total, 71 thin omitted)
+## Communities (212 total, 96 thin omitted)
 
-### Community 0 - "main.ts"
-Cohesion: 0.11
-Nodes (32): request(), brandMarkup(), BrandOptions, BrandTone, SOURCES, runRouteCleanups(), boot(), ensureUser() (+24 more)
+### Community 0 - "router.ts"
+Cohesion: 0.32
+Nodes (7): boundRoots, currentRoute(), interceptLinks(), onRouteChange(), PAGE_TITLES, parsePath(), ROUTE_TITLES
 
 ### Community 1 - "types.ts"
 Cohesion: 0.04
-Nodes (74): ApiError, Envelope, RequestOptions, OrchestratorPanel, orchestratorSummaryLine(), QUICK_PROMPTS, STAGE_ICON, STAGE_LABEL (+66 more)
+Nodes (73): Envelope, RequestOptions, API_BASE, devPorts, ORCHESTRATOR_TIMEOUT_MS, REQUEST_TIMEOUT_MS, RuntimeConfig, duration() (+65 more)
 
 ### Community 2 - "GSAP Core Runtime"
 Cohesion: 0.08
 Nodes (43): Recent Activity Feed, AI Agents Status List, Human-in-the-Loop Approval Modal, Auth Modal (Login/Register), Budget Summary Card (RAB), Frontend Dashboard Shell (index.html), Hero Prompt Analysis Form, Preloader Element (+35 more)
 
 ### Community 3 - "ApiError"
-Cohesion: 0.06
-Nodes (70): getAiQueue(), config, getDb(), transaction(), openapi, ApiError, fail(), ok() (+62 more)
+Cohesion: 0.05
+Nodes (79): createAnalysis(), getAnalysisDetail(), getLatestAnalysis(), parseProject(), getAiQueue(), runQueuedAi(), getDb(), transaction() (+71 more)
 
 ### Community 4 - "Competition Program Brief"
 Cohesion: 0.06
 Nodes (19): ee(), Jd(), Kd(), la(), Ld(), ma(), Md(), na() (+11 more)
 
 ### Community 5 - "web"
-Cohesion: 0.15
-Nodes (13): build, condition, context, backend, build, web, build, container_name (+5 more)
+Cohesion: 0.17
+Nodes (12): build, condition, context, backend, web, build, container_name, depends_on (+4 more)
 
 ### Community 6 - "three.module.min.js"
 Cohesion: 0.01
@@ -271,12 +301,12 @@ Cohesion: 0.07
 Nodes (4): gc(), Ja(), Ka(), qb()
 
 ### Community 9 - "Backend Routes & Auth"
-Cohesion: 0.09
-Nodes (27): dependencies, bcryptjs@^2.4.3, cors@^2.8.5, dotenv@^16.4.7, express@^4.21.2, express-rate-limit@^7.5.0, helmet@^8.0.0, @huggingface/transformers@^4.3.2 (+19 more)
+Cohesion: 0.06
+Nodes (38): dependencies, cors@^2.8.5, dotenv@^16.4.7, express@^4.21.2, express-rate-limit@^7.5.0, helmet@^8.0.0, @huggingface/transformers@^4.3.2, jsonwebtoken@^9.0.2 (+30 more)
 
-### Community 10 - "projects.js"
-Cohesion: 0.09
-Nodes (38): getProjectDocuments(), estimateCost(), addDays(), applyRabValidation(), buildApprovals(), buildSummary(), buildTimeline(), clamp() (+30 more)
+### Community 10 - "ai/orchestrator.js"
+Cohesion: 0.14
+Nodes (23): documentContextStats(), getProjectDocuments(), serializeProjectFile(), defaultLLM, estimateCost(), addDays(), AnalysisCancelledError, applyRabValidation() (+15 more)
 
 ### Community 11 - "GSAP Vendor Internals A"
 Cohesion: 0.13
@@ -291,7 +321,7 @@ Cohesion: 0.15
 Nodes (20): _a(), ac(), Co(), db(), ea(), eb(), ga(), gb() (+12 more)
 
 ### Community 14 - "Agents & API Helpers"
-Cohesion: 0.09
+Cohesion: 0.08
 Nodes (6): GsapContext, GsapScrollTriggerInstance, GsapScrollTriggerStatic, GsapStatic, GsapTimeline, Window
 
 ### Community 15 - "compilerOptions"
@@ -306,9 +336,9 @@ Nodes (17): _assertThisInitialized(), Ec(), Fc(), gc(), ka(), qa(), t(), tb() (+
 Cohesion: 0.14
 Nodes (16): Definition of Done Checklist, Next Development Priorities, AGENTS.md Handoff Document, Secret & Security Rules, Main API Endpoints, API Reference, Common Error Codes, API Response Envelope (+8 more)
 
-### Community 18 - "cost-estimation.js"
-Cohesion: 0.17
-Nodes (21): documentContextStats(), documentSources(), serializeProjectFile(), buildProjectItems(), catalogVolumeMap(), computeCostEstimation(), matchCatalogItem(), runCostEstimation() (+13 more)
+### Community 18 - "budget-optimization.js"
+Cohesion: 0.18
+Nodes (19): baselineDetailSchema, budgetOptimizationInputSchema, buildItems(), computeBudgetOptimization(), runBudgetOptimization(), scenarioSchema, topContributors(), extractAhspCode() (+11 more)
 
 ### Community 19 - "Tool Execution & Limits"
 Cohesion: 0.17
@@ -336,7 +366,7 @@ Nodes (11): df(), ff(), gf(), hf(), jf(), M(), N(), of() (+3 more)
 
 ### Community 25 - "round"
 Cohesion: 0.07
-Nodes (89): buildPriceIndex(), checkUnitCompatibility(), collectComponents(), COMPONENT_GROUPS, GROUP_LABEL, loadAhsp(), normalizeComponent(), numberOrNull() (+81 more)
+Nodes (94): buildPriceIndex(), checkUnitCompatibility(), collectComponents(), COMPONENT_GROUPS, GROUP_LABEL, loadAhsp(), normalizeComponent(), numberOrNull() (+86 more)
 
 ### Community 26 - "GSAP Vendor Internals E"
 Cohesion: 0.29
@@ -362,69 +392,65 @@ Nodes (7): Ab(), Bb(), cb(), Context(), fb(), Gw(), zb()
 Cohesion: 0.53
 Nodes (6): Db(), La(), Ma(), Na(), Qa(), z()
 
-### Community 33 - "e2e/package.json"
-Cohesion: 0.22
-Nodes (8): description, name, private, scripts, install:browsers, test, type, version
+### Community 33 - "drawings.js"
+Cohesion: 0.07
+Nodes (57): axisLetters(), buildDrawingSheets(), buildPageDescriptors(), CATEGORY_FILL, CATEGORY_LABEL, chooseScale(), computeModel(), dateLabel() (+49 more)
 
 ### Community 34 - "HITL & Competition Narrative"
 Cohesion: 0.40
 Nodes (5): Demo Script, Technical Proposal Outline, Human-in-the-Loop Approval Gate, Human-in-the-Loop Approvals, 3-Step Wizard
 
-### Community 35 - "ta"
-Cohesion: 0.05
-Nodes (10): em, Gl, jl, Ka, A(), C(), R(), ta (+2 more)
-
 ### Community 39 - "inference"
 Cohesion: 0.05
-Nodes (40): context, ADAPTER_PATH, API_TOKEN, HOST, MAX_NEW_TOKENS, MAX_PROMPT_TOKENS, MODEL_ID, MODEL_PATH (+32 more)
+Nodes (41): context, ADAPTER_PATH, API_TOKEN, HOST, IDLE_UNLOAD_SECONDS, MAX_NEW_TOKENS, MAX_PROMPT_TOKENS, MODEL_ID (+33 more)
 
 ### Community 40 - "icon"
-Cohesion: 0.12
-Nodes (56): mountOrchestrator(), metricChips(), refreshHistory(), renderError(), renderHistory(), renderResult(), setBusy(), stageCard() (+48 more)
+Cohesion: 0.10
+Nodes (64): animatePage(), api, bindProjectSwitcher(), emptyProjectCard(), pageHeader(), projectCard(), projectSwitcher(), renderNotFound() (+56 more)
 
 ### Community 41 - "retrieve.js"
-Cohesion: 0.08
-Nodes (35): normalizeText(), ANSWER_STOPWORDS, answerTokens(), assessAnswerable(), CATEGORY_PRIOR, citationFor(), clamp(), cleanFilters() (+27 more)
+Cohesion: 0.07
+Nodes (38): searchableText(), normalizeText(), ANSWER_STOPWORDS, answerTokens(), assessAnswerable(), CATEGORY_PRIOR, citationFor(), clamp() (+30 more)
 
 ### Community 42 - "knowledge.js"
-Cohesion: 0.09
-Nodes (29): arg(), argv, chat(), citationScore(), loadQuestions(), main(), numberOverlap(), OUT_OF_DOMAIN (+21 more)
+Cohesion: 0.11
+Nodes (20): arg(), argv, chat(), citationScore(), loadQuestions(), main(), numberOverlap(), OUT_OF_DOMAIN (+12 more)
 
-### Community 43 - "config.js"
-Cohesion: 0.06
-Nodes (22): args, failures, k, report, rows, started, stripCode, dirArgIndex (+14 more)
+### Community 43 - "build.js"
+Cohesion: 0.05
+Nodes (48): args, options, args, failures, k, report, rows, started (+40 more)
 
 ### Community 44 - "qs"
-Cohesion: 0.09
-Nodes (44): bindShellEvents(), closeDrawer(), closePopovers(), mountShell(), NAV_GROUPS, NavItem, navMarkup(), notifItem() (+36 more)
+Cohesion: 0.12
+Nodes (35): request(), avatarMarkup(), avatarSrc(), bindShellEvents(), closeDrawer(), closePopovers(), mountShell(), NAV_GROUPS (+27 more)
 
-### Community 45 - "build.js"
-Cohesion: 0.13
-Nodes (25): args, options, paths, buildKnowledgeIndex(), readAppPrices(), readJsonlFile(), sha256File(), CATEGORIES (+17 more)
+### Community 45 - "server.js"
+Cohesion: 0.07
+Nodes (29): backendRoot, config, here, repoRoot, openapi, fail(), logSystem(), requestLogger() (+21 more)
 
 ### Community 47 - "Nh"
 Cohesion: 0.06
 Nodes (10): dh, _h, jh, kh, Nh, qh, Wh(), Xh() (+2 more)
 
 ### Community 48 - "server.py"
-Cohesion: 0.09
-Nodes (14): background_load(), chat(), ChatMessage, ChatRequest, check_auth(), gpu_metrics(), health(), lifespan() (+6 more)
+Cohesion: 0.08
+Nodes (19): admin_unload(), background_load(), chat(), ChatMessage, ChatRequest, check_auth(), ensure_model_loaded(), gpu_metrics() (+11 more)
 
 ### Community 49 - "qsa"
-Cohesion: 0.18
-Nodes (23): animateCounters(), animateLanding(), animatePage(), cleanupAnimations(), counterTweens, flashElement(), gsap(), isMobileViewport() (+15 more)
+Cohesion: 0.09
+Nodes (39): animateCounters(), animateLanding(), animateLandingScene(), cleanupAnimations(), counterTweens, flashElement(), gsap(), isMobileViewport() (+31 more)
 
 ### Community 50 - "project-new.ts"
 Cohesion: 0.13
-Nodes (28): advance(), bindRoomRows(), bindWizard(), dominantQuality(), EMPTY_VALUES, EXAMPLE_PROMPTS, FIELD_STEP, generate() (+20 more)
+Nodes (27): advance(), bindRoomRows(), bindWizard(), dominantQuality(), EMPTY_VALUES, EXAMPLE_PROMPTS, FIELD_STEP, GROUP_LABEL (+19 more)
 
 ### Community 51 - "project.js"
 Cohesion: 0.09
 Nodes (47): args, lines, manifest, outPath, preprocessedPath, properties, result, sheets (+39 more)
 
-### Community 52 - "ui.ts"
-Cohesion: 0.12
-Nodes (29): AnalysisCancelledError, bindProjectPicker(), detailLink(), emptyProjectCard(), openApprovalDialog(), PageHeaderOptions, projectCard(), projectPicker() (+21 more)
+### Community 52 - "inference-cpu"
+Cohesion: 0.06
+Nodes (32): LLAMA_ARG_HOST, LLAMA_ARG_JINJA, LLAMA_ARG_N_PREDICT, LLAMA_ARG_PORT, external, name, interval, retries (+24 more)
 
 ### Community 53 - "knowledge-eval-project.mjs"
 Cohesion: 0.10
@@ -432,67 +458,63 @@ Nodes (15): args, byType, datasetPath, expectedFacts(), failures, k, normalizePr
 
 ### Community 54 - "db.js"
 Cohesion: 0.04
-Nodes (39): [argEmail, argPassword], db, email, existing, password, closeDb(), COLUMN_MIGRATIONS, initDb() (+31 more)
+Nodes (46): bcryptjs@^2.4.3, [argEmail, argPassword], db, email, existing, password, closeDb(), COLUMN_MIGRATIONS (+38 more)
 
 ### Community 55 - "three.d.ts"
-Cohesion: 0.04
-Nodes (22): three, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight, Euler (+14 more)
+Cohesion: 0.13
+Nodes (11): three, BoxGeometry, Euler, Group, LineBasicMaterialParameters, LineSegments, MeshBasicMaterialParameters, MeshLambertMaterialParameters (+3 more)
 
 ### Community 56 - "zl"
-Cohesion: 0.05
-Nodes (24): Ea(), Fl, li, Ma(), pi, qs, ra, ri (+16 more)
+Cohesion: 0.10
+Nodes (12): qs, ra, xa(), ya(), d(), f(), g(), u() (+4 more)
 
 ### Community 58 - "Kr"
 Cohesion: 0.06
-Nodes (6): fi(), gi(), Jr(), Kr, qn(), Yn()
+Nodes (6): gi(), jn(), Jr(), Kr, qn(), Yn()
 
 ### Community 59 - "Nr"
-Cohesion: 0.07
-Nodes (4): gm, np, Nr, uc
+Cohesion: 0.06
+Nodes (5): gm, np, Nr, sp, uc
 
 ### Community 60 - "lr"
 Cohesion: 0.07
 Nodes (5): am(), lr, rm, sm(), yr
-
-### Community 61 - "As"
-Cohesion: 0.07
-Nodes (6): As, ma, nu, pu, ru, td
 
 ### Community 64 - "cs"
 Cohesion: 0.06
 Nodes (9): bc, cs, ds, fs, gs, hs, ms, ps (+1 more)
 
 ### Community 66 - "project-detail.ts"
-Cohesion: 0.12
-Nodes (33): renderStep(), setBreadcrumb(), AGENT_LABEL, bindDocuments(), bindTab(), documentsTab(), enableTimeline(), EXTRACTION_LABEL (+25 more)
+Cohesion: 0.08
+Nodes (49): metricChips(), AGENT_LABEL, approvalRow(), renderList(), SPECIALIST_CARDS, SPECIALIST_PRESETS, AGENT_LABEL, agentRow() (+41 more)
 
 ### Community 67 - "ts"
-Cohesion: 0.07
-Nodes (9): cd, dd, fl, id, mh, Mh, rc, ts (+1 more)
+Cohesion: 0.06
+Nodes (7): fl, id, mh, Mh, od, rc, ts
 
-### Community 68 - "floorplan.ts"
-Cohesion: 0.10
-Nodes (17): api, CATEGORY_META, CATEGORY_ORDER, clamp(), DragState, findFreeSpot(), FloorState, round1() (+9 more)
+### Community 68 - "ThreeViewer"
+Cohesion: 0.05
+Nodes (38): FloorState, COLOR, drawBrick(), drawConcrete(), drawGlass(), drawGrass(), drawPaving(), drawPlaster() (+30 more)
 
 ### Community 69 - "e"
 Cohesion: 0.08
-Nodes (9): e, hd, n(), mp, Vd, c(), wd, xp (+1 more)
+Nodes (8): e, n(), mp, Vd, c(), wd, xp, zd
 
 ### Community 70 - ".parseObject"
 Cohesion: 0.07
-Nodes (7): ip, jd, lp, op, qd, rp, tc
+Nodes (8): ap, jd, $l, lp, op, qd, Rp(), tc
 
 ### Community 72 - "Yp"
 Cohesion: 0.08
 Nodes (3): constructor(), setValue(), Yp
 
 ### Community 73 - "inference-vulkan"
-Cohesion: 0.07
-Nodes (28): LLAMA_ARG_HOST, LLAMA_ARG_JINJA, LLAMA_ARG_N_PREDICT, LLAMA_ARG_PORT, external, name, interval, retries (+20 more)
+Cohesion: 0.06
+Nodes (32): LLAMA_ARG_HOST, LLAMA_ARG_JINJA, LLAMA_ARG_N_PREDICT, LLAMA_ARG_PORT, external, name, interval, retries (+24 more)
 
 ### Community 74 - "vs"
-Cohesion: 0.13
-Nodes (3): Ku, $u, vs
+Cohesion: 0.07
+Nodes (10): Ku, ma, nu, pu, p(), ru, td, $u (+2 more)
 
 ### Community 75 - "vu"
 Cohesion: 0.12
@@ -503,36 +525,40 @@ Cohesion: 0.13
 Nodes (8): Ai, Fa(), Ha(), Oa, qa(), Ri, Va(), za()
 
 ### Community 79 - ".constructor"
-Cohesion: 0.10
-Nodes (13): _d(), da(), r(), Id(), Ft(), Jt(), kt(), Qt() (+5 more)
+Cohesion: 0.16
+Nodes (8): Ft(), Jt(), kt(), Qt(), Xt(), Yt(), zt(), Li
 
 ### Community 80 - "gh"
-Cohesion: 0.11
-Nodes (5): es, gh, Gm, Tm, zm
+Cohesion: 0.12
+Nodes (4): au, gh, Gm, su
+
+### Community 81 - "eu"
+Cohesion: 0.12
+Nodes (3): eu, iu, xm
 
 ### Community 83 - "hh"
-Cohesion: 0.10
-Nodes (7): Am, bm, Bm, fm, hh, wm, xh
+Cohesion: 0.15
+Nodes (4): Am, dd, hh, wm
 
 ### Community 84 - "bd"
-Cohesion: 0.12
-Nodes (6): bd, ed(), md(), Md, pd(), rd
+Cohesion: 0.16
+Nodes (4): bd, ed(), pd(), rd
 
 ### Community 85 - "fp"
-Cohesion: 0.16
-Nodes (5): fp, Mi(), Nc, Nd, yi
+Cohesion: 0.22
+Nodes (3): fp, Nc, Nd
 
 ### Community 86 - "rab-export.js"
-Cohesion: 0.16
-Nodes (19): boldCurrency(), buildRabWorkbook(), currency(), header(), lineRows(), safeParse(), section(), STYLE (+11 more)
+Cohesion: 0.09
+Nodes (41): allocateRooms(), buildFloorPlans(), CATEGORY_KEYWORDS, categoryForRoom(), clamp(), format(), generateFloorPlan(), KEY_CATEGORY (+33 more)
 
 ### Community 87 - ".copy"
-Cohesion: 0.09
-Nodes (3): od, vc, xc()
+Cohesion: 0.12
+Nodes (4): cd, ud, vc, xc()
 
 ### Community 90 - "bi"
-Cohesion: 0.11
-Nodes (10): ai(), bi, ci(), ia, nc, oi(), ph, rh (+2 more)
+Cohesion: 0.10
+Nodes (12): ai(), bi, ci(), fi(), ia, ka(), nc, oi() (+4 more)
 
 ### Community 91 - "co"
 Cohesion: 0.17
@@ -540,7 +566,7 @@ Nodes (22): Ao(), bo(), co(), Do(), fo(), go(), ho(), jo() (+14 more)
 
 ### Community 92 - "bt"
 Cohesion: 0.09
-Nodes (15): ba(), Ga(), ii(), ja(), bt(), Rt(), ka(), kl() (+7 more)
+Nodes (15): ba(), Ea(), Ga(), ii(), ja(), bt(), Rt(), kl() (+7 more)
 
 ### Community 93 - "$n"
 Cohesion: 0.14
@@ -552,7 +578,7 @@ Nodes (18): AGENTS, agentTools(), budgetOptimizationAgent(), buildAgentUserPromp
 
 ### Community 95 - "specialists/index.js"
 Cohesion: 0.18
-Nodes (18): costEstimationInputSchema, housePlanningInputSchema, SPACE_BENCHMARKS, getSpecialist(), listSpecialists(), SPECIALISTS, buildNarrationFacts(), collectNumbers() (+10 more)
+Nodes (20): getSpecialist(), listSpecialists(), SPECIALISTS, FINDING_GUIDANCE, qualityAssuranceInputSchema, runQualityAssurance(), buildNarrationFacts(), collectNumbers() (+12 more)
 
 ### Community 97 - "queue.js"
 Cohesion: 0.17
@@ -567,108 +593,132 @@ Cohesion: 0.23
 Nodes (20): vl(), b(), D(), E(), f(), g(), I(), L() (+12 more)
 
 ### Community 101 - "mountFloorPlan"
-Cohesion: 0.30
-Nodes (17): mountFloorPlan(), activeFloor(), bindDrag(), dimensionMarkup(), errorMessage(), fitLabel(), load(), markDirty() (+9 more)
+Cohesion: 0.14
+Nodes (35): CATEGORY_META, CATEGORY_ORDER, clamp(), cssEscape(), DragState, findFreeSpot(), mountFloorPlan(), activeFloor() (+27 more)
 
-### Community 102 - "toast"
-Cohesion: 0.22
-Nodes (17): renderAdmin(), load(), schedule(), bindAccount(), bindPassword(), refreshRules(), satisfiesMix(), bindPasswordToggles() (+9 more)
-
-### Community 107 - "jn"
-Cohesion: 0.13
-Nodes (3): ad, jn(), om
+### Community 102 - "escapeHtml"
+Cohesion: 0.10
+Nodes (48): AnalysisCancelledError, bindProjectPicker(), detailLink(), openApprovalDialog(), renderStep(), PageHeaderOptions, projectPicker(), projectSummaryBar() (+40 more)
 
 ### Community 108 - "nl"
 Cohesion: 0.12
 Nodes (8): el(), il, Ko, A(), nl(), $o, ol(), Qo
 
 ### Community 109 - "inference"
-Cohesion: 0.12
-Nodes (16): container_name, devices, expose, group_add, image, ipc, mem_limit, networks (+8 more)
+Cohesion: 0.15
+Nodes (13): model-init, container_name, depends_on, device_cgroup_rules, entrypoint, group_add, image, networks (+5 more)
 
 ### Community 110 - "xd"
-Cohesion: 0.17
-Nodes (3): sd, xd, yd
+Cohesion: 0.11
+Nodes (5): ad, md(), sd, xd, yd
 
 ### Community 111 - "ml"
-Cohesion: 0.14
-Nodes (13): cl(), dl(), gl(), hl(), j(), q(), ll(), ml() (+5 more)
+Cohesion: 0.20
+Nodes (10): cl(), dl(), gl(), ll(), ml(), rl(), ul(), yl() (+2 more)
 
 ### Community 113 - "tahap2.test.js"
-Cohesion: 0.17
-Nodes (10): adm-zip@^0.6.1, createProject(), loginDemo(), PNG_1X1, pngBuffer, request(), runAnalysis(), uploadDir (+2 more)
+Cohesion: 0.11
+Nodes (21): adm-zip@^0.6.1, cleanText(), columnIndex(), decodePdfString(), decodeXml(), extractDocx(), extractFileContent(), extractPdf() (+13 more)
+
+### Community 115 - "ec"
+Cohesion: 0.12
+Nodes (4): ec, Mi(), Xn(), yi
 
 ### Community 118 - "ld"
-Cohesion: 0.18
+Cohesion: 0.19
 Nodes (3): fd(), gd(), ld
 
 ### Community 120 - "pipeline.js"
-Cohesion: 0.19
-Nodes (11): buildStageInput(), buildTakeoffProject(), detectStages(), ensureConversationTable(), INTENT_RULES, orchestratorInputSchema, PIPELINE, RUNNERS (+3 more)
+Cohesion: 0.14
+Nodes (19): documentSources(), buildStageInput(), buildTakeoffProject(), detectStages(), ensureConversationTable(), INTENT_RULES, orchestratorInputSchema, PIPELINE (+11 more)
 
 ### Community 121 - "prompt-to-form.js"
 Cohesion: 0.21
 Nodes (12): buildRooms(), detectType(), extraRoomsFromPrompt(), number(), PRIORITY_OPTIONS, promptToForm(), QUALITY_GROUPS, QUALITY_OPTIONS (+4 more)
 
-### Community 122 - "scripts"
+### Community 122 - "orchestrator.ts"
+Cohesion: 0.13
+Nodes (22): ApiError, mountOrchestrator(), refreshHistory(), renderError(), renderHistory(), renderResult(), setBusy(), stageCard() (+14 more)
+
+### Community 123 - "zl"
+Cohesion: 0.10
+Nodes (14): Fl, hl(), j(), q(), li, Ma(), pi, ri (+6 more)
+
+### Community 128 - "analysis-bar.ts"
+Cohesion: 0.23
+Nodes (18): ACTIVE_STATUSES, elapsedText(), ensureHost(), formatDuration(), host(), notifyAnalysisStarted(), parseServerTime(), progressOf() (+10 more)
+
+### Community 129 - "model-init"
 Cohesion: 0.17
-Nodes (12): scripts, admin:create, ai:eval, dev, knowledge:build, knowledge:eval, knowledge:eval:project, knowledge:model (+4 more)
-
-### Community 123 - "extract.js"
-Cohesion: 0.38
-Nodes (11): cleanText(), columnIndex(), decodePdfString(), decodeXml(), extractDocx(), extractFileContent(), extractPdf(), extractXlsx() (+3 more)
-
-### Community 128 - "construction/floors.js"
-Cohesion: 0.35
-Nodes (10): allocateRooms(), buildFloorPlans(), CATEGORY_KEYWORDS, categoryForRoom(), generateFloorPlan(), KEY_CATEGORY, layoutRooms(), ROOM_CATEGORIES (+2 more)
-
-### Community 129 - "docker-compose.yml"
-Cohesion: 0.18
-Nodes (10): name, name, name, networks, rumah-tumbuh, name, services, volumes (+2 more)
+Nodes (11): command, entrypoint, image, restart, volumes, name, networks, rumah-tumbuh (+3 more)
 
 ### Community 130 - "backend"
-Cohesion: 0.18
-Nodes (11): container_name, depends_on, env_file, expose, image, networks, restart, volumes (+3 more)
+Cohesion: 0.20
+Nodes (10): container_name, env_file, expose, image, networks, restart, volumes, path (+2 more)
 
 ### Community 131 - "environment"
 Cohesion: 0.18
 Nodes (11): environment, ADMIN_EMAILS, AI_API_KEY, AI_BASE_URL, AI_MODEL, DATABASE_PATH, KNOWLEDGE_DB_PATH, KNOWLEDGE_MODEL_DIR (+3 more)
 
-### Community 133 - "Hn"
-Cohesion: 0.18
-Nodes (5): as, Hn, nr, _p, ql
+### Community 132 - "ta"
+Cohesion: 0.14
+Nodes (3): $d, ta, wp
+
+### Community 133 - ".constructor"
+Cohesion: 0.09
+Nodes (12): as, da(), r(), Gl, Hn, Ka, nr, _p (+4 more)
 
 ### Community 134 - "nm"
 Cohesion: 0.24
 Nodes (4): Dm(), nm, a(), o()
 
-### Community 135 - "budget-optimization.js"
-Cohesion: 0.31
-Nodes (9): baselineDetailSchema, budgetOptimizationInputSchema, buildItems(), computeBudgetOptimization(), runBudgetOptimization(), scenarioSchema, topContributors(), findWorkByWbs() (+1 more)
+### Community 135 - "recover-gpu.sh"
+Cohesion: 0.36
+Nodes (14): as_root(), bus_failure(), container_exists(), container_running(), detect_gpu(), die(), health_ok(), log() (+6 more)
 
 ### Community 136 - "house-planning.js"
-Cohesion: 0.36
-Nodes (9): areaForRoom(), benchmarkFor(), computeHousePlanning(), defaultProgram(), GENERIC_ROOM, resolveProgram(), roomSchema, runHousePlanning() (+1 more)
+Cohesion: 0.29
+Nodes (10): areaForRoom(), benchmarkFor(), computeHousePlanning(), defaultProgram(), GENERIC_ROOM, housePlanningInputSchema, resolveProgram(), roomSchema (+2 more)
 
 ### Community 137 - "environment"
-Cohesion: 0.20
-Nodes (10): ADAPTER_PATH, API_TOKEN, HOST, MAX_NEW_TOKENS, MAX_PROMPT_TOKENS, MODEL_ID, MODEL_PATH, PYTORCH_HIP_ALLOC_CONF (+2 more)
+Cohesion: 0.29
+Nodes (7): LLAMA_ALIAS, LLAMA_CPU_THREADS, LLAMA_CTX_SIZE, LLAMA_LORA_PATH, LLAMA_MODEL_PATH, LLAMA_SLEEP_IDLE_SECONDS, environment
+
+### Community 139 - "xh"
+Cohesion: 0.27
+Nodes (3): bm, fm, xh
 
 ### Community 140 - ".parse"
 Cohesion: 0.25
 Nodes (5): s(), r(), i(), pp, si()
 
 ### Community 141 - "s"
-Cohesion: 0.36
-Nodes (7): s(), B(), H(), O(), P(), V(), z()
+Cohesion: 0.20
+Nodes (8): Gu, s(), B(), H(), O(), P(), V(), z()
 
 ### Community 142 - "ou"
-Cohesion: 0.22
-Nodes (3): ju, lu, ou
+Cohesion: 0.17
+Nodes (4): ju, lu, ou, Tm
+
+### Community 144 - "Sc"
+Cohesion: 0.11
+Nodes (3): em, na, Sc
 
 ### Community 146 - "healthcheck"
 Cohesion: 0.54
 Nodes (8): healthcheck, interval, retries, start_period, test, timeout, healthcheck, healthcheck
+
+### Community 153 - "Zu"
+Cohesion: 0.17
+Nodes (4): es, Mm, zm, Zu
+
+### Community 154 - "mu"
+Cohesion: 0.11
+Nodes (5): _d(), hd, Id(), mu, n
+
+### Community 156 - "volumes"
+Cohesion: 0.29
+Nodes (7): name, name, name, volumes, backend-data, backend-uploads, gasin-dah-models
 
 ### Community 163 - "Ph"
 Cohesion: 0.50
@@ -679,24 +729,24 @@ Cohesion: 0.67
 Nodes (3): Ib(), Jb(), Z()
 
 ## Knowledge Gaps
-- **34 isolated node(s):** `SRGBColorSpace`, `Definition of Done Checklist`, `Next Development Priorities`, `Secret & Security Rules`, `Main API Endpoints` (+29 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1516 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **71 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **38 isolated node(s):** `SRGBColorSpace`, `RepeatWrapping`, `ACESFilmicToneMapping`, `DoubleSide`, `BackSide` (+33 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1622 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **96 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ei` connect `ei` to `three.module.min.js`, `.premultiply`, `ti`, `.clone`, `.updateMatrix`, `.divideScalar`, `.copy`, `la`, `bi`, `Nr`, `bt`, `As`, `up`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
-- **What connects `SRGBColorSpace`, `Definition of Done Checklist`, `Next Development Priorities` to the rest of the system?**
-  _34 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `main.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.10810810810810811 - nodes in this community are weakly interconnected._
-- **Why does `Oa` connect `Oa` to `zl`, `bt`, `LLM Client`, `three.module.min.js`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+- **Why does `Ui` connect `Ui` to `.constructor`, `three.module.min.js`, `.parse`, `s`, `rp`, `wh`, `.constructor`, `jl`, `ti`, `Nh`, `As`, `Oi`, `vs`, `Oa`, `.constructor`, `gh`, `xr`, `nl`, `ml`, `cp`, `up`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **What connects `SRGBColorSpace`, `RepeatWrapping`, `ACESFilmicToneMapping` to the rest of the system?**
+  _38 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `types.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.036133694670280034 - nodes in this community are weakly interconnected._
-- **Why does `Ui` connect `Ui` to `three.module.min.js`, `.parse`, `s`, `wh`, `.constructor`, `ta`, `ti`, `Nh`, `Nr`, `As`, `Oi`, `.parseObject`, `vs`, `Oa`, `.constructor`, `gh`, `nl`, `ml`, `cp`, `up`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+  _Cohesion score 0.037658227848101265 - nodes in this community are weakly interconnected._
+- **Why does `Nr` connect `Nr` to `Ii`, `ta`, `.parseObject`, `three.module.min.js`, `xr`, `xh`, `.toJSON`, `ou`, `lm`, `gh`, `Sc`, `.copy`, `zl`, `xs`, `wh`, `bt`, `up`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Should `GSAP Core Runtime` be split into smaller, more focused modules?**
   _Cohesion score 0.07777777777777778 - nodes in this community are weakly interconnected._
+- **Why does `Oi` connect `Oi` to `.parseObject`, `ch`, `.isEmpty`, `three.module.min.js`?**
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
+- **Should `ApiError` be split into smaller, more focused modules?**
+  _Cohesion score 0.052922139729678276 - nodes in this community are weakly interconnected._

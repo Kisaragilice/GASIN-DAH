@@ -198,8 +198,8 @@ export const openapi = {
     '/api/projects/{id}/drawings': {
       get: {
         tags: ['Floors'],
-        summary: 'Gambar kerja skematik proyek (JSON)',
-        description: 'Denah tiap lantai, tampak depan/samping, potongan, jadwal volume dari RAB aktual, dan catatan. Bersifat skematik; tidak mengubah angka RAB.',
+        summary: 'Metadata gambar kerja skematik proyek (JSON)',
+        description: 'Daftar lembar (cover, denah tiap lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, jadwal volume dari RAB aktual, dan catatan) tanpa SVG/HTML. PDF diunduh lewat /drawings/export. Bersifat skematik; tidak mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: '{ project_id, project_name, generated_at, meta, sheets[] }' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
@@ -207,9 +207,10 @@ export const openapi = {
     '/api/projects/{id}/drawings/export': {
       get: {
         tags: ['Floors'],
-        summary: 'Export gambar kerja sebagai HTML siap cetak/PDF',
+        summary: 'Export gambar kerja langsung sebagai PDF vektor',
+        description: 'PDF A4 landscape bergaya gambar teknik (monokrom, kop gambar): cover & daftar gambar, denah tiap lantai dengan as/dimensi/daftar ruang, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap skematik, jadwal volume RAB aktual, dan catatan. Terpisah dari export Excel RAB; tidak mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
-        responses: { 200: { description: 'File HTML dengan SVG per lembar gambar' }, 404: { description: 'Proyek tidak ditemukan' } },
+        responses: { 200: { description: 'File .pdf (application/pdf)' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
     },
     '/api/projects/{id}/timeline': { get: { tags: ['Analysis'], summary: 'Timeline konstruksi', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } } },

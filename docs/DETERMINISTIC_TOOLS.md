@@ -83,13 +83,15 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
   `severity`), `formatEvidence()` untuk bukti terbaca di Excel (mis.
   `volume: 12; total: Rp1.000`), dan `summarizeIssueCodes()` untuk ringkasan
   per kode di UI/export.
-- `drawings.js` — generator gambar kerja skematik deterministik: cover
-  (identitas + ringkasan RAB aktual), denah SVG tiap lantai dari
-  `project_floors`, tampak depan/samping, potongan, jadwal volume, dan catatan
-  batas penggunaan. Diekspor sebagai HTML siap cetak lewat
-  `GET /api/projects/:id/drawings/export`, terpisah dari workbook Excel RAB.
-  Tidak menggambar detail struktur/arsitektur yang belum dihitung dan tidak
-  mengubah angka RAB.
+- `drawings.js` — generator gambar kerja teknis deterministik (monokrom,
+  A4 landscape) yang digambar langsung ke PDF vektor lewat `export/pdf.js`:
+  cover & daftar gambar, denah tiap lantai dari `project_floors` (as, dimensi,
+  daftar ruang), tampak depan/belakang/samping kiri/kanan, potongan A-A/B-B,
+  rencana atap skematik, jadwal volume dari baris RAB aktual (multi-halaman),
+  dan catatan/asumsi. Diekspor lewat
+  `GET /api/projects/:id/drawings/export` (`application/pdf`), terpisah dari
+  workbook Excel RAB. Tidak menggambar detail struktur/arsitektur yang belum
+  dihitung dan tidak mengubah angka RAB.
 
 ## Rumus per modul
 

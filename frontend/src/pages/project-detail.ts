@@ -269,7 +269,7 @@ function floorplanTab(): string {
       <div class="panel-head">
         <div><h2>Denah &amp; visualisasi bangunan</h2><p>Denah awal digenerate dari data proyek (lahan, lantai, daftar ruang). Kustomisasi tersimpan per proyek dan dipakai visualisasi 2D maupun 3D.</p></div>
         <div class="row-actions">
-          <button class="btn btn-secondary btn-sm" type="button" data-export-drawings>${icon('i-plan')} Gambar kerja (HTML)</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-export-drawings>${icon('i-plan')} Gambar kerja (PDF)</button>
         </div>
       </div>
       <div id="floorplan-host">${skeleton(3)}</div>
@@ -362,7 +362,7 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
           <span class="pill tone-${rabStatusTone(rabStatus)}">RAB: ${escapeHtml(RAB_STATUS_LABEL[rabStatus] || rabStatus)}</span>
           <span class="pill tone-${over ? 'danger' : 'success'}">${utilization !== null ? `${formatNumber(utilization, 1)}% dari anggaran` : 'Tanpa batas anggaran'}</span>
           <button class="btn btn-secondary btn-sm" type="button" data-export-rab>${icon('i-download')} Export Excel</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-export-drawings>${icon('i-plan')} Gambar kerja</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-export-drawings>${icon('i-plan')} Gambar kerja (PDF)</button>
         </div></div>
       <div class="rab-total"><strong>${money(total)}</strong><span class="muted">${rab.building_area
         ? `Luas bangunan ${formatNumber(Number(rab.building_area))} m² · ${formatNumber(Number(rab.takeoff?.floors) || 1)} lantai`
@@ -783,10 +783,10 @@ function bindTab(
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `Gambar-Kerja-${project.id}.html`;
+        link.download = `Gambar-Kerja-${project.id}.pdf`;
         link.click();
         URL.revokeObjectURL(url);
-        toast('Gambar kerja berhasil dibuat. Buka file HTML lalu cetak/simpan PDF.', 'success');
+        toast('Gambar kerja berhasil diunduh sebagai PDF.', 'success');
       } catch (error) {
         toast(error instanceof Error ? error.message : 'Gagal membuat gambar kerja.', 'error');
       } finally {

@@ -1,5 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import zlib from 'node:zlib';
 import AdmZip from 'adm-zip';
 
 process.env.NODE_ENV = 'test';
@@ -197,21 +198,41 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.ok(findingRows.length > 0);
   assert.ok(findingRows.every((s) => !s.trim().startsWith('{')), 'bukti temuan bukan JSON mentah');
 
-  // Poin 2: gambar kerja terpisah (JSON + HTML siap cetak).
+  // Poin 2: gambar kerja terpisah (metadata JSON + PDF vektor langsung).
   const drawings = await request(`/api/projects/${project.id}/drawings`);
   assert.equal(drawings.status, 200);
   const ids = drawings.body.data.sheets.map((sheet) => sheet.id);
   assert.ok(ids.includes('cover'));
   assert.ok(ids.includes('denah-lantai-1'));
   assert.ok(ids.includes('tampak-depan'));
-  assert.ok(ids.includes('potongan'));
+  assert.ok(ids.includes('tampak-belakang'));
+  assert.ok(ids.includes('potongan-aa'));
+  assert.ok(ids.includes('potongan-bb'));
   assert.ok(ids.includes('jadwal-volume'));
+  assert.equal(drawings.body.data.meta.schematic, true);
+  assert.ok(drawings.body.data.sheets.every((sheet) => !('svg' in sheet)));
 
-  const drawingHtml = await request(`/api/projects/${project.id}/drawings/export`);
-  assert.equal(drawingHtml.status, 200);
-  assert.match(drawingHtml.headers.get('content-type') || '', /text\/html/);
-  const html = drawingHtml.buffer.toString('utf8');
-  assert.match(html, /<svg/);
-  assert.match(html, /DENAH LANTAI 1/);
-  assert.match(html, /Gambar Kerja/);
+  const drawingPdf = await request(`/api/projects/${project.id}/drawings/export`);
+  assert.equal(drawingPdf.status, 200);
+  assert.match(drawingPdf.headers.get('content-type') || '', /application\/pdf/);
+  assert.match(drawingPdf.headers.get('content-disposition') || '', /\.pdf"/);
+  assert.equal(drawingPdf.buffer.subarray(0, 5).toString('latin1'), '%PDF-');
+  assert.ok(drawingPdf.buffer.length > 8000, 'PDF gambar kerja harus berisi beberapa lembar');
+  // Baca isi content stream (terkompresi zlib) untuk memastikan gambar kerja
+  // benar-benar digambar sebagai vektor PDF, bukan HTML.
+  const raw = drawingPdf.buffer.toString('latin1');
+  const streams = [...raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)]
+    .map((match) => Buffer.from(match[1], 'latin1'))
+    .filter((chunk) => chunk.length > 2);
+  let content = '';
+  for (const chunk of streams) {
+    try { content += zlib.inflateSync(chunk).toString('latin1'); } catch { /* bukan stream zlib */ }
+  }
+  assert.match(content, /GAMBAR KERJA/);
+  assert.match(content, /DENAH LANTAI 1/);
+  assert.match(content, /TAMPAK DEPAN/);
+  assert.match(content, /POTONGAN A - A/);
+  assert.match(content, /JADWAL VOLUME PEKERJAAN/);
+  assert.match(content, /DAFTAR RUANG/);
+  assert.doesNotMatch(content, /<svg|<!doctype html/i);
 });

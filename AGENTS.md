@@ -922,6 +922,8 @@ tidak memanggil LLM asli.
      catatan) diekspor sebagai HTML siap cetak lewat
      `GET /api/projects/:id/drawings` dan `/drawings/export`, terpisah dari
      export RAB; tombol "Gambar kerja" di tab RAB dan Denah. Bersifat skematik.
+     (**Diperbarui 23 Des 2026:** export kini langsung PDF vektor profesional;
+     lihat iterasi di bawah.)
   3. *Approval kontekstual*: judul/deskripsi/opsi per jenis menyebut kondisi
      aktual (selisih anggaran, temuan kritis, kelengkapan baris), temuan QA
      hanya di langkah kualitas, kolom catatan keputusan; approval pending
@@ -957,6 +959,20 @@ tidak memanggil LLM asli.
   `npm run check` lulus; dokumentasi README, API_REFERENCE, DETERMINISTIC_TOOLS,
   HUMAN_IN_THE_LOOP, openapi, dan AGENTS.md diperbarui.
 
+- **Iterasi 23 Des 2026 — gambar kerja profesional langsung PDF**:
+  `construction/drawings.js` didesain ulang mengikuti gaya gambar teknik
+  referensi (`DED.pdf`, monokrom, A4 landscape) dan digambar langsung ke PDF
+  vektor oleh penulis mandiri `backend/src/export/pdf.js` (tanpa dependensi
+  baru: Helvetica standar, garis/arsiran/teks, kompresi zlib). Isi: cover &
+  daftar gambar, denah tiap lantai (as denah, rantai dimensi, daftar ruang),
+  tampak depan/belakang/samping kiri/kanan, potongan A-A/B-B, rencana atap
+  skematik, jadwal volume RAB multi-halaman, dan catatan/asumsi; kop gambar di
+  kanan dengan kode lembar, skala, halaman, catatan, tanda tangan, dan revisi.
+  `GET /api/projects/:id/drawings/export` mengembalikan `application/pdf`
+  (bukan HTML/SVG); `/drawings` tetap metadata JSON tanpa SVG. Tombol UI
+  menjadi "Gambar kerja (PDF)" dan mengunduh `.pdf`. Tetap terpisah dari
+  export Excel RAB, skematik, dan tidak mengubah angka RAB.
+
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:
@@ -972,7 +988,8 @@ Urutan yang disarankan:
    (`runCalculation`) dan `RagChatService` Fase 2. WAJIB: agen tidak boleh
    menghitung sendiri, hanya memanggil tool dan menjelaskan hasil; angka untuk
    perhitungan dari `/api/tools/calculations`, bukan teks LLM.
-4. **Ekspor PDF** RAB/denah/laporan QA untuk kebutuhan demo dan pengguna.
+4. **Ekspor PDF** RAB/laporan QA untuk kebutuhan demo dan pengguna (gambar
+   kerja sudah langsung PDF sejak 23 Des 2026).
 4. **Harga material nyata** per kota + riwayat harga; ganti katalog seed.
 5. **Test end-to-end** (Playwright) di repo untuk login → wizard → analisis →
    approval → dokumen.

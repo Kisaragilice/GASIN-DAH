@@ -273,7 +273,7 @@ export const api = {
     }
     return response.blob();
   },
-  /** Gambar kerja skematik (HTML siap cetak) — terpisah dari export RAB. */
+  /** Gambar kerja teknis langsung PDF — terpisah dari export RAB. */
   downloadDrawings: async (projectId: number): Promise<Blob> => {
     const token = getToken();
     const response = await fetch(`${API_BASE}/projects/${projectId}/drawings/export`, {

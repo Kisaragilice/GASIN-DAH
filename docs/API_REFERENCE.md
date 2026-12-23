@@ -121,8 +121,8 @@ yang juga dicatat di log JSON backend.
 | POST | `/api/projects/:id/budget/estimate` | Estimasi RAB langsung |
 | POST | `/api/projects/:id/budget/optimization` | Saran penghematan + ROI |
 | GET | `/api/projects/:id/rab/export?analysis_id=` | Export RAB aktual ke Excel (sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, Validasi & Riwayat, Timeline, Denah) |
-| GET | `/api/projects/:id/drawings` | Gambar kerja skematik (JSON `sheets[]`: cover, denah per lantai, tampak depan/samping, potongan, jadwal volume, catatan) |
-| GET | `/api/projects/:id/drawings/export` | Gambar kerja terpisah sebagai HTML siap cetak/PDF (terpisah dari export RAB) |
+| GET | `/api/projects/:id/drawings` | Metadata gambar kerja skematik (JSON `sheets[]`: cover, denah per lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, jadwal volume, catatan) |
+| GET | `/api/projects/:id/drawings/export` | Gambar kerja terpisah sebagai **PDF vektor** A4 landscape (kop gambar, denah, tampak, potongan, atap, jadwal volume, catatan; terpisah dari export RAB) |
 
 Sheet **Temuan** memuat kode, arti kode, penjelasan, risiko, rekomendasi,
 tindakan pengguna, solusi, dan bukti dalam teks terbaca (bukan JSON mentah).
