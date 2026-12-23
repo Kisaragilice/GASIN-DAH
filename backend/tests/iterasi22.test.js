@@ -208,7 +208,10 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.ok(ids.includes('tampak-belakang'));
   assert.ok(ids.includes('potongan-aa'));
   assert.ok(ids.includes('potongan-bb'));
+  assert.ok(ids.includes('perhitungan-volume'));
   assert.ok(ids.includes('jadwal-volume'));
+  const volumeSheet = drawings.body.data.sheets.find((sheet) => sheet.id === 'perhitungan-volume');
+  assert.match(volumeSheet.description, /asal|rumus|volume/i);
   assert.equal(drawings.body.data.meta.schematic, true);
   assert.ok(drawings.body.data.sheets.every((sheet) => !('svg' in sheet)));
 
@@ -232,6 +235,12 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.match(content, /DENAH LANTAI 1/);
   assert.match(content, /TAMPAK DEPAN/);
   assert.match(content, /POTONGAN A - A/);
+  assert.match(content, /PERHITUNGAN VOLUME PEKERJAAN/);
+  assert.match(content, /ASAL \/ DASAR VOLUME/);
+  assert.match(content, /RUMUS VOLUME/);
+  assert.match(content, /volume = luas tanah/);
+  assert.match(content, /VOLUME ATAP TERHITUNG/);
+  assert.match(content, /LUAS DINDING/);
   assert.match(content, /JADWAL VOLUME PEKERJAAN/);
   assert.match(content, /DAFTAR RUANG/);
   assert.doesNotMatch(content, /<svg|<!doctype html/i);

@@ -355,10 +355,14 @@ function drawCover(ctx, frame, model, descriptors) {
   y += 8;
   ctx.line(leftX, y, leftX + leftW, y, { width: 0.6 });
   y += 6;
+  const wallLine = model.volumeByWbs?.get('1.5.1');
+  const roofLine = model.volumeByWbs?.get('1.8.1');
   const summary = [
     ['Total RAB', idr(meta.total_estimate)],
     ['Jumlah baris pekerjaan', rab.lines?.length ?? '—'],
     ['Lengkap / parsial / belum', `${rab.counts?.complete ?? '—'} / ${rab.counts?.partial ?? '—'} / ${rab.counts?.unavailable ?? '—'}`],
+    ['Volume take-off', `${meta.volume_basis_count ?? 0} / ${rab.lines?.length ?? 0} baris berdasar take-off`],
+    ['Luas dinding / atap', `${lineVolumeText(wallLine)} / ${lineVolumeText(roofLine)}`],
     ['Status validasi RAB', rab.validation?.status || rab.status || 'belum divalidasi'],
     ['Analisis terakhir', analysis ? `#${analysis.id} · ${dateLabel(analysis.completed_at || analysis.created_at)}` : 'belum ada'],
   ];
@@ -434,7 +438,7 @@ function drawFloorPlan(ctx, frame, model, floor, index) {
     return;
   }
 
-  const bounds = { x1: 74, x2: 610, y1: 120, y2: 376 };
+  const bounds = { x1: 74, x2: 610, y1: 118, y2: 346 };
   const maxW = bounds.x2 - bounds.x1;
   const maxH = bounds.y2 - bounds.y1;
   const scale = chooseScale({ spanWidth: width, spanHeight: depth, maxWidth: maxW, maxHeight: maxH });
@@ -444,13 +448,14 @@ function drawFloorPlan(ctx, frame, model, floor, index) {
   const ox = bounds.x1 + (maxW - planW) / 2;
   const oy = bounds.y1 + (maxH - planD) / 2;
 
+  const floorAreaForSubtitle = width * depth;
   drawSheet(ctx, {
     ...frame,
     title: floorLabel,
     subtitle: `Skematik ${width && depth ? `${fmt(width)} × ${fmt(depth)} m` : ''} · lantai ${floor?.floor_index ?? 1}${floor?.is_custom ? ' · kustom' : ''}`,
     scale: `1 : ${scale}`,
   });
-  drawAreaHeading(ctx, floorLabel, `${project?.name || ''} · tapak ${fmt(width)} × ${fmt(depth)} m`);
+  drawAreaHeading(ctx, floorLabel, `${project?.name || ''} · tapak ${fmt(width)} × ${fmt(depth)} m · luas ${fmt(floorAreaForSubtitle, 2)} m²`);
 
   // As denah dari batas ruang aktual
   const xs = uniqueSorted([0, ...rooms.flatMap((room) => [Number(room.x) || 0, (Number(room.x) || 0) + (Number(room.width) || 0)]), width]);
@@ -533,6 +538,16 @@ function drawFloorPlan(ctx, frame, model, floor, index) {
   // Utilitas gambar
   drawScaleBar(ctx, 48, 62, scale);
   drawNorthArrow(ctx, 622, 62, 10);
+
+  // Volume terhitung yang terkait dengan denah (dari baris RAB aktual).
+  const floorArea = Number(floor?.width_m) * Number(floor?.depth_m) || 0;
+  drawVolumeStrip(ctx, 386, [
+    { label: 'LUAS LANTAI (DENAH)', value: floorArea ? `${fmt(floorArea, 2)} m²` : '—' },
+    { label: 'LUAS DINDING (RAB)', value: lineVolumeText(model.volumeByWbs?.get('1.5.1')) },
+    { label: 'KERAMIK LANTAI', value: lineVolumeText(model.volumeByWbs?.get('1.7.1')) },
+    { label: 'RANGKA PLAFON', value: lineVolumeText(model.volumeByWbs?.get('1.9.1')) },
+    { label: 'CAT DINDING', value: lineVolumeText(model.volumeByWbs?.get('1.13.1')) },
+  ]);
 
   // Tabel daftar ruang (judul 14 + header 15 + baris)
   const tableTop = 418;
@@ -651,7 +666,7 @@ function drawElevation(ctx, frame, model, floors, view) {
   };
   const title = titleMap[view];
 
-  const bounds = { x1: 108, x2: 598, y1: 74, y2: 486 };
+  const bounds = { x1: 108, x2: 598, y1: 74, y2: 462 };
   const maxW = bounds.x2 - bounds.x1;
   const maxH = bounds.y2 - bounds.y1;
   const scale = chooseScale({
@@ -763,6 +778,12 @@ function drawElevation(ctx, frame, model, floors, view) {
     if (y2 - y1 > 8) drawDimensionVertical(ctx, ox - 18, y2, y1, fmt(level - levels[idx], 2));
   });
 
+  drawVolumeStrip(ctx, 504, [
+    { label: 'LUAS DINDING', value: lineVolumeText(model.volumeByWbs?.get('1.5.1')) },
+    { label: 'CAT INTERIOR', value: lineVolumeText(model.volumeByWbs?.get('1.13.1')) },
+    { label: 'CAT EKSTERIOR', value: lineVolumeText(model.volumeByWbs?.get('1.13.2')) },
+    { label: 'KUSEN PINTU', value: lineVolumeText(model.volumeByWbs?.get('1.10.1')) },
+  ]);
   ctx.text('Bukaan (pintu/jendela) dan bentuk atap adalah skematik, bukan gambar arsitek.', DRAW.x + 4, DRAW.y + DRAW.h - 6, {
     size: 5.6, gray: 0.35,
   });
@@ -918,6 +939,13 @@ function drawSection(ctx, frame, model, floors, axis) {
     if (y2 - y1 > 8) drawDimensionVertical(ctx, dimX, y2, y1, fmt(level - levels[idx], 2));
   });
 
+  drawVolumeStrip(ctx, 500, [
+    { label: 'GALIAN PONDASI', value: lineVolumeText(model.volumeByWbs?.get('1.2.1')) },
+    { label: 'BETON KOLOM', value: lineVolumeText(model.volumeByWbs?.get('1.4.6')) },
+    { label: 'BETON BALOK', value: lineVolumeText(model.volumeByWbs?.get('1.4.9')) },
+    { label: 'BETON PLAT', value: lineVolumeText(model.volumeByWbs?.get('1.4.10')) },
+    { label: 'RING BALOK', value: lineVolumeText(model.volumeByWbs?.get('1.6.3')) },
+  ]);
   ctx.text('Potongan dan pondasi bersifat skematik; detail struktur harus dihitung engineer.', DRAW.x + 4, DRAW.y + DRAW.h - 6, {
     size: 5.6, gray: 0.35,
   });
@@ -996,8 +1024,8 @@ function drawRoofPlan(ctx, frame, model, floors) {
   drawNorthArrow(ctx, 624, 66, 10);
 
   // Keterangan
-  const noteY = 448;
-  ctx.rect(74, noteY, 520, 68, { stroke: 0.35, width: 0.45, fill: 0.985 });
+  const noteY = 444;
+  ctx.rect(74, noteY, 520, 78, { stroke: 0.35, width: 0.45, fill: 0.985 });
   ctx.text('KETERANGAN', 84, noteY + 14, { size: 7, font: 'bold' });
   ctx.paragraph(
     'Rencana atap digambar dari tapak bangunan dan bentuk kemiringan tipikal. Data proyek tidak memuat desain rangka atap, '
@@ -1007,10 +1035,147 @@ function drawRoofPlan(ctx, frame, model, floors) {
     500,
     { size: 6.3, lineHeight: 8.4, gray: 0.2 },
   );
+  const roofCover = model.volumeByWbs?.get('1.8.1');
+  const roofRidge = model.volumeByWbs?.get('1.8.3');
+  ctx.line(84, noteY + 62, 584, noteY + 62, { width: 0.3, gray: 0.6 });
+  ctx.text(
+    `VOLUME ATAP TERHITUNG (RAB AKTUAL): penutup/rangka ${lineVolumeText(roofCover)} · nok ${lineVolumeText(roofRidge)}`,
+    84,
+    noteY + 72,
+    { size: 6, font: 'bold', gray: 0.15 },
+  );
   drawBottomTitle(ctx, title, scale);
 }
 
 /* ------------------------------ Schedule ------------------------------ */
+
+function lineVolumeText(line) {
+  if (!line || line.volume === null || line.volume === undefined) return '—';
+  const value = Number(line.volume);
+  if (!Number.isFinite(value)) return '—';
+  return `${fmt(value, 2)} ${line.unit || ''}`.trim();
+}
+
+function drawVolumeStrip(ctx, y, items, { height = 24 } = {}) {
+  const x = DRAW.x + 2;
+  const totalW = DRAW.w - 4;
+  if (!items.length) return;
+  const cellW = totalW / items.length;
+  ctx.rect(x, y, totalW, height, { fill: 0.99, stroke: 0.3, width: 0.4 });
+  items.forEach((item, index) => {
+    const cx = x + index * cellW;
+    if (index > 0) ctx.line(cx, y, cx, y + height, { width: 0.25, gray: 0.55 });
+    ctx.text(ctx.truncate(String(item.label), cellW - 6, 4.9, 'bold'), cx + 4, y + 8.2, {
+      size: 4.9, font: 'bold', gray: 0.4,
+    });
+    ctx.text(ctx.truncate(String(item.value), cellW - 6, 7.2, 'bold'), cx + 4, y + 19, {
+      size: 7.2, font: 'bold', gray: 0.05,
+    });
+  });
+}
+
+/** Halaman "Perhitungan Volume Pekerjaan": setiap baris RAB + asal & rumus. */
+const VOLUME_COLUMNS = [
+  { key: 'no', label: 'NO', w: 18, align: 'center' },
+  { key: 'wbs', label: 'KODE WBS', w: 44 },
+  { key: 'name', label: 'URAIAN PEKERJAAN', w: 142 },
+  { key: 'volume', label: 'VOLUME', w: 40, align: 'right' },
+  { key: 'unit', label: 'SAT', w: 26, align: 'center' },
+  { key: 'basis', label: 'ASAL / DASAR VOLUME', w: 190 },
+  { key: 'formula', label: 'RUMUS VOLUME', w: 148 },
+];
+
+function drawVolumeCalculationPage(ctx, frame, model, rows, part, totalParts, startIndex) {
+  drawSheet(ctx, {
+    ...frame,
+    title: frame.title || 'PERHITUNGAN VOLUME PEKERJAAN',
+    subtitle: `Bagian ${part} dari ${totalParts} · asal & rumus volume`,
+    scale: '—',
+  });
+  const rab = model.analysis?.rab_estimate || {};
+  const takeoff = rab.takeoff || {};
+  drawAreaHeading(
+    ctx,
+    'PERHITUNGAN VOLUME PEKERJAAN',
+    `Bagian ${part} dari ${totalParts} · ${rab.lines?.length ?? 0} baris RAB · skala take-off ${fmt(takeoff.scale_vs_reference, 3)}x`,
+  );
+
+  const x = DRAW.x + 2;
+  const yStart = DRAW.y + 26;
+  const widths = VOLUME_COLUMNS.map((col) => col.w);
+  const totalW = widths.reduce((sum, w) => sum + w, 0);
+  const headerH = 18;
+  const rowH = 18;
+  const maxBottom = DRAW.y + DRAW.h - 16;
+
+  let y = yStart;
+  ctx.rect(x, y, totalW, headerH, { fill: 0.12, stroke: 0, width: 0.4 });
+  let cx = x;
+  VOLUME_COLUMNS.forEach((col, index) => {
+    const align = col.align || 'left';
+    const tx = align === 'right'
+      ? cx + widths[index] - 3
+      : (align === 'center' ? cx + widths[index] / 2 : cx + 3);
+    const lines = ctx.wrapLines(col.label, widths[index] - 4, 5, 'bold').slice(0, 2);
+    lines.forEach((line, lineIndex) => {
+      ctx.text(line, tx, y + 8 + lineIndex * 6, {
+        size: 5, font: 'bold', align, gray: 1,
+      });
+    });
+    cx += widths[index];
+  });
+  y += headerH;
+
+  rows.forEach((row, rowIndex) => {
+    if (rowIndex % 2 === 1) ctx.rect(x, y, totalW, rowH, { fill: 0.97 });
+    const unavailable = row.status === 'unavailable' || row.volume === null || row.volume === undefined;
+    const values = {
+      no: String(startIndex + rowIndex + 1),
+      wbs: row.wbs_code || '—',
+      name: row.name || '—',
+      volume: unavailable ? '—' : fmt(row.volume, 2),
+      unit: row.unit || '—',
+      basis: row.volume_basis || (unavailable ? 'belum dapat dihitung' : '—'),
+      formula: row.volume_formula || (unavailable ? '—' : '—'),
+    };
+    let colX = x;
+    VOLUME_COLUMNS.forEach((col, index) => {
+      const align = col.align || 'left';
+      const colW = widths[index];
+      const tx = align === 'right'
+        ? colX + colW - 3
+        : (align === 'center' ? colX + colW / 2 : colX + 3);
+      if (col.key === 'name' || col.key === 'basis' || col.key === 'formula') {
+        const font = col.key === 'volume' ? 'bold' : 'regular';
+        const lines = ctx.wrapLines(String(values[col.key] ?? '—'), colW - 4, 5.2, font).slice(0, 2);
+        lines.forEach((line, lineIndex) => {
+          ctx.text(ctx.truncate(line, colW - 4, 5.2, font), tx, y + 7.5 + lineIndex * 6.2, {
+            size: 5.2, align, font,
+          });
+        });
+      } else {
+        const font = col.key === 'volume' ? 'bold' : 'regular';
+        ctx.text(ctx.truncate(String(values[col.key] ?? '—'), colW - 4, 5.7, font), tx, y + rowH - 5.2, {
+          size: 5.7, align, font,
+        });
+      }
+      colX += colW;
+    });
+    ctx.line(x, y + rowH, x + totalW, y + rowH, { width: 0.22, gray: 0.55 });
+    y += rowH;
+  });
+  ctx.rect(x, yStart, totalW, y - yStart, { stroke: 0.15, width: 0.5 });
+  for (let index = 1; index < widths.length; index += 1) {
+    const lx = x + widths.slice(0, index).reduce((sum, w) => sum + w, 0);
+    ctx.line(lx, yStart + headerH, lx, y, { width: 0.2, gray: 0.6 });
+  }
+  if (y + 13 <= maxBottom) {
+    ctx.text(
+      'Volume berasal dari take-off data proyek (atau rasio referensi yang dinyatakan terbuka); angka sama dengan baris RAB aktual.',
+      x, y + 12, { size: 5.5, gray: 0.35 },
+    );
+  }
+}
 
 const SCHEDULE_COLUMNS = [
   { key: 'no', label: 'NO', w: 22, align: 'center' },
@@ -1151,6 +1316,7 @@ function drawNotesPage(ctx, frame, model) {
 
   const notes = [
     'Gambar kerja dihasilkan otomatis dari data proyek, denah 2D tersimpan, dan baris RAB hasil perhitungan deterministik.',
+    'Volume pekerjaan yang digambar mengikuti baris RAB aktual; lembar Perhitungan Volume memuat asal (basis) dan rumus setiap volume.',
     'Gambar bersifat SKEMATIK: tidak memuat detail struktur, tulangan, kusen, sanitasi, listrik, MEP, atau dimensi arsitek yang belum dihitung.',
     'Sebelum dipakai membangun, gambar wajib diperiksa, dilengkapi, dan ditandatangani arsitek/engineer berwenang.',
     meta.note,
@@ -1207,7 +1373,7 @@ function drawNotesPage(ctx, frame, model) {
 
   // Sumber data & status di bagian bawah
   const boxY = Math.max(y, ry) + 10;
-  const boxH = Math.min(112, 526 - boxY);
+  const boxH = Math.min(128, 526 - boxY);
   if (boxH > 55) {
     ctx.rect(leftX, boxY, DRAW.w - 12, boxH, { stroke: 0.35, width: 0.45, fill: 0.985 });
     ctx.text('SUMBER DATA & STATUS DOKUMEN', leftX + 8, boxY + 13, { size: 7, font: 'bold' });
@@ -1215,6 +1381,7 @@ function drawNotesPage(ctx, frame, model) {
       ['Proyek', project?.name || '—'],
       ['Analisis', analysis ? `#${analysis.id} · ${dateLabel(analysis.completed_at || analysis.created_at)}` : 'belum ada'],
       ['Total RAB aktual', idr(meta.total_estimate)],
+      ['Volume take-off', `${meta.volume_basis_count ?? 0} dari ${rab.lines?.length ?? 0} baris RAB memuat asal & rumus volume`],
       ['Kelengkapan baris', `${rab.counts?.complete ?? '—'} lengkap · ${rab.counts?.partial ?? '—'} parsial · ${rab.counts?.unavailable ?? '—'} belum dapat dihitung`],
       ['Status dokumen', 'SKEMATIK — wajib verifikasi arsitek/engineer'],
     ];
@@ -1222,8 +1389,8 @@ function drawNotesPage(ctx, frame, model) {
       const rowY = boxY + 27 + index * 14;
       if (rowY + 6 > boxY + boxH) return;
       ctx.text(key, leftX + 10, rowY, { size: 6.3, gray: 0.3 });
-      ctx.text(ctx.truncate(String(value), DRAW.w - 194, 6.5, index === 4 ? 'bold' : 'regular'), leftX + 112, rowY, {
-        size: 6.5, font: index === 4 ? 'bold' : 'regular',
+      ctx.text(ctx.truncate(String(value), DRAW.w - 194, 6.5, index === rows.length - 1 ? 'bold' : 'regular'), leftX + 112, rowY, {
+        size: 6.5, font: index === rows.length - 1 ? 'bold' : 'regular',
       });
       ctx.line(leftX + 6, rowY + 4.5, leftX + DRAW.w - 18, rowY + 4.5, { width: 0.2, gray: 0.65 });
     });
@@ -1256,11 +1423,18 @@ function computeModel({
       : null);
   const floorsCount = resolvedFloors.length || Number(project?.building_requirements?.floors) || 1;
   const ceiling = Number(resolvedFloors[0]?.ceiling_height_m) || Number(project?.building_requirements?.ceiling_height_m) || 3;
+  const volumeLines = Array.isArray(rab.lines) ? rab.lines : [];
+  const volumeByWbs = new Map();
+  for (const line of volumeLines) {
+    if (line?.wbs_code && !volumeByWbs.has(line.wbs_code)) volumeByWbs.set(line.wbs_code, line);
+  }
+  const volumeBasisCount = volumeLines.filter((line) => line?.volume_basis).length;
 
   return {
     project,
     analysis,
     floors: resolvedFloors,
+    volumeByWbs,
     meta: {
       land_area: landArea,
       building_area: buildingArea,
@@ -1269,6 +1443,8 @@ function computeModel({
       ceiling_height: ceiling,
       total_estimate: rab.total_estimate ?? rab.grand_total ?? null,
       volume_source: rab.volume_source || null,
+      volume_lines: volumeLines.length,
+      volume_basis_count: volumeBasisCount,
       generated_at: generatedAt,
       schematic: true,
       note: 'Gambar kerja skematik dari hasil perhitungan; wajib diverifikasi arsitek/engineer sebelum dipakai membangun.',
@@ -1301,6 +1477,12 @@ function sheetMetadata(model) {
       ['rencana-atap', 'Rencana atap', 'Rencana atap skematik dari tapak bangunan.'],
     ].forEach(([id, title, description]) => sheets.push({ id, type: id.split('-')[0], title, description }));
   }
+  sheets.push({
+    id: 'perhitungan-volume',
+    type: 'table',
+    title: 'Perhitungan volume pekerjaan',
+    description: 'Volume setiap baris RAB aktual beserta asal (basis) dan rumus volume take-off proyek.',
+  });
   sheets.push({
     id: 'jadwal-volume',
     type: 'table',
@@ -1355,6 +1537,25 @@ function buildPageDescriptors(model) {
   }
 
   const { rows, total } = scheduleRows(analysis);
+  const maxVolumeRows = 24;
+  const volumeChunkCount = Math.max(1, Math.ceil(rows.length / maxVolumeRows));
+  for (let part = 1; part <= volumeChunkCount; part += 1) {
+    const startIndex = (part - 1) * maxVolumeRows;
+    const slice = rows.slice(startIndex, part * maxVolumeRows);
+    descriptors.push({
+      kind: 'volume',
+      rows: slice,
+      part,
+      totalParts: volumeChunkCount,
+      startIndex,
+      title: volumeChunkCount > 1
+        ? `Perhitungan volume pekerjaan (${part}/${volumeChunkCount})`
+        : 'Perhitungan volume pekerjaan',
+      subtitle: `Bagian ${part} dari ${volumeChunkCount} · asal & rumus volume`,
+      scale: '—',
+    });
+  }
+
   const maxRows = 31;
   const chunkCount = Math.max(1, Math.ceil(rows.length / maxRows));
   for (let part = 1; part <= chunkCount; part += 1) {
@@ -1411,6 +1612,8 @@ export function renderDrawingsPdf(input) {
         drawSection(ctx, frame, model, model.floors, desc.view);
       } else if (desc.kind === 'roof') {
         drawRoofPlan(ctx, frame, model, model.floors);
+      } else if (desc.kind === 'volume') {
+        drawVolumeCalculationPage(ctx, frame, model, desc.rows, desc.part, desc.totalParts, desc.startIndex);
       } else if (desc.kind === 'schedule') {
         drawSchedulePage(ctx, frame, model, desc.rows, desc.part, desc.totalParts, desc.isLast, desc.total);
       } else {

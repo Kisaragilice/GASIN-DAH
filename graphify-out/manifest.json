@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "backend/src/docs/openapi.js": {
-    "mtime": 1798001722.3031611,
-    "seen": 1798001786.7380693,
-    "ast_hash": "c7ff9269d92a2812eb9c744f2a9ccbfd",
+    "mtime": 1798003364.122457,
+    "seen": 1798003503.4666572,
+    "ast_hash": "61aa23a4c7bc679e37978e574b0ccbee",
     "semantic_hash": ""
   },
   "backend/src/http.js": {
@@ -134,15 +134,15 @@
     "ast_empty": true
   },
   "AGENTS.md": {
-    "mtime": 1798001722.3231616,
-    "seen": 1798001786.7384574,
-    "ast_hash": "177c95e6e1b282a56f2fcf2b0c801f97",
+    "mtime": 1798003499.353778,
+    "seen": 1798003503.4668913,
+    "ast_hash": "a01f66681ff996ade6f0b8278482411e",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798001702.8588374,
-    "seen": 1798001786.7384653,
-    "ast_hash": "2c28de5ed1c949253b1448bef62a5b27",
+    "mtime": 1798003364.0994568,
+    "seen": 1798003503.4668953,
+    "ast_hash": "3d6710c52b5346d49a3b673203721f90",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -158,9 +158,9 @@
     "semantic_hash": "93694813d0379c15ea4dfc8d4ef276ee"
   },
   "docs/API_REFERENCE.md": {
-    "mtime": 1798001702.8448372,
-    "seen": 1798001786.7384815,
-    "ast_hash": "f3364dafd95a3e1469cdbb9472428394",
+    "mtime": 1798003364.109457,
+    "seen": 1798003503.466903,
+    "ast_hash": "e6fedec93468a877c814a8992d56c1d6",
     "semantic_hash": ""
   },
   "docs/COMPETITION.md": {
@@ -746,9 +746,9 @@
     "semantic_hash": ""
   },
   "docs/DETERMINISTIC_TOOLS.md": {
-    "mtime": 1798001702.8448372,
-    "seen": 1798001786.7384975,
-    "ast_hash": "8e069ca9f098accff87519dd3764e646",
+    "mtime": 1798003364.109457,
+    "seen": 1798003503.466911,
+    "ast_hash": "59ec88f432ebc80341c71133ee6027c9",
     "semantic_hash": ""
   },
   "backend/src/ai/specialists/budget-optimization.js": {
@@ -1034,9 +1034,9 @@
     "semantic_hash": ""
   },
   "backend/src/construction/drawings.js": {
-    "mtime": 1798001772.898004,
-    "seen": 1798001786.7380407,
-    "ast_hash": "e53cb4dab7dbc16f128beb0c729efd48",
+    "mtime": 1798003364.1204572,
+    "seen": 1798003503.4666333,
+    "ast_hash": "45a1cad86f094c88bf1944b54d9b05bc",
     "semantic_hash": ""
   },
   "backend/src/construction/issue-guide.js": {
@@ -1058,9 +1058,9 @@
     "semantic_hash": ""
   },
   "backend/tests/iterasi22.test.js": {
-    "mtime": 1798001692.017657,
-    "seen": 1798001786.7381845,
-    "ast_hash": "287871c64dc1a1193fb4aeba8b8e7667",
+    "mtime": 1798003389.8588994,
+    "seen": 1798003503.4667327,
+    "ast_hash": "feeaeb799daa6aa04e4f647e626e36a5",
     "semantic_hash": ""
   },
   "frontend/e2e/iterasi20.e2e.mjs": {

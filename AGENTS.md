@@ -972,6 +972,16 @@ tidak memanggil LLM asli.
   (bukan HTML/SVG); `/drawings` tetap metadata JSON tanpa SVG. Tombol UI
   menjadi "Gambar kerja (PDF)" dan mengunduh `.pdf`. Tetap terpisah dari
   export Excel RAB, skematik, dan tidak mengubah angka RAB.
+  **Lanjutan 23 Des 2026 — volume terhitung di gambar kerja**: lembar baru
+  **Perhitungan Volume Pekerjaan** (multi-halaman) memuat setiap baris RAB
+  dengan asal (`volume_basis`) dan rumus (`volume_formula`) take-off;
+  volume terhitung juga dianotasi pada denah (luas lantai/dinding/keramik/
+  plafon/cat), tampak (dinding/cat/kusen), potongan (galian, beton kolom/
+  balok/plat, ring balok), dan rencana atap (penutup/rangka, nok). Cover
+  menampilkan ringkasan volume take-off; metadata `/drawings` menambah
+  `meta.volume_lines` dan `meta.volume_basis_count` serta sheet
+  `perhitungan-volume`. Test backend **214/214** (assert volume baru);
+  frontend `npm run check` lulus.
 
 ## Prioritas Pengembangan Berikutnya
 

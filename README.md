@@ -100,8 +100,10 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
   **Denah**. Tombol **Gambar kerja (PDF)** terpisah menghasilkan berkas PDF
   vektor A4 landscape bergaya gambar teknik (kop gambar, denah tiap lantai
   dengan as & dimensi, tampak depan/belakang/samping, potongan A-A/B-B,
-  rencana atap skematik, jadwal volume dari RAB aktual, dan catatan; skematik,
-  wajib diverifikasi arsitek/engineer).
+  rencana atap skematik, **perhitungan volume tiap baris RAB dengan asal &
+  rumus take-off**, jadwal volume, dan catatan; volume terhitung juga
+  dicantumkan pada denah, tampak, potongan, dan rencana atap; skematik, wajib
+  diverifikasi arsitek/engineer).
 - **Temuan yang bisa dipahami** — kode temuan RAB diterjemahkan menjadi arti,
   penyebab, dan solusi; baris yang belum/parsial dihitung diringkas beserta
   langkah perbaikannya di web dan Excel.
