@@ -184,6 +184,37 @@ class PdfCanvas {
     this.end();
   }
 
+  /** Garis terbuka melalui deretan titik (polyline). */
+  polyline(points, opts = {}) {
+    const {
+      stroke = 0, width = 0.4, dash = null, cap = 1, join = 1,
+    } = opts;
+    if (!points.length) return;
+    this.state({
+      strokeGray: stroke,
+      width,
+      dash,
+      lineCap: cap,
+      lineJoin: join,
+    });
+    points.forEach(([x, y], index) => {
+      this.ops.push(`${num(x)} ${num(this.y(y))} ${index === 0 ? 'm' : 'l'}`);
+    });
+    this.ops.push('S');
+    this.end();
+  }
+
+  /** Busur lingkaran sebagai polyline halus (sudut dalam radian, koordinat kanvas). */
+  arc(cx, cy, r, startAngle, endAngle, opts = {}) {
+    const steps = Math.max(8, Math.ceil(Math.abs(endAngle - startAngle) / (Math.PI / 24)));
+    const points = [];
+    for (let index = 0; index <= steps; index += 1) {
+      const angle = startAngle + ((endAngle - startAngle) * index) / steps;
+      points.push([cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]);
+    }
+    this.polyline(points, { width: 0.4, ...opts });
+  }
+
   circle(cx, cy, r, opts = {}) {
     const {
       stroke = null, fill = null, width = 0.5,
@@ -210,16 +241,21 @@ class PdfCanvas {
 
   text(value, x, y, opts = {}) {
     const {
-      size = 8, font = 'regular', gray = 0, align = 'left',
+      size = 8, font = 'regular', gray = 0, align = 'left', rotate = 0,
     } = opts;
     const text = String(value ?? '');
     if (!text) return 0;
     const width = measureTextWidth(text, size, font);
-    let tx = x;
-    if (align === 'center') tx = x - width / 2;
-    else if (align === 'right') tx = x - width;
     const { resource } = FONT_KEYS[font] || FONT_KEYS.regular;
-    this.ops.push(`BT ${num(gray)} g /${resource} ${num(size)} Tf 1 0 0 1 ${num(tx)} ${num(this.y(y))} Tm ${pdfString(text)} Tj ET`);
+    // Rotasi teks (derajat, berlawanan arah jarum jam di ruang PDF) untuk
+    // label dimensi vertikal. Perataan dihitung searah sumbu teks.
+    const rad = (Number(rotate) || 0) * Math.PI / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const localDx = align === 'center' ? -width / 2 : (align === 'right' ? -width : 0);
+    const originX = x + localDx * cos;
+    const originY = this.y(y) + localDx * sin;
+    this.ops.push(`BT ${num(gray)} g /${resource} ${num(size)} Tf ${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} ${num(originX)} ${num(originY)} Tm ${pdfString(text)} Tj ET`);
     return width;
   }
 

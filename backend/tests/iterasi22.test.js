@@ -208,10 +208,11 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.ok(ids.includes('tampak-belakang'));
   assert.ok(ids.includes('potongan-aa'));
   assert.ok(ids.includes('potongan-bb'));
-  assert.ok(ids.includes('perhitungan-volume'));
-  assert.ok(ids.includes('jadwal-volume'));
-  const volumeSheet = drawings.body.data.sheets.find((sheet) => sheet.id === 'perhitungan-volume');
-  assert.match(volumeSheet.description, /asal|rumus|volume/i);
+  assert.ok(ids.includes('rencana-atap'));
+  assert.ok(ids.includes('catatan'));
+  // Tabel volume/jadwal volume milik RAB, bukan gambar kerja.
+  assert.ok(!ids.includes('perhitungan-volume'));
+  assert.ok(!ids.includes('jadwal-volume'));
   assert.equal(drawings.body.data.meta.schematic, true);
   assert.ok(drawings.body.data.sheets.every((sheet) => !('svg' in sheet)));
 
@@ -235,13 +236,42 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.match(content, /DENAH LANTAI 1/);
   assert.match(content, /TAMPAK DEPAN/);
   assert.match(content, /POTONGAN A - A/);
-  assert.match(content, /PERHITUNGAN VOLUME PEKERJAAN/);
-  assert.match(content, /ASAL \/ DASAR VOLUME/);
-  assert.match(content, /RUMUS VOLUME/);
-  assert.match(content, /volume = luas tanah/);
-  assert.match(content, /VOLUME ATAP TERHITUNG/);
-  assert.match(content, /LUAS DINDING/);
-  assert.match(content, /JADWAL VOLUME PEKERJAAN/);
-  assert.match(content, /DAFTAR RUANG/);
+  assert.match(content, /POTONGAN B - B/);
+  assert.match(content, /RENCANA ATAP/);
+  assert.match(content, /CATATAN & ASUMSI/);
+  assert.doesNotMatch(content, /PERHITUNGAN VOLUME PEKERJAAN/);
+  assert.doesNotMatch(content, /JADWAL VOLUME PEKERJAAN/);
+  assert.doesNotMatch(content, /RUMUS VOLUME/);
   assert.doesNotMatch(content, /<svg|<!doctype html/i);
+});
+
+
+test('mode runtime inference (CPU/GPU) dibaca dari status layanan', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { config } = await import('../src/config.js');
+  const { readInferenceRuntime } = await import('../src/ai/llm.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inference-status-'));
+  const file = path.join(dir, 'runtime.json');
+  const previous = config.ai.runtimeStatusPath;
+  try {
+    config.ai.runtimeStatusPath = file;
+    const missing = readInferenceRuntime();
+    assert.equal(missing.mode, 'unknown');
+    fs.writeFileSync(file, JSON.stringify({ mode: 'gpu', device: '/dev/dri/renderD128', gpu_layers: 99, threads: 24, updated_at: '2026-12-26T01:00:00Z' }));
+    const gpu = readInferenceRuntime();
+    assert.equal(gpu.mode, 'gpu');
+    assert.equal(gpu.gpu_layers, 99);
+    assert.match(gpu.label, /GPU \(Vulkan\)/);
+    assert.match(gpu.label, /renderD128/);
+    fs.writeFileSync(file, JSON.stringify({ mode: 'cpu', gpu_layers: 0, threads: 24 }));
+    const cpu = readInferenceRuntime();
+    assert.equal(cpu.mode, 'cpu');
+    assert.match(cpu.label, /CPU-only/);
+    assert.match(cpu.label, /24 thread/);
+  } finally {
+    config.ai.runtimeStatusPath = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

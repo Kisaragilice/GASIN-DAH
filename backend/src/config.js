@@ -101,6 +101,9 @@ export const config = {
     mode: process.env.AGENT_MODE || 'auto', // auto | deterministic
     costInputPer1M: num(process.env.AI_COST_INPUT_PER_1M, 0),
     costOutputPer1M: num(process.env.AI_COST_OUTPUT_PER_1M, 0),
+    // Status mode runtime inference (ditulis start-inference.sh ke volume
+    // bersama): CPU-only atau GPU (Vulkan).
+    runtimeStatusPath: process.env.INFERENCE_STATUS_PATH || path.join(backendRoot, 'data', 'inference-runtime.json'),
 
     // Tahap 3 — antrean & kuota AI per pengguna.
     // Satu GPU 8 GB hanya sanggup satu generasi sekaligus, jadi antrean

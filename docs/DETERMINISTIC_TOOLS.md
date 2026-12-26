@@ -85,18 +85,16 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
   per kode di UI/export.
 - `drawings.js` — generator gambar kerja teknis deterministik (monokrom,
   A4 landscape) yang digambar langsung ke PDF vektor lewat `export/pdf.js`:
-  cover & daftar gambar, denah tiap lantai dari `project_floors` (as, dimensi,
-  daftar ruang), tampak depan/belakang/samping kiri/kanan, potongan A-A/B-B,
-  rencana atap skematik, perhitungan volume tiap baris RAB aktual (asal/basis
-  dan rumus take-off, multi-halaman), jadwal volume (multi-halaman), dan
-  catatan/asumsi. Volume terhitung juga dianotasi pada lembar denah (luas
-  lantai, dinding, keramik, plafon, cat), tampak (dinding, cat, kusen),
-  potongan (galian, beton kolom/balok/plat, ring balok), dan rencana atap
-  (penutup/rangka, nok). Diekspor lewat
-  `GET /api/projects/:id/drawings/export` (`application/pdf`), terpisah dari
-  workbook Excel RAB. Tidak menggambar detail struktur/arsitektur yang belum
-  dihitung dan tidak mengubah angka RAB.
-
+  cover & daftar gambar (dengan skala per lembar), denah tiap lantai dari
+  `project_floors` (dinding terarsir, sumbu/axis, rantai dimensi, bukaan pintu/
+  jendela skematik, penanda potongan), tampak depan/belakang/samping kiri/kanan
+  (bidang tanah, plint, jendela/pintu skematik, level, dimensi), potongan
+  A-A/B-B (pelat & kolom/balok/pondasi skematik, arsiran tanah, rangka atap
+  skematik, level), rencana atap, dan catatan/asumsi. Tabel volume, harga,
+  dan jadwal volume tidak digambar di gambar kerja karena milik dokumen RAB.
+  Diekspor lewat `GET /api/projects/:id/drawings/export` (`application/pdf`),
+  terpisah dari workbook Excel RAB. Tidak menggambar detail struktur/arsitektur
+  yang belum dihitung dan tidak mengubah angka RAB.
 ## Rumus per modul
 
 ### Geometri (`geometry.js`)

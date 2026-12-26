@@ -141,15 +141,18 @@ Semua endpoint memakai `authRequired` dan `getOwnedProject()`
   chunk terpisah: `app.js` ±269 KB, `chunks/viewer3d-*.js` ±10 KB, dan
   `chunks/three.module.min-*.js` ±837 KB. Three.js **tidak** masuk bundle
   utama, jadi alur RAB/AI tidak membayar biayanya.
-- Menggambar **seluruh lantai bertumpuk**: tiap lantai mendapat massa setinggi
-  45% plafonnya di atas akumulasi tinggi lantai di bawahnya, lantai aktif
-  ditekankan (opasitas penuh + label ruang), lantai lain transparan. Karena itu
-  bangunan 2+ lantai terbaca sebagai bangunan bertingkat, bukan satu pelat
-  datar. Ruang yang keluar tapak dilewati agar tidak melayang.
-- Konstruktor menerima **semua** lantai + indeks aktif
-  (`new ThreeViewer(host, floors, activeIndex)`).
-- Orbit manual: seret untuk memutar, scroll/pinch untuk zoom, Shift atau
-  drag-kanan untuk geser. Tanpa dependensi OrbitControls.
+- Menggambar **hanya lantai yang dipilih** di tab Denah (tidak menumpuk
+  lantai lain). Ruang digambar sebagai pelat lantai berwarna kategori
+  setinggi 4 cm plus **dinding partisi 3D** setinggi plafon lantai (dinding
+  luar lebih tebal 17 cm, dinding antar-ruang 10 cm, tanpa plafon agar
+  interior terlihat). Ruang yang keluar tapak dilewati.
+- Konstruktor menerima semua lantai + indeks aktif
+  (`new ThreeViewer(host, floors, activeIndex)`), tetapi hanya lantai aktif
+  yang dibangun.
+- Orbit manual tanpa dependensi OrbitControls: drag kiri memutar, scroll/
+  pinch zoom, drag kanan atau Shift+drag menggeser (pan) dengan konversi
+  piksel ke satuan dunia sesuai jarak kamera. Tooltip ruang muncul saat hover
+  dan menempel saat klik.
 - **Render on-demand**: satu `requestAnimationFrame` per interaksi; berhenti
   saat idle sehingga hemat GPU dan baterai.
 - `dispose()` melepas geometri, material, tekstur, renderer, `ResizeObserver`,
@@ -173,5 +176,6 @@ menghasilkan denah; 3D menggambar ruang apa pun yang ada di data.
 - **Kustomisasi denah belum mengubah RAB.** Angka RAB tetap dari take-off
   deterministik; menyambungkan geometri ke volume pekerjaan butuh aturan baru
   yang belum ada.
-- 3D adalah massa bangunan, bukan render arsitektural (tanpa material PBR,
-  bayangan real-time, atau tekstur).
+- 3D adalah sketsa massa & partisi ruang lantai terpilih, bukan render
+  arsitektural (tanpa material PBR, bayangan real-time, tekstur, atau bukaan
+  pintu/jendela 3D).

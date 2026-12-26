@@ -403,6 +403,20 @@ memang perilaku yang diinginkan: narasi ditandai, angka tetap dari tool.
 6. Belum ada autentikasi default (`API_TOKEN` kosong); aman karena port hanya
    loopback. Isi token bila dibuka ke jaringan.
 
+## Status mode runtime untuk dashboard admin
+
+`inference/start-inference.sh` mendeteksi GPU (`/dev/dri/renderD*` yang bisa
+dibaca+ditolak tulis) lalu memilih GPU (Vulkan, `--n-gpu-layers 99`) atau
+CPU-only (`--n-gpu-layers 0`). Skrip menulis `runtime.json` (`mode`: `gpu`/`cpu`,
+`device`, `gpu_layers`, `threads`, `updated_at`) ke volume
+`rumah-tumbuh-inference-status` yang di-mount read-only ke backend di
+`/app/inference-status/runtime.json` (`INFERENCE_STATUS_PATH`). Backend
+membacanya di `readInferenceRuntime()` dan menampilkannya di
+`GET /api/admin/overview` (`ai.runtime`) serta halaman admin sebagai
+"Mode komputasi AI" (mis. `GPU (Vulkan) — /dev/dri/renderD128` atau
+`CPU-only — 24 thread`). Bila file belum ada, mode dilaporkan `unknown`
+(tidak dikarang).
+
 ## Mode default: llama.cpp CPU-only (stabil, tanpa GPU)
 
 Sejak 20 Des 2026, jalur inference default adalah **CPU-only**:

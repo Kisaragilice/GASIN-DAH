@@ -199,7 +199,7 @@ export const openapi = {
       get: {
         tags: ['Floors'],
         summary: 'Metadata gambar kerja skematik proyek (JSON)',
-        description: 'Daftar lembar (cover, denah tiap lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, perhitungan volume beserta asal & rumus take-off, jadwal volume dari RAB aktual, dan catatan) tanpa SVG/HTML. PDF diunduh lewat /drawings/export. Bersifat skematik; tidak mengubah angka RAB.',
+        description: 'Daftar lembar (cover/daftar gambar, denah tiap lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, catatan & asumsi) tanpa SVG/HTML. PDF diunduh lewat /drawings/export. Tabel volume/jadwal volume ada di dokumen RAB. Bersifat skematik; tidak mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: '{ project_id, project_name, generated_at, meta, sheets[] }' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
@@ -208,7 +208,7 @@ export const openapi = {
       get: {
         tags: ['Floors'],
         summary: 'Export gambar kerja langsung sebagai PDF vektor',
-        description: 'PDF A4 landscape bergaya gambar teknik (monokrom, kop gambar): cover & daftar gambar, denah tiap lantai dengan as/dimensi/daftar ruang, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap skematik, anotasi volume terhitung pada tiap gambar, perhitungan volume tiap baris RAB aktual dengan asal (basis) & rumus take-off, jadwal volume, dan catatan. Terpisah dari export Excel RAB; tidak mengubah angka RAB.',
+        description: 'PDF A4 landscape bergaya gambar teknik (monokrom, kop gambar): cover & daftar gambar dengan skala, denah tiap lantai dengan dinding terarsir, as, dimensi berantai & bukaan skematik, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap skematik, dan catatan/asumsi. Tanpa tabel volume/jadwal volume (ada di RAB). Terpisah dari export Excel RAB; tidak mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: 'File .pdf (application/pdf)' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
@@ -548,7 +548,7 @@ export const openapi = {
     '/api/admin/overview': {
       get: {
         tags: ['Admin'],
-        summary: 'Monitoring server, model AI, GPU/VRAM/RAM (bila tersedia), antrean, penggunaan per pengguna, log',
+        summary: 'Monitoring server, model AI, mode komputasi AI (CPU/GPU), GPU/VRAM/RAM (bila tersedia), antrean, penggunaan per pengguna, log',
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Ringkasan monitoring' }, 401: { description: 'Perlu login' }, 403: { description: 'Hanya admin' } },
       },

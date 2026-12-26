@@ -31,6 +31,10 @@
   `info`, bukan error.
   status model/inference/Knowledge Engine, antrean & permintaan aktif,
   penggunaan AI per pengguna, permintaan terbaru, log error & aktivitas.
+- **Mode komputasi AI (CPU/GPU)**: dashboard admin menampilkan apakah layanan
+  inference saat ini berjalan **GPU (Vulkan)** atau **CPU-only** berdasarkan
+  status yang ditulis entrypoint inference (lihat `docs/INFERENCE_SERVICE.md`).
+  Metrik VRAM tetap hanya ditampilkan bila dilaporkan service.
 - **Metrik GPU/VRAM/RAM**: hanya ditampilkan bila inference service benar-benar
   melaporkannya di `/health` (`gpu`, `system`, `queue` dari PyTorch/CUDA dan
   `/proc/meminfo`). Bila service mati atau nilai tidak tersedia, UI/API

@@ -4,13 +4,18 @@
  * Dimuat dinamis (`import('./viewer3d.js')`) hanya saat pengguna menekan
  * tombol 3D, sehingga bundle utama dan alur RAB/AI tidak terdampak.
  *
+ * Perilaku:
+ * - Hanya lantai yang sedang dipilih di tab Denah yang digambar (tidak
+ *   menumpuk semua lantai), sehingga ruang dan partisi terbaca jelas.
+ * - Ruang digambar sebagai pelat lantai berwarna + dinding partisi 3D
+ *   (dinding luar lebih tebal, dinding antar-ruang lebih tipis) setinggi
+ *   plafon lantai, tanpa plafon agar interior terlihat dari atas.
+ * - Kamera orbit manual: drag kiri = putar, roda/pinch = zoom, drag kanan
+ *   atau Shift+drag = geser (pan) sesuai skala layar.
+ *
  * Performa:
- * - Render hanya saat ada perubahan atau interaksi (on-demand), bukan loop
- *   requestAnimationFrame terus-menerus.
- * - `prefers-reduced-motion` mematikan animasi masuk.
- * - `dispose()` melepas geometri, material, renderer, dan listener —
- *   dipanggil saat pindah rute / menutup panel.
- * - Kamera orbit manual (putar/zoom/pan) tanpa dependensi tambahan.
+ * - Render hanya saat ada perubahan atau interaksi (on-demand).
+ * - `dispose()` melepas geometri, material, renderer, dan listener.
  */
 
 import type { FloorPlan, FloorRoom, RoomCategory } from '../types.js';
@@ -37,20 +42,28 @@ const CATEGORY_NAME: Record<RoomCategory, string> = {
   other: 'Lain',
 };
 
-const WALL_COLOR = 0x2b2b28;
+const WALL_COLOR = 0xf4f0e4;
+const WALL_EXTERIOR_COLOR = 0xe6e1d2;
+const SLAB_COLOR = 0xcfcabb;
 const GROUND_COLOR = 0xdedcd2;
-/** Warna opa (desaturasi ke arah latar) untuk lantai non-aktif — pengganti transparansi. */
-const INACTIVE_SLAB = 0xe3e1d8;
-const INACTIVE_WALL = 0x9c9a90;
-const INACTIVE_ROOM_MIX = 0.6;
 const EDGE_COLOR = 0x2b2b2b;
+const MIN_DISTANCE = 3;
+const MAX_DISTANCE = 90;
 
-/** Massa ruang + referensinya, dipakai untuk hover/klik via Raycaster. */
+/** Pelat ruang + referensinya, dipakai untuk hover/klik via Raycaster. */
 interface RoomMeshEntry {
   mesh: import('three').Mesh;
   material: import('three').MeshStandardMaterial;
   baseColor: number;
   room: FloorRoom;
+}
+
+interface WallSegment {
+  orient: 'h' | 'v';
+  coord: number;
+  a: number;
+  b: number;
+  exterior: boolean;
 }
 
 export class ThreeViewer {
@@ -74,17 +87,14 @@ export class ThreeViewer {
 
   private disposed = false;
 
-  // Orbit state (azimuth, polar, jarak) + target pan.
-  private azimuth = -0.55;
+  // Orbit state (azimuth, polar, jarak) + target pan dalam koordinat dunia.
+  private azimuth = -0.6;
 
-  private polar = 0.8;
+  private polar = 0.92;
 
-  // Diisi ulang di init() berdasarkan ukuran denah (lihat frameModel()).
   private distance = 20;
 
-  /** Tinggi plafon lantai aktif; dipakai untuk menumpuk massa 3D. */
-  private storeyHeight = 3;
-
+  /** Titik fokus kamera (x,z) relatif terhadap pusat denah. */
   private target = { x: 0, z: 0 };
 
   private pointers = new Map<number, { x: number; y: number }>();
@@ -104,18 +114,17 @@ export class ThreeViewer {
 
   private pinnedEntry: RoomMeshEntry | null = null;
 
-  /** Kecepatan sudut (rad/frame) untuk inertia setelah lepas drag. */
-  private velocity = { azimuth: 0, polar: 0 };
-
-  private lastFrameTime: number | null = null;
-
   private dragDistance = 0;
+
+  private wallHeight = 3;
 
   /** Namespace Three.js dari impor dinamis (dipakai Raycaster/Vector2). */
   private threeNs?: typeof import('three');
 
   /** Melepas listener interaksi; diisi di bindInteraction, dipakai dispose(). */
   private detachInteraction?: () => void;
+
+  private resizeObserver?: ResizeObserver;
 
   /**
    * @param floors semua lantai proyek (urutan `floor_index` menaik)
@@ -126,7 +135,7 @@ export class ThreeViewer {
     this.floors = floors.length ? floors : [];
     this.activeIndex = Math.min(Math.max(activeIndex, 0), Math.max(this.floors.length - 1, 0));
     this.active = this.floors[this.activeIndex];
-    this.storeyHeight = Number(this.active?.ceiling_height_m) || 3;
+    this.wallHeight = Math.max(2.2, Number(this.active?.ceiling_height_m) || 3);
     void this.init();
   }
 
@@ -146,7 +155,7 @@ export class ThreeViewer {
     canvas.setAttribute('role', 'img');
     canvas.setAttribute(
       'aria-label',
-      `Visualisasi 3D bangunan ${this.floors.length} lantai — Seret untuk memutar, gulir untuk zoom, klik ruang untuk detail`,
+      `Visualisasi 3D lantai ${this.active.floor_index} dengan dinding partisi ruang — seret untuk memutar, gulir untuk zoom, Shift atau klik kanan untuk menggeser, klik ruang untuk detail`,
     );
     this.host.appendChild(canvas);
 
@@ -154,7 +163,7 @@ export class ThreeViewer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.05;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xf4f2ea);
@@ -165,21 +174,23 @@ export class ThreeViewer {
     this.renderer.setSize(width, height, false);
 
     // Pencahayaan sederhana dan murah: hemisphere + directional.
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x8d8a7c, 0.9);
-    const dir = new THREE.DirectionalLight(0xffffff, 1.1);
-    dir.position.set(18, 26, 12);
-    this.scene.add(hemi, dir);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x8d8a7c, 1.0);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+    dir.position.set(14, 24, 10);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+    fill.position.set(-16, 12, -12);
+    this.scene.add(hemi, dir, fill);
 
-    // Pelat tanah di sekitar footprint (cukup untuk konteks, tidak menutupi).
+    // Pelat tanah di sekitar tapak (konteks, tidak menutupi ruang).
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(Math.max(this.active.width_m, this.active.depth_m) * 1.35, 48),
       new THREE.MeshLambertMaterial({ color: GROUND_COLOR }),
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.02;
+    ground.position.y = -0.24;
     this.scene.add(ground);
 
-    this.buildStoreys(THREE);
+    this.buildFloor(THREE);
     this.frameModel();
     this.applyCamera();
     this.bindInteraction(canvas);
@@ -191,130 +202,130 @@ export class ThreeViewer {
     this.scheduleRender();
   }
 
-  private resizeObserver?: ResizeObserver;
-
-  /** Jarak kamera mengikuti diagonal + tinggi bangunan agar semuanya masuk frame. */
+  /** Jarak kamera mengikuti ukuran tapak lantai agar seluruh ruang masuk frame. */
   private frameModel(): void {
     const diagonal = Math.hypot(this.active.width_m, this.active.depth_m);
-    const stack = this.storeyHeight * Math.max(this.floors.length, 1);
-    this.distance = Math.max(9, (diagonal + stack) * 1.05);
-    this.polar = 0.82;
+    this.distance = Math.max(8, diagonal * 1.25);
+    this.polar = 0.92;
   }
 
   /**
-   * Bangun seluruh lantai sebagai massa berlapis.
-   *
-   * Sebelumnya hanya lantai aktif digambar sebagai pelat 6 cm + dinding
-   * cutaway 1,1 m, jadi bangunan 2 lantai tampak seperti satu lantai datar dan
-   * ruang di luar batas tidak terlihat jelas. Sekarang setiap lantai mendapat
-   * massa setinggi plafonnya (potongan 45%) sehingga jumlah lantai terbaca,
-   * lantai aktif dinaikkan opasitasnya, dan ruang yang keluar batas dibuang
-   * agar tidak melayang di luar pelat.
+   * Bangun lantai aktif saja: pelat lantai, pelat warna tiap ruang, dan
+   * dinding partisi 3D dari batas ruang (dinding luar & antar-ruang).
    */
-  private buildStoreys(THREE: typeof import('three')): void {
+  private buildFloor(THREE: typeof import('three')): void {
     if (!this.scene) return;
-    const cutHeight = 1.1;
-    const slabThickness = 0.25;
+    const width = Number(this.active.width_m) || 10;
+    const depth = Number(this.active.depth_m) || 8;
+    const slabThickness = 0.22;
+    const floorTile = 0.04;
+    const wallHeight = this.wallHeight;
 
-    this.floors.forEach((floor, index) => {
-      const isActive = index === this.activeIndex;
-      // Fondasi bangunan di 0; tiap lantai bertumpuk setinggi plafonnya.
-      let baseY = 0;
-      for (let below = 0; below < index; below += 1) {
-        baseY += Number(this.floors[below].ceiling_height_m) || 3;
-      }
-      const ceiling = Number(floor.ceiling_height_m) || 3;
-      const storeyHeight = Math.max(cutHeight, ceiling * 0.45);
+    // Pelat lantai.
+    const slabMat = new THREE.MeshStandardMaterial({
+      color: SLAB_COLOR,
+      roughness: 0.92,
+      metalness: 0,
+    });
+    const slabGeometry = new THREE.BoxGeometry(width, slabThickness, depth);
+    const slab = new THREE.Mesh(slabGeometry, slabMat);
+    const slabPosition = new THREE.Vector3(width / 2, -slabThickness / 2, depth / 2);
+    slab.position.copy(slabPosition);
+    this.scene.add(slab);
+    addEdges(THREE, this.scene, slabGeometry, slabPosition, 0.35);
 
-      const width = floor.width_m;
-      const depth = floor.depth_m;
+    // Ruang: pelat lantai berwarna + target raycast.
+    const validRooms: FloorRoom[] = [];
+    for (const room of this.active.rooms) {
+      if (room.x < -0.01 || room.y < -0.01) continue;
+      if (room.x + room.width > width + 0.05) continue;
+      if (room.y + room.depth > depth + 0.05) continue;
+      validRooms.push(room);
 
-      // Pelat lantai — MaterialStandard + tone mapping; lantai non-aktif opa
-      // (desaturasi), bukan transparan, agar tidak ada artefak urutan transparan.
-      const slabMat = new THREE.MeshStandardMaterial({
-        color: isActive ? 0xd6d3c7 : INACTIVE_SLAB,
-        roughness: 0.9,
+      const baseColor = CATEGORY_COLOR[room.category || 'other'];
+      const boxMat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        roughness: 0.86,
         metalness: 0,
       });
-      const slabGeometry = new THREE.BoxGeometry(width, slabThickness, depth);
-      const slab = new THREE.Mesh(slabGeometry, slabMat);
-      slab.position.set(width / 2, baseY - slabThickness / 2, depth / 2);
-      this.scene?.add(slab);
-      addEdges(THREE, this.scene!, slabGeometry, slab.position);
+      const boxGeometry = new THREE.BoxGeometry(
+        Math.max(room.width - 0.02, 0.1),
+        floorTile,
+        Math.max(room.depth - 0.02, 0.1),
+      );
+      const box = new THREE.Mesh(boxGeometry, boxMat);
+      const boxPosition = new THREE.Vector3(
+        room.x + room.width / 2,
+        floorTile / 2,
+        room.y + room.depth / 2,
+      );
+      box.position.copy(boxPosition);
+      this.scene.add(box);
+      this.roomMeshes.push({ mesh: box, material: boxMat, baseColor, room });
 
-      // Ruang: hanya yang benar-benar berada di dalam tapak lantai ini.
-      for (const room of floor.rooms) {
-        if (room.x < -0.01 || room.y < -0.01) continue;
-        if (room.x + room.width > width + 0.05) continue;
-        if (room.y + room.depth > depth + 0.05) continue;
-        const baseColor = isActive
-          ? CATEGORY_COLOR[room.category || 'other']
-          : mixHex(CATEGORY_COLOR[room.category || 'other'], INACTIVE_SLAB, INACTIVE_ROOM_MIX);
-        const boxMat = new THREE.MeshStandardMaterial({
-          color: baseColor,
-          roughness: 0.82,
-          metalness: 0.02,
-        });
-        const boxGeometry = new THREE.BoxGeometry(
-          Math.max(room.width - 0.06, 0.1),
-          0.06,
-          Math.max(room.depth - 0.06, 0.1),
-        );
-        const box = new THREE.Mesh(boxGeometry, boxMat);
-        box.position.set(room.x + room.width / 2, baseY + 0.03, room.y + room.depth / 2);
-        this.scene?.add(box);
-        if (isActive) this.roomMeshes.push({ mesh: box, material: boxMat, baseColor, room });
-        else addEdges(THREE, this.scene!, boxGeometry, box.position, 0.22);
-
-        if (isActive && room.label && room.width >= 2.8 && room.depth >= 2.2) {
-          const sprite = makeLabel(THREE, room.label);
-          sprite.position.set(room.x + room.width / 2, baseY + storeyHeight + 0.35, room.y + room.depth * 0.3);
-          this.scene?.add(sprite);
-        }
+      if (room.label && room.width >= 2.4 && room.depth >= 2.0) {
+        const sprite = makeLabel(THREE, room.label);
+        sprite.position.set(room.x + room.width / 2, wallHeight + 0.35, room.y + room.depth / 2);
+        this.scene.add(sprite);
       }
+    }
 
-      // Dinding keliling potongan; lantai non-aktif memakai warna gelap-opacity
-      // (tetap opa) agar massa bangunan tetap terbaca tanpa artefak transparan.
-      const wallMat = new THREE.MeshStandardMaterial({
-        color: isActive ? WALL_COLOR : INACTIVE_WALL,
-        roughness: 0.75,
-        metalness: 0.05,
-      });
-      const walls: Array<[number, number, number, number]> = [
-        [width, 0.12, width / 2, 0.06],
-        [width, 0.12, width / 2, depth - 0.06],
-        [0.12, depth, 0.06, depth / 2],
-        [0.12, depth, width - 0.06, depth / 2],
-      ];
-      for (const [w, d, x, z] of walls) {
-        const wallGeometry = new THREE.BoxGeometry(w, storeyHeight, d);
-        const wall = new THREE.Mesh(wallGeometry, wallMat);
-        wall.position.set(x, baseY + storeyHeight / 2, z);
-        this.scene?.add(wall);
-        addEdges(THREE, this.scene!, wallGeometry, wall.position);
-      }
+    // Dinding partisi: gabungkan sisi ruang menjadi segmen unik (sama seperti
+    // generator denah 2D), lalu tebalkan sesuai jenis (luar / dalam).
+    const walls = collectWallSegments(validRooms, width, depth);
+    const exteriorT = 0.17;
+    const interiorT = 0.1;
+    const extMat = new THREE.MeshStandardMaterial({
+      color: WALL_EXTERIOR_COLOR,
+      roughness: 0.85,
+      metalness: 0,
     });
+    const intMat = new THREE.MeshStandardMaterial({
+      color: WALL_COLOR,
+      roughness: 0.88,
+      metalness: 0,
+    });
+
+    for (const wall of walls) {
+      const t = wall.exterior ? exteriorT : interiorT;
+      const length = Math.max(wall.b - wall.a, 0.08) + t;
+      const geometry = wall.orient === 'h'
+        ? new THREE.BoxGeometry(length, wallHeight, t)
+        : new THREE.BoxGeometry(t, wallHeight, length);
+      const mesh = new THREE.Mesh(geometry, wall.exterior ? extMat : intMat);
+      const position = wall.orient === 'h'
+        ? new THREE.Vector3((wall.a + wall.b) / 2, wallHeight / 2, wall.coord)
+        : new THREE.Vector3(wall.coord, wallHeight / 2, (wall.a + wall.b) / 2);
+      mesh.position.copy(position);
+      this.scene.add(mesh);
+      addEdges(THREE, this.scene, geometry, position, 0.42);
+    }
   }
 
   private addOverlay(): void {
     const overlay = document.createElement('div');
     overlay.className = 'fp-3d-help';
-    const activeLabel = `Lantai ${this.active.floor_index} dari ${this.floors.length}`;
-    overlay.innerHTML = `<span>${iconSafe('i-cube')} ${activeLabel}</span><span>Seret: putar · Scroll: zoom · Shift/drag-kanan: geser</span>`;
+    const floorLabel = `Lantai ${this.active.floor_index} · dinding ruang 3D`;
+    const total = this.floors.length;
+    const scope = total > 1 ? `hanya lantai ini (dari ${total})` : 'satu lantai';
+    overlay.innerHTML =
+      `<span>${iconSafe('i-cube')} ${floorLabel}</span>` +
+      `<span>${scope} · Seret kiri: putar · Roda: zoom · Seret kanan / Shift: geser</span>`;
     this.host.appendChild(overlay);
   }
 
   private applyCamera(): void {
     if (!this.camera) return;
-    const cx = this.active.width_m / 2 + this.target.x;
-    const cz = this.active.depth_m / 2 + this.target.z;
+    const lookX = this.active.width_m / 2 + this.target.x;
+    const lookZ = this.active.depth_m / 2 + this.target.z;
+    const lookY = Math.min(this.wallHeight * 0.42, 1.4);
     const sinP = Math.sin(this.polar);
     this.camera.position.set(
-      cx + this.distance * sinP * Math.sin(this.azimuth),
-      this.distance * Math.cos(this.polar) + 1,
-      cz + this.distance * sinP * Math.cos(this.azimuth),
+      lookX + this.distance * sinP * Math.sin(this.azimuth),
+      lookY + this.distance * Math.cos(this.polar),
+      lookZ + this.distance * sinP * Math.cos(this.azimuth),
     );
-    this.camera.lookAt(cx, 0.4, cz);
+    this.camera.lookAt(lookX, lookY, lookZ);
     this.needsRender = true;
   }
 
@@ -323,14 +334,15 @@ export class ThreeViewer {
     canvas.addEventListener('contextmenu', onContextMenu);
 
     const onPointerDown = (event: PointerEvent): void => {
+      event.preventDefault();
       canvas.setPointerCapture(event.pointerId);
       this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      this.mode = event.button === 2 || event.shiftKey ? 'pan' : 'orbit';
-      this.velocity.azimuth = 0;
-      this.velocity.polar = 0;
-      this.dragDistance = 0;
-      if (this.pointers.size === 2) {
+      if (this.pointers.size === 1) {
+        this.mode = event.button === 2 || event.shiftKey ? 'pan' : 'orbit';
+        this.dragDistance = 0;
+      } else if (this.pointers.size === 2) {
         this.pinchDistance = this.pinchGap();
+        this.dragDistance = 999;
       }
     };
 
@@ -347,50 +359,43 @@ export class ThreeViewer {
 
       if (this.pointers.size === 2) {
         const gap = this.pinchGap();
-        if (this.pinchDistance > 0) {
-          this.distance = clamp(this.distance * (this.pinchDistance / Math.max(gap, 1)), 4, 120);
+        if (this.pinchDistance > 0 && gap > 0) {
+          this.zoomBy(this.pinchDistance / gap);
         }
         this.pinchDistance = gap;
-        this.applyCamera();
         return;
       }
-
+      if (!dx && !dy) return;
       if (this.mode === 'pan') {
-        const factor = this.distance / 600;
-        this.target.x -= dx * factor * Math.cos(this.azimuth);
-        this.target.z += dx * factor * Math.sin(this.azimuth);
-        this.target.x -= dy * factor * Math.sin(this.azimuth);
-        this.target.z -= dy * factor * Math.cos(this.azimuth);
+        this.panBy(dx, dy);
       } else {
-        const stepAz = -dx * 0.008;
-        const stepPolar = clamp(this.polar - dy * 0.006, 0.15, 1.45) - this.polar;
-        this.azimuth += stepAz;
-        this.polar += stepPolar;
-        // Simpan kecepatan per frame terakhir untuk inertia saat pointer dilepas.
-        this.velocity.azimuth = stepAz;
-        this.velocity.polar = stepPolar;
+        this.rotateBy(dx, dy);
       }
       this.applyCamera();
+      this.scheduleRender();
     };
 
     const release = (event: PointerEvent): void => {
-      this.pointers.delete(event.pointerId);
+      const had = this.pointers.delete(event.pointerId);
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-      // Tap singkat = klik pilih ruang; drag panjang = hanya orbit.
-      if (event.type === 'pointerup' && event.button === 0 && this.dragDistance < 6) {
+      if (this.pointers.size < 2) this.pinchDistance = 0;
+      // Tap singkat = klik pilih ruang; drag = hanya mengubah kamera.
+      if (had && event.type === 'pointerup' && this.dragDistance < 6) {
         this.handlePick(event);
       }
-      this.dragDistance = 0;
+      if (this.pointers.size === 0) this.dragDistance = 0;
     };
 
     const onPointerLeave = (): void => {
       this.setHover(null);
       this.canvasCursor(false);
+      this.hideTooltip();
     };
 
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault();
-      this.distance = clamp(this.distance * (1 + Math.sign(event.deltaY) * 0.08), 4, 120);
+      const delta = Math.abs(event.deltaY) > 0 ? Math.sign(event.deltaY) : 0;
+      this.zoomBy(delta > 0 ? 1.1 : 0.9);
       this.applyCamera();
       this.scheduleRender();
     };
@@ -410,6 +415,39 @@ export class ThreeViewer {
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('wheel', onWheel);
     };
+  }
+
+  private rotateBy(dx: number, dy: number): void {
+    const rect = this.renderer?.domElement.getBoundingClientRect();
+    const height = Math.max(rect?.height || 420, 200);
+    // Putar mengelilingi target; sensitivitas mengikuti tinggi canvas agar
+    // terasa sama di desktop dan layar sentuh.
+    this.azimuth -= (dx / height) * Math.PI * 1.15;
+    this.polar = clamp(this.polar - (dy / height) * Math.PI * 0.9, 0.08, 1.48);
+  }
+
+  private panBy(dx: number, dy: number): void {
+    if (!this.camera) return;
+    const rect = this.renderer?.domElement.getBoundingClientRect();
+    const height = Math.max(rect?.height || 420, 200);
+    // Konversi piksel ke satuan dunia pada bidang fokus kamera.
+    const worldPerPixel = (2 * this.distance * Math.tan((this.camera.fov * Math.PI / 180) / 2)) / height;
+    // Vektor kanan & depan kamera yang diproyeksikan ke bidang lantai.
+    const sinA = Math.sin(this.azimuth);
+    const cosA = Math.cos(this.azimuth);
+    const rightX = cosA;
+    const rightZ = -sinA;
+    const forwardX = -sinA;
+    const forwardZ = -cosA;
+    // Tarik konten mengikuti kursor: kamera bergerak berlawanan arah.
+    const moveX = (-dx * rightX + dy * forwardX) * worldPerPixel;
+    const moveZ = (-dx * rightZ + dy * forwardZ) * worldPerPixel;
+    this.target.x = clamp(this.target.x + moveX, -this.active.width_m, this.active.width_m);
+    this.target.z = clamp(this.target.z + moveZ, -this.active.depth_m, this.active.depth_m);
+  }
+
+  private zoomBy(factor: number): void {
+    this.distance = clamp(this.distance * factor, MIN_DISTANCE, MAX_DISTANCE);
   }
 
   /** Raycast posisi kursor terhadap pelat ruang lantai aktif. */
@@ -436,6 +474,8 @@ export class ThreeViewer {
     const entry = this.pickRoom(event);
     this.setHover(entry);
     this.canvasCursor(Boolean(entry));
+    if (entry) this.showTooltip(entry, event);
+    else if (!this.pinnedEntry) this.hideTooltip();
   }
 
   /** Klik: pilih ruang (tooltip menempel), klik ruang kosong = lepas pilihan. */
@@ -482,14 +522,15 @@ export class ThreeViewer {
     this.tooltip = tip;
   }
 
-  /** Tooltip di dalam host viewer, mengikuti kursor (hover) atau posisi klik (pin). */
+  /** Tooltip di dalam host viewer, mengikuti kursor. */
   private showTooltip(entry: RoomMeshEntry, event: PointerEvent): void {
     if (!this.tooltip) return;
     const name = entry.room.label || entry.room.key;
     const category = CATEGORY_NAME[entry.room.category || 'other'];
+    const area = Number(entry.room.area) || entry.room.width * entry.room.depth;
     this.tooltip.innerHTML =
       `<strong>${escapeHtml(name)}</strong>` +
-      `<span>${formatNumber(entry.room.area, 1)} m² · ${escapeHtml(category)}</span>`;
+      `<span>${formatNumber(area, 1)} m² · ${escapeHtml(category)}</span>`;
     this.tooltip.style.display = 'block';
     const rect = this.host.getBoundingClientRect();
     const x = clamp(event.clientX - rect.left + 14, 6, Math.max(rect.width - this.tooltip.offsetWidth - 6, 6));
@@ -511,39 +552,12 @@ export class ThreeViewer {
   /** Render on-demand: hanya saat needsRender, hemat GPU/baterai. */
   private scheduleRender(): void {
     if (this.rafId !== null || this.disposed) return;
-    this.rafId = requestAnimationFrame((now) => {
+    this.rafId = requestAnimationFrame(() => {
       this.rafId = null;
       if (this.disposed || !this.renderer || !this.scene || !this.camera) return;
-
-      // Inertia orbit: laju kecepatan meluruh eksponensial (~0,4 dtk) setelah
-      // drag dilepas; berhenti saat kecepatan di bawah ambang atau saat drag.
-      const elapsed = this.lastFrameTime === null ? 16 : Math.min(now - this.lastFrameTime, 100);
-      this.lastFrameTime = now;
-      if (this.pointers.size === 0 && (Math.abs(this.velocity.azimuth) > 1e-4 || Math.abs(this.velocity.polar) > 1e-4)) {
-        const decay = Math.exp(-elapsed / 130);
-        this.azimuth += this.velocity.azimuth * (elapsed / 16);
-        this.polar = clamp(this.polar + this.velocity.polar * (elapsed / 16), 0.15, 1.45);
-        this.velocity.azimuth *= decay;
-        this.velocity.polar *= decay;
-        if (Math.abs(this.velocity.azimuth) < 1e-4 && Math.abs(this.velocity.polar) < 1e-4) {
-          this.velocity.azimuth = 0;
-          this.velocity.polar = 0;
-        }
-        this.applyCamera();
-      } else {
-        this.velocity.azimuth = 0;
-        this.velocity.polar = 0;
-      }
-
       if (this.needsRender) {
         this.renderer.render(this.scene, this.camera);
         this.needsRender = false;
-      }
-      // Lanjutkan frame saat gesture aktif atau inertia masih berjalan.
-      if (this.pointers.size > 0 || this.velocity.azimuth !== 0 || this.velocity.polar !== 0) {
-        this.scheduleRender();
-      } else {
-        this.lastFrameTime = null;
       }
     });
   }
@@ -563,7 +577,6 @@ export class ThreeViewer {
     this.disposed = true;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.rafId = null;
-    // Lepas listener interaksi, tooltip, dan referensi pick yang tersisa.
     if (this.detachInteraction) this.detachInteraction();
     this.detachInteraction = undefined;
     if (this.tooltip) this.tooltip.remove();
@@ -590,6 +603,59 @@ export class ThreeViewer {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+/**
+ * Segmen dinding unik dari batas ruang: sisi yang berhimpit digabung,
+ * ditandai dinding luar bila berada di tepi tapak.
+ */
+function collectWallSegments(rooms: FloorRoom[], width: number, depth: number): WallSegment[] {
+  const intervals = new Map<string, { orient: 'h' | 'v'; coord: number; list: Array<[number, number]> }>();
+  const add = (orient: 'h' | 'v', coord: number, a: number, b: number): void => {
+    if (Math.abs(b - a) < 0.05) return;
+    const c = Math.round(coord * 100) / 100;
+    const key = `${orient}:${c}`;
+    if (!intervals.has(key)) intervals.set(key, { orient, coord: c, list: [] });
+    intervals.get(key)!.list.push([
+      Math.round(Math.min(a, b) * 100) / 100,
+      Math.round(Math.max(a, b) * 100) / 100,
+    ]);
+  };
+  for (const room of rooms) {
+    add('h', room.y, room.x, room.x + room.width);
+    add('h', room.y + room.depth, room.x, room.x + room.width);
+    add('v', room.x, room.y, room.y + room.depth);
+    add('v', room.x + room.width, room.y, room.y + room.depth);
+  }
+  const segments: WallSegment[] = [];
+  for (const group of intervals.values()) {
+    group.list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let current: [number, number] | null = null;
+    for (const pair of group.list) {
+      if (!current) current = [...pair];
+      else if (pair[0] <= current[1] + 0.03) current[1] = Math.max(current[1], pair[1]);
+      else {
+        segments.push(makeWall(group.orient, group.coord, current[0], current[1], width, depth));
+        current = [...pair];
+      }
+    }
+    if (current) segments.push(makeWall(group.orient, group.coord, current[0], current[1], width, depth));
+  }
+  return segments;
+}
+
+function makeWall(
+  orient: 'h' | 'v',
+  coord: number,
+  a: number,
+  b: number,
+  width: number,
+  depth: number,
+): WallSegment {
+  const exterior = orient === 'h'
+    ? (Math.abs(coord) < 0.03 || Math.abs(coord - depth) < 0.03)
+    : (Math.abs(coord) < 0.03 || Math.abs(coord - width) < 0.03);
+  return { orient, coord, a, b, exterior };
 }
 
 /**
@@ -631,7 +697,7 @@ function iconSafe(name: string): string {
   return `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
 }
 
-/** Label teks sebagai sprite; hanya dibuat untuk lantai aktif. */
+/** Label teks sebagai sprite di atas dinding lantai aktif. */
 function makeLabel(THREE: typeof import('three'), text: string): import('three').Sprite {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -651,9 +717,9 @@ function makeLabel(THREE: typeof import('three'), text: string): import('three')
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true }));
   const scale = canvas.width / canvas.height;
-  sprite.scale.set(1.15 * scale, 1.15, 1);
+  sprite.scale.set(1.05 * scale, 1.05, 1);
   return sprite;
 }
 

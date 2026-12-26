@@ -652,6 +652,17 @@ export interface AdminLogEntry {
   created_at: string;
 }
 
+export interface AdminInferenceRuntime {
+  mode: 'gpu' | 'cpu' | 'unknown';
+  label: string;
+  device?: string | null;
+  gpu_layers?: number | null;
+  threads?: number | null;
+  model?: string | null;
+  updated_at?: string | null;
+  source?: string;
+}
+
 export interface AdminOverview {
   timestamp: string;
   server: {
@@ -701,8 +712,10 @@ export interface AdminOverview {
       gpu?: { available?: boolean; name?: string; vram_allocated_gb?: number; vram_reserved_gb?: number; vram_total_gb?: number; torch?: string; source?: string } | null;
       system?: { available?: boolean; ram_total_gb?: number; ram_available_gb?: number; cpu_count?: number } | null;
       queue?: { active?: number; waiting?: number; concurrency?: number } | null;
+      runtime?: AdminInferenceRuntime;
       error?: string;
     };
+    runtime?: AdminInferenceRuntime;
     knowledge: { ready: boolean; documents?: number; provider?: string; model?: string; indexed_at?: string | null; error?: string };
     gpu: {
       available: boolean;

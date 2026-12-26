@@ -121,8 +121,8 @@ yang juga dicatat di log JSON backend.
 | POST | `/api/projects/:id/budget/estimate` | Estimasi RAB langsung |
 | POST | `/api/projects/:id/budget/optimization` | Saran penghematan + ROI |
 | GET | `/api/projects/:id/rab/export?analysis_id=` | Export RAB aktual ke Excel (sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, Validasi & Riwayat, Timeline, Denah) |
-| GET | `/api/projects/:id/drawings` | Metadata gambar kerja skematik (JSON `sheets[]`: cover, denah per lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, perhitungan volume, jadwal volume, catatan; `meta.volume_lines` & `meta.volume_basis_count`) |
-| GET | `/api/projects/:id/drawings/export` | Gambar kerja terpisah sebagai **PDF vektor** A4 landscape (kop gambar, denah, tampak, potongan, atap dengan anotasi volume terhitung, perhitungan volume + asal/rumus take-off, jadwal volume, catatan; terpisah dari export RAB) |
+| GET | `/api/projects/:id/drawings` | Metadata gambar kerja skematik (JSON `sheets[]`: cover/daftar gambar, denah per lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, catatan & asumsi) |
+| GET | `/api/projects/:id/drawings/export` | Gambar kerja terpisah sebagai **PDF vektor** A4 landscape (kop gambar, daftar gambar, denah dengan as/dimensi/dinding/bukaan skematik, tampak, potongan, rencana atap, catatan; tanpa tabel volume/jadwal — ada di RAB; terpisah dari export RAB) |
 
 Sheet **Temuan** memuat kode, arti kode, penjelasan, risiko, rekomendasi,
 tindakan pengguna, solusi, dan bukti dalam teks terbaca (bukan JSON mentah).
@@ -291,7 +291,7 @@ mengembalikan `503 KNOWLEDGE_NOT_READY`.
 | Method | Path | Keterangan |
 | --- | --- | --- |
 | GET | `/api/ai/usage` | Kuota AI harian pengguna, status antrean agregat, riwayat permintaan sendiri |
-| GET | `/api/admin/overview` | Monitoring server, DB, model/inference, GPU/VRAM/RAM (bila tersedia), antrean, penggunaan, log (admin) |
+| GET | `/api/admin/overview` | Monitoring server, DB, model/inference, **mode komputasi AI (`ai.runtime`: `gpu`/`cpu`/`unknown` + perangkat)**, GPU/VRAM/RAM (bila tersedia), antrean, penggunaan, log (admin) |
 | GET | `/api/admin/users` | Daftar pengguna + pemakaian AI, sisa kuota, dan antrean aktif/menunggu per pengguna (admin) |
 | DELETE | `/api/admin/users/:id` | (admin) Hapus akun + proyek/analisis/notifikasi/berkas/avatar. `422 CANNOT_DELETE_SELF`/`LAST_ADMIN`; pengguna biasa `403`; log aktivitas `admin` dicatat |
 | GET | `/api/admin/logs?level=&category=&limit=&offset=` | Log sistem/aktivitas/error (admin) |

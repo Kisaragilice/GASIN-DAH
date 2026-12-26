@@ -21,7 +21,9 @@ declare module 'three' {
     x: number;
     y: number;
     z: number;
+    constructor(x?: number, y?: number, z?: number);
     set(x: number, y: number, z: number): this;
+    copy(value: Vector3): this;
   }
 
   export class Euler {
@@ -167,7 +169,7 @@ declare module 'three' {
   }
 
   export class SpriteMaterial extends Material {
-    constructor(parameters?: { map?: Texture; depthTest?: boolean });
+    constructor(parameters?: { map?: Texture; depthTest?: boolean; transparent?: boolean });
   }
 
   export class Sprite extends Object3D {

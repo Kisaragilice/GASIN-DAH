@@ -98,12 +98,12 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
   workbook berisi Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan
   (kode + arti + solusi + bukti terbaca), Validasi & Riwayat, **Timeline**, dan
   **Denah**. Tombol **Gambar kerja (PDF)** terpisah menghasilkan berkas PDF
-  vektor A4 landscape bergaya gambar teknik (kop gambar, denah tiap lantai
-  dengan as & dimensi, tampak depan/belakang/samping, potongan A-A/B-B,
-  rencana atap skematik, **perhitungan volume tiap baris RAB dengan asal &
-  rumus take-off**, jadwal volume, dan catatan; volume terhitung juga
-  dicantumkan pada denah, tampak, potongan, dan rencana atap; skematik, wajib
-  diverifikasi arsitek/engineer).
+  vektor A4 landscape bergaya gambar teknik (kop gambar, daftar gambar, denah
+  tiap lantai dengan as, dimensi berantai, dinding terarsir & bukaan pintu/
+  jendela skematik, tampak depan/belakang/samping, potongan A-A/B-B, rencana
+  atap skematik, dan catatan/asumsi). Tabel volume, harga, dan jadwal volume
+  tidak digambar di gambar kerja — keduanya ada di dokumen RAB. Skematik,
+  wajib diverifikasi arsitek/engineer.
 - **Temuan yang bisa dipahami** — kode temuan RAB diterjemahkan menjadi arti,
   penyebab, dan solusi; baris yang belum/parsial dihitung diringkas beserta
   langkah perbaikannya di web dan Excel.
@@ -113,12 +113,13 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
   (drag), ditambahkan, diganti nama/kategori, dan disimpan per lantai
   (`PUT /api/projects/:id/floors/:index`). Luas yang tidak tercatat dari data
   proyek ditandai sebagai turunan, bukan dikarang.
-- **Visualisasi 3D** — massa bangunan 3D dari data denah yang sama (Three.js
-  r160, dimuat lazy hanya saat diminta): orbit/zoom/pan mouse dan sentuh,
-  warna per kategori ruang, lantai lain ditampilkan samar menumpuk. Render
-  on-demand (hemat GPU/baterai) dan seluruh resource di-dispose saat pindah
-  rute. Mendukung semua jenis bangunan — denah mengikuti data proyek, bukan
-  hanya rumah tinggal.
+- **Visualisasi 3D** — hanya lantai yang dipilih di tab Denah yang ditampilkan
+  (tidak menumpuk lantai lain), dengan ruang sebagai pelat warna kategori dan
+  **dinding partisi 3D** (dinding luar lebih tebal, dinding antar-ruang lebih
+  tipis, tanpa plafon agar interior terlihat). Three.js r160 dimuat lazy;
+  drag kiri memutar, roda/pinch zoom, drag kanan/Shift menggeser, klik ruang
+  memunculkan detail. Render on-demand dan seluruh resource di-dispose saat
+  pindah rute.
 - **Ganti kata sandi** — di halaman Pengaturan dengan validasi keamanan:
   minimal 8 karakter, huruf + angka/karakter khusus, konfirmasi cocok, dan
   tidak sama dengan kata sandi lama (`POST /api/auth/password`).
@@ -667,9 +668,10 @@ Untuk konteks arsitektur, lanjutkan ke
   tabel `project_floors`; volume dan harga tetap dari take-off/RAB
   deterministik. Menyambungkan perubahan denah ke perhitungan butuh aturan
   konversi geometri → volume pekerjaan yang belum ada.
-- **3D adalah massa bangunan, bukan render arsitektural.** Tidak ada material
-  PBR, bayangan real-time, atau tekstur; tujuannya memberi konteks ruang.
-  Perangkat tanpa WebGL akan melihat pesan kegagalan, bukan crash.
+- **3D adalah sketsa massa & partisi ruang, bukan render arsitektural.** Tidak
+  ada material PBR, bayangan real-time, tekstur, atau bukaan pintu/jendela 3D;
+  tujuannya memberi konteks ruang lantai terpilih. Perangkat tanpa WebGL akan
+  melihat pesan kegagalan, bukan crash.
 - Gambar kerja tersedia langsung sebagai **PDF vektor** (terpisah dari Excel
   RAB; skematik, monokrom, dengan kop gambar dan daftar ruang); rencana
   lanjutan: ekspor PDF RAB, denah dengan bukaan/pintu nyata, kolaborasi

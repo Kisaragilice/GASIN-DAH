@@ -1,4 +1,41 @@
+import fs from 'node:fs';
 import { config } from '../config.js';
+
+/** Baca status mode runtime (CPU/GPU) yang ditulis entrypoint inference. */
+export function readInferenceRuntime() {
+  const file = config.ai.runtimeStatusPath;
+  try {
+    const raw = fs.readFileSync(file, 'utf8');
+    const data = JSON.parse(raw);
+    const mode = data.mode === 'gpu' ? 'gpu' : data.mode === 'cpu' ? 'cpu' : 'unknown';
+    const label = mode === 'gpu'
+      ? `GPU (Vulkan)${data.device ? ` — ${data.device}` : ''}`
+      : mode === 'cpu'
+        ? `CPU-only${data.threads ? ` — ${data.threads} thread` : ''}`
+        : 'Mode tidak diketahui';
+    return {
+      mode,
+      label,
+      device: data.device || null,
+      gpu_layers: Number.isFinite(Number(data.gpu_layers)) ? Number(data.gpu_layers) : null,
+      threads: Number.isFinite(Number(data.threads)) ? Number(data.threads) : null,
+      model: data.model || null,
+      updated_at: data.updated_at || null,
+      source: 'status_file',
+    };
+  } catch {
+    return {
+      mode: 'unknown',
+      label: 'Mode tidak diketahui',
+      device: null,
+      gpu_layers: null,
+      threads: null,
+      model: null,
+      updated_at: null,
+      source: 'unavailable',
+    };
+  }
+}
 
 /** Error khusus LLM agar orchestrator bisa fallback tanpa menelan bug lain. */
 export class LLMError extends Error {
@@ -110,12 +147,14 @@ export class LLMClient {
       if (!response.ok && !loading) {
         return { reachable: false, available: false, error: `Health inference HTTP ${response.status}` };
       }
+      const runtime = readInferenceRuntime();
       if (loading) {
         return {
           reachable: true,
           available: true,
           status: 'idle',
           sleeping: true,
+          runtime,
           note: 'Model sedang tidur (VRAM dilepas); permintaan berikutnya memuat ulang otomatis.',
           model: null,
           loaded_at: null,
@@ -142,6 +181,7 @@ export class LLMClient {
         // dipakai. Permintaan berikutnya memicu muat ulang otomatis, jadi ini
         // tetap "tersedia" (bukan mati) dan wajib dibedakan di UI.
         available: body.status === 'ready' || body.status === 'idle' || body.status === 'ok',
+        runtime,
         status: body.status ?? 'unknown',
         model: body.model ?? null,
         loaded_at: body.loaded_at ?? null,

@@ -151,12 +151,18 @@ router.get('/overview', wrap(async (req, res) => {
   ]);
 
   const queue = getAiQueue().stats();
+  const runtime = inferenceHealth.runtime || {
+    mode: 'unknown',
+    label: 'Mode tidak diketahui',
+    device: null,
+    source: 'unavailable',
+  };
   const gpu = inferenceHealth.gpu && typeof inferenceHealth.gpu === 'object'
     ? { available: true, ...inferenceHealth.gpu }
     : {
       available: false,
       source: 'inference',
-      note: 'Metrik GPU tidak tersedia dari inference service.',
+      note: `Metrik VRAM tidak dilaporkan layanan inference; mode komputasi AI: ${runtime.label}.`,
     };
   const system = inferenceHealth.system && typeof inferenceHealth.system === 'object'
     ? { available: true, ...inferenceHealth.system }
@@ -173,6 +179,7 @@ router.get('/overview', wrap(async (req, res) => {
     ai: {
       model: aiHealth,
       inference: inferenceHealth,
+      runtime,
       knowledge,
       // Klaim GPU/RAM hanya dari metrik yang benar-benar dilaporkan service.
       gpu,

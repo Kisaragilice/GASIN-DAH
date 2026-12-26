@@ -19,16 +19,32 @@ SLEEP="${LLAMA_SLEEP_IDLE_SECONDS:-300}"
 
 GPU_LAYERS=0
 MODE="CPU-only"
+RUNTIME_MODE="cpu"
+DEVICE=""
 for node in /dev/dri/renderD*; do
   if [ -r "$node" ] && [ -w "$node" ]; then
     GPU_LAYERS=99
     MODE="GPU (Vulkan) via $node"
+    RUNTIME_MODE="gpu"
+    DEVICE="$node"
     break
   fi
 done
 
 echo "[inference] mode: $MODE"
 echo "[inference] model: $MODEL"
+
+# Tulis status mode runtime (CPU/GPU) ke volume bersama agar dashboard admin
+# backend dapat menampilkan mode yang benar-benar dipakai inference.
+STATUS_FILE="${INFERENCE_STATUS_FILE:-/status/runtime.json}"
+if mkdir -p "$(dirname "$STATUS_FILE")" 2>/dev/null; then
+  NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  TMP="$STATUS_FILE.tmp.$$"
+  printf '{"mode":"%s","device":"%s","gpu_layers":%s,"threads":%s,"model":"%s","updated_at":"%s"}\n' \
+    "$RUNTIME_MODE" "$DEVICE" "$GPU_LAYERS" "$THREADS" "$ALIAS" "$NOW" > "$TMP" \
+    && mv "$TMP" "$STATUS_FILE" \
+    || rm -f "$TMP"
+fi
 exec /app/llama-server \
   --model "$MODEL" \
   --lora "$LORA" \

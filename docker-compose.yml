@@ -78,6 +78,8 @@ services:
       # ada). Bila host tanpa GPU, Docker membuat direktori kosong dan skrip
       # otomatis memakai CPU. Aturan cgroup 226 = device DRM (GPU AMD).
       - /dev/dri:/dev/dri
+      # Status mode runtime (CPU/GPU) dibaca backend untuk dashboard admin.
+      - gasin-dah-inference-status:/status
     device_cgroup_rules:
       - "c 226:* rwm"
     group_add:
@@ -129,9 +131,11 @@ services:
       AI_MODEL: ${AI_MODEL:-qwen3.5-4b-pupr-lora}
       AI_API_KEY: ${INFERENCE_API_TOKEN:-}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      INFERENCE_STATUS_PATH: /app/inference-status/runtime.json
     volumes:
       - backend-data:/app/data
       - backend-uploads:/app/uploads
+      - gasin-dah-inference-status:/app/inference-status:ro
     networks:
       - rumah-tumbuh
     expose:
@@ -171,6 +175,9 @@ volumes:
   # Model GGUF llama.cpp (diunduh otomatis oleh model-init dari Hugging Face).
   gasin-dah-models:
     name: rumah-tumbuh-models
+  # Status mode runtime inference (CPU-only / GPU Vulkan) untuk admin.
+  gasin-dah-inference-status:
+    name: rumah-tumbuh-inference-status
 
 networks:
   rumah-tumbuh:

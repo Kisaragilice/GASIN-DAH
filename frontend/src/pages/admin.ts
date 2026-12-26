@@ -61,6 +61,9 @@ function renderOverview(
   const gpu = data.ai.gpu;
   const sysMem = data.ai.system_memory;
   const inference = data.ai.inference;
+  const runtime = data.ai.runtime || inference.runtime || { mode: 'unknown', label: 'Mode tidak diketahui' };
+  const runtimeTone = runtime.mode === 'gpu' ? 'success' : runtime.mode === 'cpu' ? 'warning' : 'neutral';
+  const runtimeMarkup = `<span class="pill tone-${runtimeTone}">${escapeHtml(runtime.label)}</span>`;
   const queue = data.queue;
   const errorsToday = data.recent_errors.length;
 
@@ -218,6 +221,7 @@ function renderOverview(
         <div class="panel-head"><div><h2>Status model AI</h2><p>Model inference & Knowledge Engine.</p></div></div>
         <dl class="detail-block">
           <div><dt>Model LLM</dt><dd>${escapeHtml(data.ai.model.model || '—')} · ${data.ai.model.reachable ? (data.ai.model.model_available ? 'tersedia' : 'tidak cocok') : escapeHtml(data.ai.model.error || 'tidak terjangkau')}</dd></div>
+          <div><dt>Mode komputasi AI</dt><dd>${runtimeMarkup} ${escapeHtml(runtime.mode === 'gpu' ? `layanan inference berjalan di GPU (${runtime.gpu_layers ?? '—'} layer GPU)` : runtime.mode === 'cpu' ? `layanan inference berjalan CPU-only (${runtime.threads ?? '—'} thread, tanpa GPU)` : 'status mode belum tersedia dari layanan inference')}${runtime.updated_at ? ` · ${escapeHtml(shortDate(runtime.updated_at))}` : ''}</dd></div>
           <div><dt>Inference</dt><dd>${escapeHtml(inference.status || (inference.reachable ? 'unknown' : 'tidak terjangkau'))}${inference.device ? ` · ${escapeHtml(inference.device)}` : ''}${inference.error ? ` · ${escapeHtml(inference.error)}` : ''}</dd></div>
           <div><dt>Aktivitas inference</dt><dd>${inference.reachable
     ? `${inference.requests ?? '—'} permintaan · ${inference.errors ?? '—'} error · antrean GPU ${inference.queue?.active ?? '—'} aktif / ${inference.queue?.waiting ?? '—'} menunggu`
@@ -232,7 +236,7 @@ function renderOverview(
 
     <div class="split-grid">
       <section class="card panel">
-        <div class="panel-head"><div><h2>VRAM GPU</h2><p>${gpu.available ? 'Dilaporkan layanan AI.' : 'Tidak tersedia.'}</p></div></div>
+        <div class="panel-head"><div><h2>VRAM GPU</h2><p>${gpu.available ? 'Dilaporkan layanan AI.' : `Mode AI: ${runtime.label}`}</p></div></div>
         ${gpuMarkup}
       </section>
       <section class="card panel">

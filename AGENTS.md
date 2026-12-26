@@ -959,6 +959,22 @@ tidak memanggil LLM asli.
   `npm run check` lulus; dokumentasi README, API_REFERENCE, DETERMINISTIC_TOOLS,
   HUMAN_IN_THE_LOOP, openapi, dan AGENTS.md diperbarui.
 
+- **Iterasi 26 Des 2026 — gambar kerja bersih, 3D per lantai, mode AI admin**:
+  1. Gambar kerja tidak lagi memuat tabel volume/jadwal volume (pindah ke
+     ranah RAB); PDF vektor dirapikan mengikuti gaya DED: penanda potongan &
+     sumbu tidak tumpang tindih, kolom/pondasi dijarangkan, bukaan hanya pada
+     bay lebar, skala tiap lembar tercantum di daftar gambar, arsiran tanah
+     sebelum pondasi.
+  2. Viewer 3D hanya menggambar **lantai terpilih** (tidak menumpuk), ruang
+     berupa pelat lantai + **dinding partisi 3D** (dinding luar 17 cm, dalam
+     10 cm, tinggi plafon, tanpa plafon), kontrol orbit/pan/zoom diperbaiki
+     (pan mengikuti fov & ukuran canvas, tanpa inertia), overlay menjelaskan
+     mode "hanya lantai ini".
+  3. `inference/start-inference.sh` menulis `runtime.json` ke volume
+     `rumah-tumbuh-inference-status`; backend `readInferenceRuntime()` dan
+     `/api/admin/overview` mengembalikan `ai.runtime` (`gpu`/`cpu`/`unknown`);
+     halaman admin menampilkan "Mode komputasi AI".
+  Test backend **215/215**; frontend `npm run check` lulus.
 - **Iterasi 23 Des 2026 — gambar kerja profesional langsung PDF**:
   `construction/drawings.js` didesain ulang mengikuti gaya gambar teknik
   referensi (`DED.pdf`, monokrom, A4 landscape) dan digambar langsung ke PDF
