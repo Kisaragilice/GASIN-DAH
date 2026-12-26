@@ -47,6 +47,16 @@ export function categoryForRoom(room) {
   return 'other';
 }
 
+const DEFAULT_ROOM_AREA = {
+  living: 18,
+  bedroom: 12,
+  bathroom: 4,
+  kitchen: 8,
+  work: 12,
+  circulation: 8,
+  other: 10,
+};
+
 function round2(value) {
   return Math.round(value * 100) / 100;
 }
@@ -62,7 +72,7 @@ function format(value) {
  * lain membagi sisa target secara proporsional terhadap jumlah instance
  * (`derived`). Sisa pembulatan masuk instance pertama agar total tepat.
  */
-export function allocateRooms(rooms, targetArea) {
+export function allocateRooms(rooms, targetArea, { fillTarget = true } = {}) {
   const instances = [];
   const usedKeys = new Set();
   for (const room of rooms) {
@@ -99,6 +109,13 @@ export function allocateRooms(rooms, targetArea) {
   const known = instances.reduce((sum, room) => sum + (room.area || 0), 0);
   const missing = instances.filter((room) => room.area === null);
   for (const room of instances) room.area_source = room.area === null ? 'derived' : 'project_data';
+  if (!fillTarget) {
+    // Generator denah: ruang tanpa luas memakai luas awal menurut kategori
+    // (bukan menelan seluruh sisa tapak), lalu proporsi geometri ditentukan
+    // oleh layout. Ini mencegah satu kamar mandi menjadi sebesar seluruh lantai.
+    for (const room of missing) room.area = round2(DEFAULT_ROOM_AREA[room.category] || DEFAULT_ROOM_AREA.other);
+    return instances;
+  }
   if (missing.length) {
     const remaining = Math.max(targetArea - known, missing.length * 2);
     const each = remaining / missing.length;
@@ -209,6 +226,182 @@ function roomShape(room, x, y, w, d) {
   };
 }
 
+/* ---------------------- Sirkulasi & tangga otomatis ---------------------- */
+
+function isCirculationRoom(room) {
+  return room?.category === 'circulation';
+}
+
+function isStairRoom(room) {
+  return /tangga|stair/i.test(`${room?.label || ''} ${room?.key || ''}`);
+}
+
+/**
+ * Pastikan denah memiliki sirkulasi horizontal (koridor) dan tangga untuk
+ * bangunan bertingkat. Data pengguna yang sudah memuat koridor/tangga tidak
+ * ditambah lagi. Semua luas yang ditambahkan bertanda `area_source: 'derived'`
+ * dan diturunkan dari tapak — bukan standar yang diklaim sebagai data proyek.
+ */
+function ensureCirculation(instances, { width, depth, floorCount, floorIndex }) {
+  const out = [...instances];
+  const footprint = round2(width * depth);
+  const keys = new Set(out.map((room) => room.key));
+  const uniqueKey = (base) => {
+    let key = base;
+    let suffix = 2;
+    while (keys.has(key)) { key = `${base}_${suffix}`; suffix += 1; }
+    keys.add(key);
+    return key;
+  };
+  const floorTag = floorIndex > 1 ? `_l${floorIndex}` : '';
+  const nonCirc = out.filter((room) => !isCirculationRoom(room));
+
+  // Koridor hanya bila ada >= 2 ruang non-sirkulasi (ruang tunggal tidak butuh
+  // koridor internal).
+  if (nonCirc.length >= 2 && footprint >= 24 && !out.some((room) => isCirculationRoom(room) && !isStairRoom(room))) {
+    out.push({
+      key: uniqueKey(`koridor${floorTag}`),
+      label: 'Koridor',
+      area: round2(Math.max(1.5, footprint * 0.1)),
+      category: 'circulation',
+      floor: floorIndex,
+      area_source: 'derived',
+      _generated: 'corridor',
+    });
+  }
+  if (floorCount > 1 && !out.some(isStairRoom)) {
+    out.push({
+      key: uniqueKey(`tangga${floorTag}`),
+      label: 'Tangga',
+      area: round2(Math.min(Math.max(2.0 * 3.6, footprint * 0.08), footprint * 0.2)),
+      category: 'circulation',
+      floor: floorIndex,
+      area_source: 'derived',
+      _generated: 'stair',
+    });
+  }
+  return out;
+}
+
+/**
+ * Tata ruang dengan koridor di tengah dan tangga di tepi (untuk bangunan
+ * bertingkat). Semua ruang tetap terhubung ke koridor; tangga berada di posisi
+ * yang sama setiap lantai karena dihitung dari dimensi tapak yang sama.
+ * Bila tapak terlalu kecil atau tidak ada koridor, jatuh kembali ke
+ * slice-and-dice (`layoutRooms`).
+ */
+function layoutWithCirculation(instances, width, depth) {
+  const corridorRoom = instances.find((room) => isCirculationRoom(room) && !isStairRoom(room));
+  const stairRoom = instances.find(isStairRoom) || instances.find((room) => room._generated === 'stair');
+  const regular = instances.filter((room) => room !== corridorRoom && room !== stairRoom);
+  if (!regular.length) {
+    return stairRoom ? [roomShape(stairRoom, 0, 0, width, depth)] : [];
+  }
+  if (!corridorRoom || width < 4 || depth < 4) {
+    // Tanpa koridor (mis. lantai hanya 1 ruang) tetapi ada tangga: sisakan
+    // strip tangga di tepi kanan dengan posisi yang sama seperti lantai lain.
+    if (stairRoom) {
+      const stripW = round2(Math.min(2.6, Math.max(1.9, width * 0.22)));
+      const mainW = round2(width - stripW);
+      if (mainW >= 1.8) {
+        const placed = layoutRooms(regular, mainW, depth);
+        return [
+          ...placed.map((room) => ({ ...room, x: round2(room.x) })),
+          roomShape(stairRoom, mainW, 0, stripW, depth),
+        ];
+      }
+    }
+    return layoutRooms(instances.filter((room) => room !== stairRoom), width, depth);
+  }
+
+  const corridorD = round2(Math.min(1.5, Math.max(1.05, depth * 0.12)));
+  const corridorY = round2((depth - corridorD) / 2);
+  const stairW = stairRoom ? round2(Math.min(2.6, Math.max(1.9, width * 0.22))) : 0;
+  const stairX = round2(width - stairW);
+  const corridorEndX = stairRoom ? stairX : width;
+  if (corridorEndX < 1.6 || (stairRoom && stairW > width * 0.45)) {
+    return layoutRooms(instances.filter((room) => room !== stairRoom), width, depth);
+  }
+
+  // Tangga memenuhi tepi kanan (tangga lurus/tipe U skematik) dan koridor
+  // membentang horizontal di tengah kiri sampai tepi tangga. Dua zona ruang
+  // (atas & bawah koridor) menyederhanakan tata letak dan menjamin semua
+  // ruang berbatasan langsung dengan koridor.
+  const zoneW = corridorEndX;
+  const topH = corridorY;
+  const bottomY = round2(corridorY + corridorD);
+  const bottomH = round2(depth - bottomY);
+  const zones = [];
+  if (topH >= 0.7) zones.push({ id: 'top', side: 'top', x: 0, y: 0, w: zoneW, d: topH, area: zoneW * topH, rooms: [] });
+  if (bottomH >= 0.7) zones.push({ id: 'bottom', side: 'bottom', x: 0, y: bottomY, w: zoneW, d: bottomH, area: zoneW * bottomH, rooms: [] });
+  if (!zones.length) return layoutRooms(instances.filter((room) => room !== stairRoom), width, depth);
+
+  // Bagi ruang ke zona dengan penyeimbangan beban (luas target / luas zona)
+  // agar ruang besar tidak menumpuk di satu sisi.
+  const ordered = [...regular].sort((a, b) => (Number(b.area) || 0) - (Number(a.area) || 0));
+  const loads = zones.map(() => 0);
+  ordered.forEach((room) => {
+    let best = 0;
+    for (let i = 1; i < zones.length; i += 1) {
+      const loadI = loads[i] / zones[i].area;
+      const loadBest = loads[best] / zones[best].area;
+      if (loadI < loadBest) best = i;
+    }
+    zones[best].rooms.push(room);
+    loads[best] += Number(room.area) || 1;
+  });
+  // Jangan biarkan zona kosong bila ada ruang di zona lain.
+  for (let i = 0; i < zones.length; i += 1) {
+    if (zones[i].rooms.length) continue;
+    const donor = zones.map((z, idx) => ({ z, idx })).sort((a, b) => b.z.rooms.length - a.z.rooms.length)[0];
+    if (donor && donor.z.rooms.length > 1) zones[i].rooms.push(donor.z.rooms.pop());
+  }
+
+  // Preferensi zonasi: ruang tamu/keluarga/kerja di sisi depan (zona bawah,
+  // berbatasan sisi masuk), dapur/kamar mandi di sisi belakang. Tukar hanya
+  // bila luas target sebanding agar proporsi ruang tetap seimbang.
+  const frontScore = (room) => {
+    if (room.category === 'living' || room.category === 'work') return 0;
+    if (room.category === 'bedroom') return 1;
+    if (room.category === 'kitchen' || room.category === 'bathroom') return 2;
+    return 1;
+  };
+  const bottomZone = zones.find((zone) => zone.side === 'bottom');
+  const topZone = zones.find((zone) => zone.side === 'top');
+  if (bottomZone && topZone) {
+    for (let pass = 0; pass < 3; pass += 1) {
+      let swapped = false;
+      for (let bi = 0; bi < bottomZone.rooms.length; bi += 1) {
+        for (let ti = 0; ti < topZone.rooms.length; ti += 1) {
+          const b = bottomZone.rooms[bi];
+          const t = topZone.rooms[ti];
+          if (frontScore(b) <= frontScore(t)) continue;
+          const areaB = Number(b.area) || 1;
+          const areaT = Number(t.area) || 1;
+          const ratio = areaB / areaT;
+          const singleEach = bottomZone.rooms.length === 1 && topZone.rooms.length === 1;
+          if (!singleEach && (ratio < 0.7 || ratio > 1.4)) continue;
+          bottomZone.rooms[bi] = t;
+          topZone.rooms[ti] = b;
+          swapped = true;
+          break;
+        }
+        if (swapped) break;
+      }
+      if (!swapped) break;
+    }
+  }
+
+  const out = [];
+  zones.forEach((zone) => {
+    const placed = layoutRooms(zone.rooms, zone.w, zone.d);
+    placed.forEach((room) => out.push({ ...room, x: round2(zone.x + room.x), y: round2(zone.y + room.y) }));
+  });
+  out.push(roomShape(corridorRoom, 0, corridorY, corridorEndX, corridorD));
+  if (stairRoom) out.push(roomShape(stairRoom, stairX, 0, stairW, depth));
+  return out.filter((room) => room.width > 0.05 && room.depth > 0.05);
+}
+
 /**
  * Denah otomatis satu lantai dari data proyek.
  *
@@ -217,7 +410,6 @@ function roomShape(room, x, y, w, d) {
  * @param {number} floorCount total lantai proyek
  */
 export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
-  void floorCount;
   const land = project?.land_info || {};
   const building = project?.building_requirements || {};
   const notes = [];
@@ -261,17 +453,24 @@ export function generateFloorPlan(project, floorIndex = 1, floorCount = 1) {
       building_area_m2: footprint,
       land: { length: landWidth, width: landDepth, kdb },
       notes,
-      rooms: layoutRooms(fallback.map((room) => ({ ...room, area_source: 'derived' })), width, depth),
+      rooms: layoutWithCirculation(
+        ensureCirculation(fallback.map((room) => ({ ...room, area_source: 'derived' })), { width, depth, floorCount, floorIndex }),
+        width, depth,
+      ),
     };
   }
 
-  const instances = allocateRooms(declared, footprint);
-  const totalRoomArea = instances.reduce((sum, room) => sum + (room.area || 0), 0);
+  const allocated = allocateRooms(declared, footprint, { fillTarget: false });
+  const totalRoomArea = allocated.reduce((sum, room) => sum + (room.area || 0), 0);
   if (totalRoomArea > footprint * 1.02) {
     notes.push(`Total luas ruang yang diminta (${format(totalRoomArea)} m²) melebihi luas tapak (${format(footprint)} m²); ruang digambar proporsional agar tetap muat — periksa daftar ruang atau KDB.`);
   }
 
-  const rooms = layoutRooms(instances, width, depth);
+  const instances = ensureCirculation(allocated, { width, depth, floorCount, floorIndex });
+  const rooms = layoutWithCirculation(instances, width, depth);
+  if (rooms.some((room) => ['Koridor', 'Tangga'].includes(room.label))) {
+    notes.push('Koridor dan/atau tangga ditambahkan otomatis (luas turunan) agar sirkulasi dan akses antar-ruang/antar-lantai tersedia; dapat diubah lewat kustomisasi denah.');
+  }
   const placedArea = round2(rooms.reduce((sum, room) => sum + room.width * room.depth, 0));
   if (rooms.length < instances.length) {
     notes.push(`${instances.length - rooms.length} ruang tidak tergambar karena ukuran tapak terlalu kecil; kurangi jumlah ruang atau perbesar lahan.`);
@@ -344,7 +543,7 @@ export function buildFloorPlans(project, floorCount) {
   const footprint = round2(width * depth);
   const ceilingHeight = round2(Number(project?.building_requirements?.ceiling_height_m) || DEFAULT_CEILING_HEIGHT_M);
 
-  const instances = allocateRooms(declared, round2(footprint * count));
+  const instances = allocateRooms(declared, round2(footprint * count), { fillTarget: false });
   const floors = [];
   for (let index = 1; index <= count; index += 1) {
     const floorRooms = instances.filter((room) => room.floor === index || (!room.floor && index === 1));
@@ -356,15 +555,20 @@ export function buildFloorPlans(project, floorCount) {
     let rooms = [];
     if (floorRooms.length) {
       const roomTarget = floorRooms.reduce((sum, room) => sum + (room.area || 0), 0);
-      rooms = layoutRooms(floorRooms, width, depth);
+      const withCirc = ensureCirculation(floorRooms, { width, depth, floorCount: count, floorIndex: index });
+      rooms = layoutWithCirculation(withCirc, width, depth);
       if (!roomTarget) notes.push('Luas ruang lantai ini dibagi proporsional terhadap tapak.');
+      if (withCirc.some((room) => ['Koridor', 'Tangga'].includes(room.label) && room._generated)) {
+        notes.push('Koridor dan/atau tangga ditambahkan otomatis (luas turunan) agar sirkulasi dan akses antar-ruang/antar-lantai tersedia.');
+      }
     } else {
       notes.push('Tidak ada ruang yang ditugaskan di lantai ini — tata letak dasar dibuat dan harus dikustomisasi.');
       const fallback = [
         { key: `ruang_utama_l${index}`, label: 'Ruang utama', count: 1, area: round2(footprint * 0.55), category: 'living' },
         { key: `sirkulasi_l${index}`, label: 'Sirkulasi', count: 1, area: round2(footprint * 0.45), category: 'circulation' },
       ];
-      rooms = layoutRooms(fallback.map((room) => ({ ...room, area_source: 'derived' })), width, depth);
+      const withCirc = ensureCirculation(fallback.map((room) => ({ ...room, area_source: 'derived' })), { width, depth, floorCount: count, floorIndex: index });
+      rooms = layoutWithCirculation(withCirc, width, depth);
     }
     const placedArea = round2(rooms.reduce((sum, room) => sum + room.width * room.depth, 0));
     if (targetArea && placedArea > footprint * 1.02) {

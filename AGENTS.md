@@ -497,6 +497,9 @@ backend/src/middleware/auth.js     verifikasi JWT
 backend/src/routes/projects.js     proyek, wizard, analyze, budget, timeline
 backend/src/routes/floors.js       Tahap 4: API denah per lantai
 backend/src/construction/floors.js Tahap 4: generator denah deterministik
+backend/src/construction/building-model.js Model bangunan tunggal: geometri,
+                                   bukaan/akses, tangga, atap, grid struktur
+                                   skematik, level, dan validasi gambar kerja
 backend/src/routes/analyses.js     detail analisis, tool trace, approval
 backend/src/routes/misc.js         health, live, dashboard, notifications, meta
 backend/src/ai/orchestrator.js     lifecycle analisis + narasi LLM + fallback
@@ -998,6 +1001,41 @@ tidak memanggil LLM asli.
   `meta.volume_lines` dan `meta.volume_basis_count` serta sheet
   `perhitungan-volume`. Test backend **214/214** (assert volume baru);
   frontend `npm run check` lulus.
+
+- **Iterasi 26 Des 2026 (lanjutan) — model bangunan tunggal & gambar kerja
+  arsitektur/struktur skematik**:
+  1. Modul baru `backend/src/construction/building-model.js` menjadi satu sumber
+     geometri untuk denah, tampak, potongan, atap, struktur, dan validasi.
+     Menormalkan `project_floors` tanpa menggeser ruang kustom, menurunkan
+     dinding, pintu masuk (sisi depan), pintu internal, akses koridor/tangga,
+     jendela fasad, bukaan per tampak, elevasi lantai, atap limas + ridge,
+     grid struktur skematik, dan elemen struktur tanpa dimensi/tulangan
+     (`validated:false`, ukuran `null`). Validasi mengeluarkan isu `error` /
+     `warning` / `info` (ruang keluar tapak, tumpang tindih, bukaan
+     bertabrakan, ruang tidak terjangkau, tangga hilang/tidak sejajar, jumlah
+     lantai/luas RAB tidak cocok, struktur belum dihitung, dll.) dengan status
+     `SKEMATIK — BUKAN DED TERVALIDASI` / `PERLU PERBAIKAN GEOMETRI — BUKAN
+     DED`, tidak pernah mengklaim DED tervalidasi. RAB tidak diubah; selisih
+     luas dilaporkan `RAB_AREA_MISMATCH`.
+  2. `floors.js`: generator menambahkan koridor & tangga turunan (`area_source:
+     derived`) bila belum ada, tangga ditempatkan di strip tepi yang sama tiap
+     lantai (termasuk lantai tanpa koridor), preferensi ruang tamu/kerja di
+     depan (pintu masuk) dan dapur/kamar mandi di belakang; data lama tanpa
+     penugasan lantai tetap disalin dan denah kustom tersimpan dipakai apa adanya.
+  3. `drawings.js`: seluruh lembar memakai model bangunan yang sama; bukaan
+     tampak diambil dari pintu/jendela denah, tangga/rangka atap/pondasi
+     digambar pada grid dan level yang sama. Lembar baru: **Rencana pondasi &
+     sloof**, **Rencana struktur tiap lantai**, **Rencana rangka atap**, **Detail
+     konstruksi skematik**, dan **Validasi model & konsistensi**; tabel
+     volume/jadwal tetap tidak ada di gambar kerja (milik RAB). Metadata
+     `/drawings` kini memuat `validation`, `meta.geometry_consistency`, dan
+     `meta.architecture.structure_summary`; PDF menyatakan `BUKAN DED
+     TERVALIDASI`.
+  4. Test backend **222/222** (7 test baru `tests/building-model.test.js`,
+     `tahap4.test.js` & `iterasi22.test.js` diperbarui); frontend `npm run
+     check` lulus; Docker di-rebuild dan PDF nyata diperiksa; dokumentasi
+     README, DETERMINISTIC_TOOLS, TAHAP4, API_REFERENCE, OpenAPI, dan AGENTS.md
+     diperbarui.
 
 ## Prioritas Pengembangan Berikutnya
 

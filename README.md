@@ -99,11 +99,16 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
   (kode + arti + solusi + bukti terbaca), Validasi & Riwayat, **Timeline**, dan
   **Denah**. Tombol **Gambar kerja (PDF)** terpisah menghasilkan berkas PDF
   vektor A4 landscape bergaya gambar teknik (kop gambar, daftar gambar, denah
-  tiap lantai dengan as, dimensi berantai, dinding terarsir & bukaan pintu/
-  jendela skematik, tampak depan/belakang/samping, potongan A-A/B-B, rencana
-  atap skematik, dan catatan/asumsi). Tabel volume, harga, dan jadwal volume
-  tidak digambar di gambar kerja — keduanya ada di dokumen RAB. Skematik,
-  wajib diverifikasi arsitek/engineer.
+  tiap lantai dengan as/grid, dimensi berantai, dinding terarsir, bukaan pintu/
+  jendela & tangga yang diturunkan dari satu model bangunan, tampak depan/
+  belakang/samping dengan bukaan fasad yang sama, potongan A-A/B-B, rencana
+  atap, rencana pondasi & sloof, rencana struktur tiap lantai, rencana rangka
+  atap, detail konstruksi skematik, lembar validasi model & konsistensi, dan
+  catatan/asumsi). Elemen struktur hanya grid/penanda tanpa dimensi atau
+  tulangan yang dikarang; status dokumen **BUKAN DED TERVALIDASI** dan
+  perbedaan luas dengan RAB dilaporkan sebagai peringatan. Tabel volume, harga,
+  dan jadwal volume tidak digambar di gambar kerja — keduanya ada di dokumen
+  RAB. Skematik, wajib diverifikasi arsitek/engineer.
 - **Temuan yang bisa dipahami** — kode temuan RAB diterjemahkan menjadi arti,
   penyebab, dan solusi; baris yang belum/parsial dihitung diringkas beserta
   langkah perbaikannya di web dan Excel.

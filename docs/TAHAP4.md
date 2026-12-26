@@ -107,6 +107,19 @@ Kategori yang sama dipakai warna denah 2D dan material 3D agar konsisten.
 Semua endpoint memakai `authRequired` dan `getOwnedProject()`
 (404 bila tidak ada, 403 bila bukan milik pengguna dan bukan admin).
 
+### 4.1 Model bangunan & gambar kerja
+
+`backend/src/construction/building-model.js` menjadi sumber geometri tunggal
+untuk denah, tampak, potongan, rencana atap, lembar struktur skematik, dan
+validasi (lihat `docs/DETERMINISTIC_TOOLS.md`). Generator `floors.js` kini
+menambahkan koridor & tangga turunan (`area_source: 'derived'`) bila belum ada,
+menempatkan tangga pada strip tepi yang sama di setiap lantai, dan
+memprioritaskan ruang tamu/kerja di sisi depan (pintu masuk) sementara
+dapur/kamar mandi di sisi belakang; denah kustom yang sudah tersimpan tidak
+diubah. Gambar kerja PDF memakai model tersebut sehingga bukaan fasad, elevasi,
+bentuk atap, grid struktur, dan lembar validasi konsisten; status dokumen
+selalu skematik dan tidak mengklaim DED tervalidasi.
+
 ## 5. Denah 2D interaktif
 
 `frontend/src/components/floorplan.ts` — dipasang di tab **Denah**

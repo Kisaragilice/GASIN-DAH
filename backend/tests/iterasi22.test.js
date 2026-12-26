@@ -209,11 +209,19 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.ok(ids.includes('potongan-aa'));
   assert.ok(ids.includes('potongan-bb'));
   assert.ok(ids.includes('rencana-atap'));
+  assert.ok(ids.includes('rencana-pondasi'));
+  assert.ok(ids.includes('rencana-struktur-lantai-1'));
+  assert.ok(ids.includes('rencana-rangka-atap'));
+  assert.ok(ids.includes('detail-konstruksi'));
+  assert.ok(ids.includes('validasi'));
   assert.ok(ids.includes('catatan'));
   // Tabel volume/jadwal volume milik RAB, bukan gambar kerja.
   assert.ok(!ids.includes('perhitungan-volume'));
   assert.ok(!ids.includes('jadwal-volume'));
   assert.equal(drawings.body.data.meta.schematic, true);
+  assert.equal(drawings.body.data.meta.validation.engineering_validated, false);
+  assert.equal(drawings.body.data.meta.validation.status, 'schematic_unvalidated');
+  assert.equal(drawings.body.data.meta.source, 'project_floors');
   assert.ok(drawings.body.data.sheets.every((sheet) => !('svg' in sheet)));
 
   const drawingPdf = await request(`/api/projects/${project.id}/drawings/export`);
@@ -238,6 +246,12 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.match(content, /POTONGAN A - A/);
   assert.match(content, /POTONGAN B - B/);
   assert.match(content, /RENCANA ATAP/);
+  assert.match(content, /RENCANA PONDASI & SLOOF/);
+  assert.match(content, /RENCANA STRUKTUR LANTAI 1/);
+  assert.match(content, /RENCANA RANGKA ATAP/);
+  assert.match(content, /DETAIL KONSTRUKSI SKEMATIK/);
+  assert.match(content, /VALIDASI MODEL & KONSISTENSI/);
+  assert.match(content, /BUKAN DED TERVALIDASI/);
   assert.match(content, /CATATAN & ASUMSI/);
   assert.doesNotMatch(content, /PERHITUNGAN VOLUME PEKERJAAN/);
   assert.doesNotMatch(content, /JADWAL VOLUME PEKERJAAN/);

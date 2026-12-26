@@ -83,18 +83,41 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
   `severity`), `formatEvidence()` untuk bukti terbaca di Excel (mis.
   `volume: 12; total: Rp1.000`), dan `summarizeIssueCodes()` untuk ringkasan
   per kode di UI/export.
+- `building-model.js` — **model bangunan deterministik**: satu sumber geometri
+  untuk denah, tampak, potongan, atap, rencana struktur, dan validasi. Modul
+  menormalkan `project_floors` (denah tersimpan/kustomisasi pengguna tidak
+  digeser), menggabungkan dinding dari sisi ruang, menurunkan pintu masuk
+  (sisi depan), pintu internal, akses koridor/tangga, jendela fasad, dan
+  bukaan per tampak; menghitung elevasi lantai dari tinggi plafon; menentukan
+  bentuk atap (limas) + ridge; menyusun grid struktur skematik dari koordinat
+  dinding/tapak; menandai kolom/balok/sloof/pondasi/pelat/rangka atap sebagai
+  `validated: false` dengan dimensi `null` (`belum_dihitung`) — **tidak mengarang
+  ukuran penampang, tulangan, atau kapasitas**. Validasi mengeluarkan isu
+  `error` (ruang keluar tapak, tumpang tindih, dimensi tapak hilang, bukaan
+  bertabrakan), `warning` (luas ruang tidak cocok, tanpa sirkulasi, ruang tidak
+  terjangkau/tanpa pintu, lantai/tangga tidak lengkap atau tidak sejajar,
+  jumlah lantai tidak cocok, luas RAB tidak cocok dengan geometri), dan `info`
+  (struktur belum dihitung, gambar skematik, lantai salinan). Status dokumen
+  `SKEMATIK — BUKAN DED TERVALIDASI` (atau `PERLU PERBAIKAN GEOMETRI — BUKAN
+  DED` bila ada error); tidak pernah mengklaim DED tervalidasi.
 - `drawings.js` — generator gambar kerja teknis deterministik (monokrom,
-  A4 landscape) yang digambar langsung ke PDF vektor lewat `export/pdf.js`:
-  cover & daftar gambar (dengan skala per lembar), denah tiap lantai dari
-  `project_floors` (dinding terarsir, sumbu/axis, rantai dimensi, bukaan pintu/
-  jendela skematik, penanda potongan), tampak depan/belakang/samping kiri/kanan
-  (bidang tanah, plint, jendela/pintu skematik, level, dimensi), potongan
-  A-A/B-B (pelat & kolom/balok/pondasi skematik, arsiran tanah, rangka atap
-  skematik, level), rencana atap, dan catatan/asumsi. Tabel volume, harga,
-  dan jadwal volume tidak digambar di gambar kerja karena milik dokumen RAB.
-  Diekspor lewat `GET /api/projects/:id/drawings/export` (`application/pdf`),
-  terpisah dari workbook Excel RAB. Tidak menggambar detail struktur/arsitektur
-  yang belum dihitung dan tidak mengubah angka RAB.
+  A4 landscape) dari `building-model.js` yang digambar langsung ke PDF vektor
+  lewat `export/pdf.js`: cover & daftar gambar (skala per lembar, status
+  validasi), denah tiap lantai dari `project_floors` (dinding terarsir, as/grid
+  yang sama dengan struktur, rantai dimensi, bukaan pintu/jendela, simbol
+  tangga, penanda potongan), tampak depan/belakang/samping kiri/kanan (bukaan
+  fasad diambil dari model denah, plint, level, profil atap), potongan A-A/B-B
+  (level, pelat, kolom/balok/pondasi skematik, arsiran tanah, tangga dan rangka
+  atap skematik), rencana atap (ridge/hip dari footprint yang sama), **rencana
+  pondasi & sloof**, **rencana struktur tiap lantai**, **rencana rangka atap**,
+  **detail konstruksi skematik**, **lembar validasi model & konsistensi**, dan
+  catatan/asumsi. Semua lembar struktur hanya grid/penanda (K1/B1/S1/F1) tanpa
+  dimensi/tulangan. Tabel volume, harga, dan jadwal volume tidak digambar di
+  gambar kerja karena milik dokumen RAB. Diekspor lewat
+  `GET /api/projects/:id/drawings/export` (`application/pdf`), terpisah dari
+  workbook Excel RAB. Tidak mengubah angka RAB; bila luas RAB berbeda dari
+  geometri denah, perbedaan dilaporkan sebagai `RAB_AREA_MISMATCH` dan RAB
+  perlu dianalisis ulang.
 ## Rumus per modul
 
 ### Geometri (`geometry.js`)

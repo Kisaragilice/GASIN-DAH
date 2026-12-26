@@ -199,16 +199,16 @@ export const openapi = {
       get: {
         tags: ['Floors'],
         summary: 'Metadata gambar kerja skematik proyek (JSON)',
-        description: 'Daftar lembar (cover/daftar gambar, denah tiap lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, catatan & asumsi) tanpa SVG/HTML. PDF diunduh lewat /drawings/export. Tabel volume/jadwal volume ada di dokumen RAB. Bersifat skematik; tidak mengubah angka RAB.',
+        description: 'Daftar lembar dari model bangunan deterministik (cover, denah tiap lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, rencana pondasi & sloof, rencana struktur tiap lantai, rencana rangka atap, detail konstruksi, validasi, catatan) tanpa SVG/HTML. Menyertakan meta.validation (isu error/peringatan/info, counts, document_status, engineering_validated:false), meta.geometry_consistency, dan sheets[]. PDF diunduh lewat /drawings/export. Tabel volume/jadwal volume ada di dokumen RAB. Bersifat skematik; tidak mengklaim DED tervalidasi dan tidak mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
-        responses: { 200: { description: '{ project_id, project_name, generated_at, meta, sheets[] }' }, 404: { description: 'Proyek tidak ditemukan' } },
+        responses: { 200: { description: '{ project_id, project_name, generated_at, meta, validation, sheets[] }' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
     },
     '/api/projects/{id}/drawings/export': {
       get: {
         tags: ['Floors'],
         summary: 'Export gambar kerja langsung sebagai PDF vektor',
-        description: 'PDF A4 landscape bergaya gambar teknik (monokrom, kop gambar): cover & daftar gambar dengan skala, denah tiap lantai dengan dinding terarsir, as, dimensi berantai & bukaan skematik, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap skematik, dan catatan/asumsi. Tanpa tabel volume/jadwal volume (ada di RAB). Terpisah dari export Excel RAB; tidak mengubah angka RAB.',
+        description: 'PDF A4 landscape bergaya gambar teknik (monokrom, kop gambar): cover & daftar gambar, denah tiap lantai dengan dinding terarsir/as/dimensi/bukaan & tangga, tampak depan/belakang/samping dengan bukaan dari denah yang sama, potongan A-A/B-B, rencana atap, rencana pondasi & sloof, rencana struktur tiap lantai, rencana rangka atap, detail konstruksi skematik, lembar validasi model, dan catatan/asumsi. Elemen struktur hanya grid/penanda tanpa dimensi/tulangan dan status dokumen BUKAN DED TERVALIDASI. Tanpa tabel volume/jadwal volume (ada di RAB). Terpisah dari export Excel RAB; tidak mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: 'File .pdf (application/pdf)' }, 404: { description: 'Proyek tidak ditemukan' } },
       },

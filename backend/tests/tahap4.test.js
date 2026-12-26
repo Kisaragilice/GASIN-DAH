@@ -215,9 +215,24 @@ test('generator denah: ruang per lantai menghasilkan lantai yang berbeda', () =>
   assert.equal(floors.length, 3);
 
   const keysOf = (floor) => floor.rooms.map((room) => room.key).sort();
-  assert.deepEqual(keysOf(floors[0]), ['dapur', 'tamu']);
-  assert.deepEqual(keysOf(floors[1]), ['kamar_mandi_1', 'kamar_mandi_2', 'kamar_tidur_1', 'kamar_tidur_2']);
-  assert.deepEqual(keysOf(floors[2]), ['ruang_kerja']);
+  // Generator menambahkan koridor & tangga turunan agar semua ruang dapat
+  // diakses dan tangga sejajar antar-lantai (ditandai area_source derived).
+  assert.deepEqual(keysOf(floors[0]), ['dapur', 'koridor', 'tamu', 'tangga']);
+  assert.deepEqual(keysOf(floors[1]), ['kamar_mandi_1', 'kamar_mandi_2', 'kamar_tidur_1', 'kamar_tidur_2', 'koridor_l2', 'tangga_l2']);
+  // Lantai 3 hanya satu ruang non-sirkulasi -> tanpa koridor, tetap bertangga.
+  assert.deepEqual(keysOf(floors[2]), ['ruang_kerja', 'tangga_l3']);
+  const generated = floors.flatMap((floor) => floor.rooms.filter((room) => ['Koridor', 'Tangga'].includes(room.label)));
+  assert.ok(generated.length > 0);
+  assert.ok(generated.every((room) => room.area_source === 'derived'));
+  // Tangga tiap lantai menempati posisi yang sama (tersambung vertikal).
+  const stairs = floors.map((floor) => floor.rooms.find((room) => /tangga/i.test(room.label)));
+  assert.ok(stairs.every(Boolean));
+  for (const stair of stairs.slice(1)) {
+    assert.ok(Math.abs(stair.x - stairs[0].x) < 0.05);
+    assert.ok(Math.abs(stair.y - stairs[0].y) < 0.05);
+    assert.ok(Math.abs(stair.width - stairs[0].width) < 0.05);
+    assert.ok(Math.abs(stair.depth - stairs[0].depth) < 0.05);
+  }
 
   // Lantai berbeda: penugasan per lantai tidak lagi menghasilkan salinan.
   assert.notDeepEqual(keysOf(floors[0]), keysOf(floors[1]));

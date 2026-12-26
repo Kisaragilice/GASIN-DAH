@@ -121,14 +121,14 @@ yang juga dicatat di log JSON backend.
 | POST | `/api/projects/:id/budget/estimate` | Estimasi RAB langsung |
 | POST | `/api/projects/:id/budget/optimization` | Saran penghematan + ROI |
 | GET | `/api/projects/:id/rab/export?analysis_id=` | Export RAB aktual ke Excel (sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, Validasi & Riwayat, Timeline, Denah) |
-| GET | `/api/projects/:id/drawings` | Metadata gambar kerja skematik (JSON `sheets[]`: cover/daftar gambar, denah per lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, catatan & asumsi) |
-| GET | `/api/projects/:id/drawings/export` | Gambar kerja terpisah sebagai **PDF vektor** A4 landscape (kop gambar, daftar gambar, denah dengan as/dimensi/dinding/bukaan skematik, tampak, potongan, rencana atap, catatan; tanpa tabel volume/jadwal — ada di RAB; terpisah dari export RAB) |
+| GET | `/api/projects/:id/drawings` | Metadata gambar kerja skematik dari model bangunan (JSON `sheets[]`: cover, denah per lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, rencana pondasi & sloof, rencana struktur tiap lantai, rencana rangka atap, detail konstruksi, validasi, catatan) + `meta.validation` (isu/`counts`/`document_status`/`engineering_validated:false`) & `meta.geometry_consistency` |
+| GET | `/api/projects/:id/drawings/export` | Gambar kerja terpisah sebagai **PDF vektor** A4 landscape dari model yang sama (kop gambar, daftar gambar, denah dengan as/dimensi/dinding/bukaan & tangga, tampak, potongan, rencana atap, lembar struktur skematik tanpa dimensi/tulangan, detail skematik, validasi & status `BUKAN DED TERVALIDASI`; tanpa tabel volume/jadwal — ada di RAB; terpisah dari export RAB) |
 
 Sheet **Temuan** memuat kode, arti kode, penjelasan, risiko, rekomendasi,
 tindakan pengguna, solusi, dan bukti dalam teks terbaca (bukan JSON mentah).
 Sheet **Timeline** dan **Denah** memakai data timeline analisis dan
 `project_floors` (atau denah hasil generate deterministik bila belum tersimpan).
-Gambar kerja bersifat skematik dan tidak mengubah angka RAB.
+Gambar kerja bersifat skematik dan tidak mengubah angka RAB. Bila `building_area` RAB berbeda dari luas geometri denah, metadata validasi melaporkan `RAB_AREA_MISMATCH` (peringatan) dan RAB perlu dianalisis ulang; RAB tidak dihitung ulang diam-diam.
 
 ## Timeline & fase
 
