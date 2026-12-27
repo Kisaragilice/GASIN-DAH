@@ -1075,6 +1075,42 @@ tidak memanggil LLM asli.
      desain tulangan/profil/fondasi & validasi kapasitas/SNI belum ada,
      IfcOpenShell menyusul, FreeCAD bukan dependensi.
 
+- **Iterasi 27 Des 2026 (lanjutan) — Full Engineering Engine di branch `feature/engineering-engine`** (belum di-commit saat laporan ini):
+  1. **Desain deterministik 12 modul SNI**: `standards.js`, `concrete-design.js`
+     (balok, kolom kurva P-M, pelat, tangga, fondasi dangkal/strip/pile cap),
+     `steel-design.js` (balok dengan LTB, kolom H1, tarik, tekan, baut, las),
+     `truss.js` (rangka batang 2D direct stiffness), `roof.js` (gording & kuda-kuda).
+     Data kurang → `requires_data`; hasil selalu `safety_verified:false`,
+     `standard_compliance:not_certified`. Perbaikan bug saat implementasi:
+     satuan `E` truss, satuan panjang las (meter), `ie_mm4`, status lendutan
+     balok/pelat/tangga, rasio tulangan kolom, validasi pile cap eksplisit.
+  2. **Load case & kombinasi SNI**: `loads.js` + dukungan `load_cases` D/L/Lr/W/E
+     pada Building Model/`frame.js`/`analysis.js`; solver per load case,
+     superposisi linear, envelope, `combination_plan` (dipakai/dilewati).
+     Desain `members` mengambil demand dari envelope gaya analisis.
+  3. **Koordinasi arsitektur–struktur–MEP** (`coordination.js`): ruang/bukaan/
+     kolom/tangga/shaft/titik listrik/fixture basah/kapasitas listrik; MEP tanpa
+     data dicatat `required_data`. Generator bukaan fasad kini menghindari garis
+     kolom grid skematik sehingga proyek hasil generator tidak memunculkan
+     `COLUMN_OPENING_CONFLICT` palsu; konflik tetap terdeteksi untuk bukaan
+     yang benar-benar menabrak kolom.
+  4. **Pipeline & narasi**: `pipeline.js` menjalankan Building Model → koordinasi
+     → analisis (opsional) → desain → sinkronisasi gambar kerja/RAB (opsional)
+     dengan status per tahap dan tanpa LLM menghitung. `narration.js` memakai
+     Qwen hanya untuk menjelaskan; angka diverifikasi terhadap fakta hasil
+     (`source_of_truth:false`, `unverified_numbers`), kegagalan LLM tidak
+     menggagalkan pipeline. API baru: `/api/engineering/design`,
+     `/design/batch`, `/projects/:id/coordination`, `/projects/:id/pipeline`,
+     `/full`, dan `/design` (mode desain).
+  5. **Frontend**: tab **Rekayasa** di detail proyek
+     (`components/engineering.ts`) menampilkan ringkasan Building Model, form
+     JSON opsional untuk data teknis eksplisit, hasil per tahap, konflik,
+     tabel desain, data kurang, narasi opsional, dan unduh gambar kerja PDF.
+  6. Test backend **240/240** (termasuk `tests/engineering-design.test.js`),
+     frontend `npm run check` lulus, E2E baru
+     `frontend/e2e/engineering.e2e.mjs` (desktop/mobile). Dokumentasi
+     `docs/ENGINEERING_ENGINE.md`, README, OpenAPI, dan AGENTS.md diperbarui.
+
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:

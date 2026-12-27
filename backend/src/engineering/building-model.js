@@ -211,16 +211,32 @@ function normalizeElementLoad(raw, index) {
   };
 }
 
+function normalizeLoadSet(loadsRaw) {
+  const raw = loadsRaw && typeof loadsRaw === 'object' ? loadsRaw : {};
+  return {
+    nodes: (Array.isArray(raw.nodes) ? raw.nodes : []).map(normalizeNodeLoad),
+    elements: (Array.isArray(raw.elements) ? raw.elements : []).map(normalizeElementLoad),
+  };
+}
+
 function normalizeAnalysisData(raw) {
   const input = raw && typeof raw === 'object' ? raw : {};
   const supportsRaw = Array.isArray(input.supports) ? input.supports : [];
-  const loadsRaw = input.loads && typeof input.loads === 'object' ? input.loads : {};
+  const loadCasesRaw = input.load_cases && typeof input.load_cases === 'object' ? input.load_cases : {};
+  const loadCases = {};
+  for (const [name, value] of Object.entries(loadCasesRaw)) {
+    if (!['D', 'L', 'Lr', 'W', 'E'].includes(name)) {
+      throw new EngineeringError(422, 'INVALID_LOAD_CASE', `load_cases.${name} tidak dikenal (didukung: D, L, Lr, W, E)`);
+    }
+    if (!value || typeof value !== 'object') {
+      throw new EngineeringError(422, 'INVALID_LOAD_CASE', `load_cases.${name} harus objek { nodes, elements }`);
+    }
+    loadCases[name] = normalizeLoadSet(value);
+  }
   return {
     supports: supportsRaw.map(normalizeSupport),
-    loads: {
-      nodes: (Array.isArray(loadsRaw.nodes) ? loadsRaw.nodes : []).map(normalizeNodeLoad),
-      elements: (Array.isArray(loadsRaw.elements) ? loadsRaw.elements : []).map(normalizeElementLoad),
-    },
+    loads: normalizeLoadSet(input.loads),
+    load_cases: loadCases,
   };
 }
 
@@ -525,7 +541,8 @@ function summarize(model) {
   if (!model.materials.length) required.add('materials (E_kPa eksplisit)');
   if (!model.sections.length) required.add('sections (A_m2/I_m4 atau dimensi eksplisit)');
   if (!model.supports.length) required.add('supports (tumpuan: ux/uy/rz eksplisit)');
-  if (!model.loads.nodes.length && !model.loads.elements.length) required.add('loads (beban eksplisit)');
+  const hasCaseLoads = Object.values(model.load_cases || {}).some((item) => item.nodes.length || item.elements.length);
+  if (!model.loads.nodes.length && !model.loads.elements.length && !hasCaseLoads) required.add('loads (beban eksplisit)');
   model.required_data = [...required];
   model.summary = {
     levels: model.levels.length,
@@ -542,6 +559,7 @@ function summarize(model) {
     supports: model.supports.length,
     nodal_loads: model.loads.nodes.length,
     element_loads: model.loads.elements.length,
+    load_cases: Object.keys(model.load_cases || {}),
   };
   model.validation = {
     issues: model.issues,
@@ -589,6 +607,7 @@ function createModel({ source, meta, levels, gridX, gridY, rooms = [], engineeri
     nodes: generated.nodes,
     supports: analysisData.supports,
     loads: analysisData.loads,
+    load_cases: analysisData.load_cases,
     issues: generated.issues,
     required_data: [...generated.required_data],
     limitations: [

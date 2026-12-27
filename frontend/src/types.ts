@@ -1032,3 +1032,119 @@ export interface OrchestratorRequest {
   optimization?: Record<string, unknown>;
   qa?: Record<string, unknown>;
 }
+
+/* ---------------------------- Engineering Engine -------------------------- */
+
+export interface EngineeringModelSummary {
+  levels?: number;
+  grid_x?: number;
+  grid_y?: number;
+  columns?: number;
+  beams?: number;
+  slabs?: number;
+  foundations?: number;
+  load_cases?: string[];
+  materials?: number;
+  sections?: number;
+  [key: string]: unknown;
+}
+
+export interface EngineeringModel {
+  schema?: string;
+  status?: string;
+  summary?: EngineeringModelSummary;
+  required_data?: string[];
+  grid?: { x?: Array<{ id: string; coordinate_m: number }>; y?: Array<{ id: string; coordinate_m: number }> };
+  materials?: Array<Record<string, unknown>>;
+  sections?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+export interface EngineeringConflict {
+  severity?: string;
+  code?: string;
+  message?: string;
+  element?: string | null;
+  floor_index?: number | null;
+  details?: unknown;
+}
+
+export interface EngineeringCoordination {
+  engine?: string;
+  status?: string;
+  counts?: { total?: number; error?: number; warning?: number; by_category?: Record<string, number> };
+  conflicts?: EngineeringConflict[];
+  mep?: {
+    summary?: { electrical_points?: number; plumbing_fixtures?: number; shafts?: number };
+    electrical_load?: { connected_load_kVA?: number; supply_capacity_kVA?: number; utilization?: number; ok?: boolean } | null;
+    required_data?: string[];
+  };
+  specifications?: Array<Record<string, unknown>>;
+  required_data?: string[];
+  safety_verified?: boolean;
+  [key: string]: unknown;
+}
+
+export interface EngineeringDesignMember {
+  element?: string;
+  design_kind?: string;
+  source_element_id?: string | null;
+  status?: string;
+  demand_source?: string;
+  demand_used?: Record<string, unknown>;
+  outputs?: Record<string, unknown> | null;
+  issues?: EngineeringConflict[];
+  required_data?: string[];
+  standard_reference?: string;
+  safety_verified?: boolean;
+  [key: string]: unknown;
+}
+
+export interface EngineeringPipelineResult {
+  engine?: string;
+  status?: string;
+  stage_status?: Record<string, string>;
+  building_model?: {
+    schema?: string;
+    status?: string;
+    summary?: EngineeringModelSummary;
+    required_data?: string[];
+    validation?: Record<string, unknown>;
+  };
+  coordination?: EngineeringCoordination;
+  analysis?: {
+    status?: string;
+    solver_error?: { code?: string; message?: string } | null;
+    analysis_input?: {
+      combination_plan?: {
+        load_cases?: string[];
+        combinations_used?: string[];
+        envelope_basis?: string;
+      } | null;
+    };
+    validation?: { counts?: { fail?: number; warning?: number; info?: number }; status?: string };
+    results?: Record<string, unknown> | null;
+    design?: { status?: string; members?: EngineeringDesignMember[] } | null;
+    [key: string]: unknown;
+  } | null;
+  design?: {
+    status?: string;
+    members?: EngineeringDesignMember[];
+    summary?: Record<string, number>;
+  };
+  drawings?: { status?: string; sheet_count?: number | null; sheet_ids?: string[]; error?: string } | null;
+  cost?: { status?: string; total?: number | null; error?: string } | null;
+  failures?: Array<Record<string, unknown>>;
+  required_data?: string[];
+  narration?: {
+    status?: string;
+    narration?: string | null;
+    source_of_truth?: boolean;
+    verified_numbers?: boolean;
+    unverified_numbers?: string[];
+    error?: string;
+  };
+  safety_verified?: boolean;
+  standard_compliance?: string;
+  [key: string]: unknown;
+}

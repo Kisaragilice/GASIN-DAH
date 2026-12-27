@@ -11,6 +11,8 @@ import type {
   AnalyzeResponse,
   Approval,
   DashboardData,
+  EngineeringModel,
+  EngineeringPipelineResult,
   FloorPlan,
   FloorsResponse,
   HealthResponse,
@@ -199,6 +201,14 @@ export const api = {
   orchestratorHistory: (projectId: number, limit = 10) =>
     request<OrchestratorRunSummary[]>(`/orchestrator/${projectId}/history${queryString({ limit })}`),
   orchestratorMeta: () => request<OrchestratorMeta>('/orchestrator', { auth: false }),
+  // Engineering Engine: output solver/desain deterministik, bukan klaim aman/SNI.
+  engineeringModel: (projectId: number) => request<EngineeringModel>(`/engineering/projects/${projectId}/model`),
+  runEngineeringPipeline: (projectId: number, body: Record<string, unknown>) =>
+    request<EngineeringPipelineResult>(`/engineering/projects/${projectId}/pipeline`, {
+      method: 'POST',
+      body,
+      timeout: 360000,
+    }),
   // Specialist dapat dipanggil langsung tanpa orchestrator (Fase 4).
   runSpecialist: (name: string, body: { input?: Record<string, unknown>; narrate?: boolean }) =>
     request<SpecialistCallResult>(`/specialists/${encodeURIComponent(name)}`, {

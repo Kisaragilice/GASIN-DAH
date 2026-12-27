@@ -216,47 +216,55 @@ export function selectFrame(model, options = {}) {
 
   /* -------------------------------- Beban --------------------------------- */
   const warnings = [];
-  const nodalLoads = [];
-  for (const load of model.loads.nodes) {
-    if (!levelIndex.has(load.level_id)) continue;
-    if (axis === 'x' && load.grid_y && load.grid_y !== line) continue;
-    if (axis === 'y' && load.grid_x && load.grid_x !== line) continue;
-    const alongCoordinate = axis === 'x' ? load.grid_x : load.grid_y;
-    if (!alongCoordinate) {
-      throw new EngineeringError(
-        422,
-        'LOAD_GRID_REQUIRED',
-        `Beban nodal membutuhkan ${alongAxisName} pada rangka sumbu ${axis}`,
-      );
-    }
-    const nodeId = nodeIdFor(load.level_id, alongCoordinate);
-    if (!frameNodeIds.has(nodeId)) {
-      throw new EngineeringError(422, 'LOAD_NODE_NOT_FOUND', `Beban merujuk node yang tidak ada di rangka: ${nodeId}`);
-    }
-    nodalLoads.push({
-      node_id: nodeId,
-      Fx_kN: load.Fx_kN,
-      Fy_kN: load.Fy_kN,
-      Mz_kN_m: load.Mz_kN_m,
-    });
-  }
-
   const selectedElementIds = new Set(elements.map((element) => element.id));
   const allElementIds = new Set([
     ...model.elements.columns.map((item) => item.id),
     ...model.elements.beams.map((item) => item.id),
   ]);
-  const elementLoads = [];
-  for (const load of model.loads.elements) {
-    if (!selectedElementIds.has(load.element_id)) {
-      if (allElementIds.has(load.element_id)) {
-        throw new EngineeringError(422, 'ELEMENT_LOAD_NOT_ON_FRAME', `Beban elemen ${load.element_id} berada di luar rangka terpilih`);
+  const resolveLoads = (loadSet) => {
+    const nodalLoads = [];
+    for (const load of loadSet?.nodes || []) {
+      if (!levelIndex.has(load.level_id)) continue;
+      if (axis === 'x' && load.grid_y && load.grid_y !== line) continue;
+      if (axis === 'y' && load.grid_x && load.grid_x !== line) continue;
+      const alongCoordinate = axis === 'x' ? load.grid_x : load.grid_y;
+      if (!alongCoordinate) {
+        throw new EngineeringError(
+          422,
+          'LOAD_GRID_REQUIRED',
+          `Beban nodal membutuhkan ${alongAxisName} pada rangka sumbu ${axis}`,
+        );
       }
-      throw new EngineeringError(422, 'LOAD_ELEMENT_NOT_FOUND', `Beban elemen merujuk elemen tidak dikenal: ${load.element_id}`);
+      const nodeId = nodeIdFor(load.level_id, alongCoordinate);
+      if (!frameNodeIds.has(nodeId)) {
+        throw new EngineeringError(422, 'LOAD_NODE_NOT_FOUND', `Beban merujuk node yang tidak ada di rangka: ${nodeId}`);
+      }
+      nodalLoads.push({
+        node_id: nodeId,
+        Fx_kN: load.Fx_kN,
+        Fy_kN: load.Fy_kN,
+        Mz_kN_m: load.Mz_kN_m,
+      });
     }
-    elementLoads.push({ ...load });
+    const elementLoads = [];
+    for (const load of loadSet?.elements || []) {
+      if (!selectedElementIds.has(load.element_id)) {
+        if (allElementIds.has(load.element_id)) {
+          throw new EngineeringError(422, 'ELEMENT_LOAD_NOT_ON_FRAME', `Beban elemen ${load.element_id} berada di luar rangka terpilih`);
+        }
+        throw new EngineeringError(422, 'LOAD_ELEMENT_NOT_FOUND', `Beban elemen merujuk elemen tidak dikenal: ${load.element_id}`);
+      }
+      elementLoads.push({ ...load });
+    }
+    return { nodes: nodalLoads, elements: elementLoads };
+  };
+  const primaryLoads = resolveLoads(model.loads);
+  const loadCases = {};
+  for (const [name, loadSet] of Object.entries(model.load_cases || {})) {
+    loadCases[name] = resolveLoads(loadSet);
   }
-  if (!nodalLoads.length && !elementLoads.length) {
+  const hasAnyCaseLoad = Object.values(loadCases).some((item) => item.nodes.length || item.elements.length);
+  if (!primaryLoads.nodes.length && !primaryLoads.elements.length && !hasAnyCaseLoad) {
     warnings.push('Belum ada beban pada rangka terpilih; hasil analisis akan bernilai nol.');
   }
 
@@ -299,7 +307,8 @@ export function selectFrame(model, options = {}) {
     materials: usedMaterials,
     sections: usedSections,
     supports,
-    loads: { nodes: nodalLoads, elements: elementLoads },
+    loads: primaryLoads,
+    load_cases: loadCases,
     warnings,
   };
 }

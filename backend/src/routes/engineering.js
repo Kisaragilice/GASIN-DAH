@@ -5,6 +5,7 @@ import { ApiError, ok, safeJson, validate, wrap } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
 import { parseProject } from '../ai/orchestrator.js';
 import { buildFloorPlans } from '../construction/floors.js';
+import { buildBuildingModel } from '../construction/building-model.js';
 import {
   UNITS,
   ENGINEERING_LIMITATIONS,
@@ -14,6 +15,10 @@ import {
   engineeringStatus,
   getDesignCapabilities,
   validationCapabilities,
+  requestDesign,
+  designFrameMembers,
+  analyzeCoordination,
+  runEngineeringPipeline,
 } from '../engineering/index.js';
 
 const router = Router();
@@ -101,12 +106,27 @@ const loadsSchema = z.object({
   elements: z.array(elementLoadSchema).max(500).optional(),
 }).strict();
 
+const loadCasesSchema = z.record(z.string().trim().min(1).max(10), loadsSchema);
+
+const memberDesignSchema = z.object({
+  element_id: z.string().trim().min(1).max(120),
+  kind: z.string().trim().min(1).max(60),
+  inputs: z.any().optional(),
+}).strict();
+
+const designElementSchema = z.object({
+  element_id: z.string().trim().min(1).max(120).optional(),
+  kind: z.string().trim().min(1).max(60),
+  inputs: z.any().optional(),
+}).strict();
+
 const engineeringSpecSchema = z.object({
   materials: z.array(materialSchema).max(100).optional(),
   sections: z.array(sectionSchema).max(200).optional(),
   assignments: assignmentsSchema.optional(),
   supports: z.array(supportSchema).max(500).optional(),
   loads: loadsSchema.optional(),
+  load_cases: loadCasesSchema.optional(),
 }).strict();
 
 const projectAnalyzeSchema = z.object({
@@ -116,6 +136,8 @@ const projectAnalyzeSchema = z.object({
   assignments: assignmentsSchema.optional(),
   supports: z.array(supportSchema).max(500).optional(),
   loads: loadsSchema.optional(),
+  load_cases: loadCasesSchema.optional(),
+  members: z.array(memberDesignSchema).max(200).optional(),
 }).strict();
 
 const explicitAnalyzeSchema = z.object({
@@ -136,6 +158,37 @@ const explicitAnalyzeSchema = z.object({
   assignments: assignmentsSchema.optional(),
   supports: z.array(supportSchema).max(500).optional(),
   loads: loadsSchema.optional(),
+  load_cases: loadCasesSchema.optional(),
+  members: z.array(memberDesignSchema).max(200).optional(),
+}).strict();
+
+const designRequestSchema = z.object({
+  kind: z.string().trim().min(1).max(60),
+  input: z.any().optional(),
+}).strict();
+
+const designBatchSchema = z.object({
+  elements: z.array(designElementSchema).max(200),
+  analysis_result: z.any().optional(),
+  members: z.array(memberDesignSchema).max(200).optional(),
+}).strict();
+
+const projectPipelineSchema = z.object({
+  frame: frameSchema.optional(),
+  engineering: engineeringSpecSchema.optional(),
+  members: z.array(memberDesignSchema).max(200).optional(),
+  design_elements: z.array(designElementSchema).max(200).optional(),
+  mep: z.any().optional(),
+  specifications: z.array(z.any()).max(500).optional(),
+  include_drawings: z.boolean().optional(),
+  include_cost: z.boolean().optional(),
+  narrate: z.boolean().optional(),
+}).strict();
+
+const coordinationSchema = z.object({
+  engineering: engineeringSpecSchema.optional(),
+  mep: z.any().optional(),
+  specifications: z.array(z.any()).max(500).optional(),
 }).strict();
 
 /* ------------------------------ Helpers ---------------------------------- */
@@ -202,6 +255,7 @@ function explicitInput(body) {
     assignments: body.assignments,
     supports: body.supports,
     loads: body.loads,
+    load_cases: body.load_cases,
   };
 }
 
@@ -227,7 +281,7 @@ router.get('/status', wrap(async (req, res) => {
 router.post('/frame/analyze', authRequired, wrap(async (req, res) => {
   const body = validate(explicitAnalyzeSchema, req.body || {});
   const model = buildExplicitEngineeringModel(explicitInput(body));
-  const result = await runFrameAnalysis(model, { frame: body.frame });
+  const result = await runFrameAnalysis(model, { frame: body.frame, members: body.members });
   return ok(res, result, result.status === 'completed' ? 'Analisis rangka selesai' : 'Analisis rangka gagal');
 }));
 
@@ -251,10 +305,73 @@ router.post('/projects/:id/analyze', authRequired, wrap(async (req, res) => {
       assignments: body.assignments,
       supports: body.supports,
       loads: body.loads,
+      load_cases: body.load_cases,
     },
   });
-  const result = await runFrameAnalysis(model, { frame: body.frame });
+  const result = await runFrameAnalysis(model, { frame: body.frame, members: body.members });
   return ok(res, result, result.status === 'completed' ? 'Analisis rangka proyek selesai' : 'Analisis rangka proyek gagal');
 }));
+
+
+router.post('/design', authRequired, wrap(async (req, res) => {
+  const body = validate(designRequestSchema, req.body || {});
+  const result = requestDesign(body.kind, body.input || {});
+  return ok(res, result, `Desain ${body.kind} selesai`);
+}));
+
+router.post('/design/batch', authRequired, wrap(async (req, res) => {
+  const body = validate(designBatchSchema, req.body || {});
+  const elements = body.elements || [];
+  if (body.analysis_result) {
+    const memberSpecs = elements.filter((item) => item.element_id).map((item) => ({ element_id: item.element_id, kind: item.kind, inputs: item.inputs || {} }));
+    if (body.members?.length) memberSpecs.push(...body.members);
+    const result = designFrameMembers({ analysisResult: body.analysis_result, members: memberSpecs });
+    const standalone = elements.filter((item) => !item.element_id).map((item) => ({ ...requestDesign(item.kind, item.inputs || {}), source_element_id: null, demand_source: 'explicit_input' }));
+    return ok(res, { ...result, members: [...result.members, ...standalone] }, 'Desain batch dari hasil analisis selesai');
+  }
+  const results = elements.map((item) => ({ ...requestDesign(item.kind, item.inputs || {}), source_element_id: item.element_id || null, demand_source: 'explicit_input' }));
+  return ok(res, { engine: 'design-engine', generated_at: new Date().toISOString(), members: results, count: results.length, safety_verified: false, standard_compliance: 'not_certified' }, 'Desain batch selesai');
+}));
+
+router.post('/projects/:id/coordination', authRequired, wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const body = validate(coordinationSchema, req.body || {});
+  const floors = loadOrGenerateFloors(project);
+  const engineeringModel = buildProjectEngineeringModel({ project, floors, engineering: body.engineering || {} });
+  const architecturalModel = buildBuildingModel({ project, floors });
+  const result = analyzeCoordination({
+    project,
+    floors,
+    architecturalModel,
+    engineeringModel,
+    mep: body.mep || {},
+    specifications: body.specifications || null,
+  });
+  return ok(res, result, 'Koordinasi arsitektur-struktur-MEP selesai');
+}));
+
+async function handleProjectPipeline(req, res, { designOnly = false } = {}) {
+  const project = getOwnedProject(req);
+  const body = validate(projectPipelineSchema, req.body || {});
+  const floors = loadOrGenerateFloors(project);
+  const result = await runEngineeringPipeline({
+    project,
+    floors,
+    engineering: body.engineering || {},
+    frame: body.frame || null,
+    members: body.members || [],
+    designElements: body.design_elements || [],
+    mep: body.mep || {},
+    specifications: body.specifications || null,
+    includeDrawings: designOnly ? false : body.include_drawings !== false,
+    includeCost: designOnly ? false : body.include_cost === true,
+    narrate: body.narrate === true,
+  });
+  return ok(res, result, 'Pipeline Engineering Engine selesai');
+}
+
+router.post('/projects/:id/pipeline', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res)));
+router.post('/projects/:id/full', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res)));
+router.post('/projects/:id/design', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res, { designOnly: true })));
 
 export default router;

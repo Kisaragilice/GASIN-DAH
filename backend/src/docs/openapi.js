@@ -439,9 +439,9 @@ export const openapi = {
     '/api/engineering/capabilities': {
       get: {
         tags: ['Engineering'],
-        summary: 'Kemampuan modul Engineering Engine, satuan eksplisit, fondasi desain & validasi',
+        summary: 'Kemampuan modul Engineering Engine, satuan eksplisit, katalog desain SNI & validasi',
         security: [],
-        responses: { 200: { description: '{ modules, units, design, validation, limitations, safety_note }' } },
+        responses: { 200: { description: '{ modules, units, design (12 modul SNI deterministik), validation, limitations, safety_note }' } },
       },
     },
     '/api/engineering/frame/analyze': {
@@ -497,16 +497,92 @@ export const openapi = {
       post: {
         tags: ['Engineering'],
         summary: 'Analisis rangka 2D dari Building Model proyek + data engineering eksplisit',
+        description: 'Mendukung loads tunggal atau load_cases eksplisit (D/L/Lr/W/E) dengan kombinasi SNI 1720 (linear superposition + envelope), serta members untuk desain deterministik dari gaya hasil analisis. Hasil tetap safety_verified=false dan bukan sertifikasi SNI.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
-        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['frame'], properties: { frame: { type: 'object' }, materials: { type: 'array' }, sections: { type: 'array' }, assignments: { type: 'object' }, supports: { type: 'array' }, loads: { type: 'object' } } } } } },
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['frame'], properties: { frame: { type: 'object' }, materials: { type: 'array' }, sections: { type: 'array' }, assignments: { type: 'object' }, supports: { type: 'array' }, loads: { type: 'object' }, load_cases: { type: 'object' }, members: { type: 'array' } } } } } },
         responses: {
-          200: { description: 'Sama dengan /api/engineering/frame/analyze; geometric building_model dari proyek' },
+          200: { description: 'Sama dengan /api/engineering/frame/analyze plus analysis_input.combination_plan, results.combinations, dan design.members (bila members diberikan)' },
           401: { description: 'Perlu login' },
           403: { description: 'Bukan pemilik proyek' },
           404: { description: 'Proyek tidak ditemukan' },
           422: { description: 'Data engineering belum lengkap / input tidak valid' },
           503: { description: 'Solver tidak dapat dihubungi' },
         },
+      },
+    },
+    '/api/engineering/design': {
+      post: {
+        tags: ['Engineering'],
+        summary: 'Desain elemen beton/baja/atap/fondasi deterministik memakai rumus SNI eksplisit',
+        description: 'Modul: rc_beam, rc_column, rc_slab, rc_stair, rc_foundation, steel_beam, steel_column, steel_tension_member, steel_compression_member, steel_connection, roof_purlin, roof_truss (alias seperti rc.beam.flexure juga diterima). Data kurang dilaporkan sebagai required_data tanpa mengarang nilai. Hasil selalu safety_verified=false, standard_compliance=not_certified, requires_engineer_review=true.',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['kind'], properties: { kind: { type: 'string' }, input: { type: 'object' } } } } } },
+        responses: {
+          200: { description: 'Hasil deterministik: status (calculated|requires_data|design_check_failed|section_insufficient|requires_engineer_check), outputs, formulas, assumptions, warnings, issues, required_data, trace, standard_reference' },
+          401: { description: 'Perlu login' },
+          404: { description: 'Kode desain tidak dikenal (UNKNOWN_DESIGN_MODULE)' },
+          422: { description: 'Body tidak valid' },
+        },
+      },
+    },
+    '/api/engineering/design/batch': {
+      post: {
+        tags: ['Engineering'],
+        summary: 'Desain banyak elemen sekaligus (opsional memakai hasil analisis)',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['elements'], properties: { elements: { type: 'array', items: { type: 'object', properties: { element_id: { type: 'string' }, kind: { type: 'string' }, inputs: { type: 'object' } } } }, analysis_result: { type: 'object' }, members: { type: 'array' } } } } } },
+        responses: {
+          200: { description: '{ engine, members[], count, safety_verified:false, standard_compliance }' },
+          401: { description: 'Perlu login' },
+          404: { description: 'Kode desain tidak dikenal' },
+          422: { description: 'Body tidak valid' },
+        },
+      },
+    },
+    '/api/engineering/projects/{id}/coordination': {
+      post: {
+        tags: ['Engineering'],
+        summary: 'Koordinasi arsitektur–struktur–MEP dari Building Model proyek',
+        description: 'Memeriksa ruang keluar tapak/tumpang tindih, bukaan keluar batas, kolom vs bukaan, konflik shaft vs kolom/ruang, titik listrik vs ketinggian plafon, fixture sanitasi pada ruang basah, dan kapasitas listrik. Data MEP yang tidak diberikan dicatat di required_data tanpa dikarang.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: false, content: { 'application/json': { schema: { type: 'object', properties: { engineering: { type: 'object' }, mep: { type: 'object' }, specifications: { type: 'array' } } } } } },
+        responses: {
+          200: { description: '{ engine, status, counts, conflicts[], mep, specifications[], required_data[], safety_verified:false }' },
+          401: { description: 'Perlu login' },
+          403: { description: 'Bukan pemilik proyek' },
+          404: { description: 'Proyek tidak ditemukan' },
+          422: { description: 'Body tidak valid' },
+        },
+      },
+    },
+    '/api/engineering/projects/{id}/pipeline': {
+      post: {
+        tags: ['Engineering'],
+        summary: 'Pipeline otomatis: Building Model → koordinasi → solver → desain → sinkronisasi gambar/RAB',
+        description: 'Menjalankan seluruh alur secara deterministik tanpa LLM menghitung. Body dapat berisi engineering (materials/sections/assignments/supports/loads/load_cases), frame, members, design_elements, mep, specifications, include_drawings, include_cost, narrate. Tahap yang datanya belum lengkap melaporkan requires_data/not_run. narrate:true memanggil LLM hanya untuk menjelaskan hasil; angka narasi diverifikasi terhadap hasil perhitungan dan tidak pernah menjadi sumber angka.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: false, content: { 'application/json': { schema: { type: 'object', properties: { engineering: { type: 'object' }, frame: { type: 'object' }, members: { type: 'array' }, design_elements: { type: 'array' }, mep: { type: 'object' }, specifications: { type: 'array' }, include_drawings: { type: 'boolean' }, include_cost: { type: 'boolean' }, narrate: { type: 'boolean' } } } } } },
+        responses: {
+          200: { description: '{ engine, status, stage_status, building_model, coordination, analysis, design, drawings, cost, synchronization, failures[], required_data[], narration, safety_verified:false, standard_compliance }' },
+          401: { description: 'Perlu login' },
+          403: { description: 'Bukan pemilik proyek' },
+          404: { description: 'Proyek tidak ditemukan' },
+          422: { description: 'Body tidak valid' },
+        },
+      },
+    },
+    '/api/engineering/projects/{id}/full': {
+      post: {
+        tags: ['Engineering'],
+        summary: 'Alias /api/engineering/projects/{id}/pipeline',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Sama dengan pipeline' }, 401: { description: 'Perlu login' } },
+      },
+    },
+    '/api/engineering/projects/{id}/design': {
+      post: {
+        tags: ['Engineering'],
+        summary: 'Tahap desain pipeline tanpa gambar kerja/RAB (design-only)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Sama dengan pipeline dengan stage drawings/cost = not_run' }, 401: { description: 'Perlu login' } },
       },
     },
     '/api/tools': {

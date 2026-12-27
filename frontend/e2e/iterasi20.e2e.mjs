@@ -117,7 +117,7 @@ for (const viewport of [
       await page.waitForSelector('#tab-panel', { timeout: 20000 });
 
       const tabCount = await page.locator('#detail-tabs-nav a.tab').count();
-      assert.equal(tabCount, 8, 'delapan tab detail proyek tersedia');
+      assert.equal(tabCount, 9, 'sembilan tab detail proyek tersedia');
 
       if (viewport.name === 'mobile') {
         assert.equal(await page.locator('#tabs-toggle').isVisible(), true, 'tombol dropdown mobile terlihat');
@@ -128,7 +128,7 @@ for (const viewport of [
         assert.equal(await page.locator('#detail-tabs-nav').isVisible(), true);
         // Semua label tab terbaca tanpa overflow halaman.
         const labels = await page.locator('#detail-tabs-nav a.tab').allTextContents();
-        for (const expected of ['Ringkasan', 'Perencanaan', 'Denah', 'RAB', 'Timeline', 'AI Insights', 'Orkestrasi', 'Dokumen']) {
+        for (const expected of ['Ringkasan', 'Perencanaan', 'Denah', 'RAB', 'Timeline', 'Analisis Agen', 'Asisten AI', 'Dokumen', 'Rekayasa']) {
           assert.ok(labels.some((label) => label.includes(expected)), `tab ${expected} ada`);
         }
         assert.ok((await horizontalOverflow(page)) <= 0, 'overflow horizontal saat menu tab terbuka');

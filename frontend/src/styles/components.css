@@ -593,3 +593,10 @@ button, .btn, .icon-btn, .seg, .chip, .tab, .nav-item, .link-btn, .prompt-exampl
 .land-header-actions .btn:active,
 .land-hero-actions .btn:active,
 .land-cta-actions .btn:active { transform: scale(.965) translateY(0); box-shadow: none; }
+
+/* Engineering tab */
+.eng-advanced { margin-top: 12px; border-top: 1px solid var(--border, #e5e7eb); padding-top: 10px; }
+.eng-advanced > summary { cursor: pointer; font-weight: 600; }
+.eng-advanced .field { margin-top: 10px; }
+.eng-advanced textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.panel h3 { font-size: 13px; margin: 14px 0 6px; }
