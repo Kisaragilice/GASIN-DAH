@@ -1,0 +1,40 @@
+{
+  "name": "Contoh rangka 2D 2 tingkat 1 bentang",
+  "levels": [
+    { "id": "L1", "elevation_m": 0 },
+    { "id": "L2", "elevation_m": 3.2 },
+    { "id": "L3", "elevation_m": 6.4 }
+  ],
+  "grid": {
+    "x": [
+      { "id": "A", "coordinate_m": 0 },
+      { "id": "B", "coordinate_m": 5 }
+    ],
+    "y": [
+      { "id": "1", "coordinate_m": 0 }
+    ]
+  },
+  "frame": { "axis": "x", "line": "1" },
+  "materials": [
+    { "id": "C25", "type": "concrete", "E_kPa": 25000000 }
+  ],
+  "sections": [
+    { "id": "K30", "type": "column", "material_id": "C25", "width_m": 0.3, "depth_m": 0.3 },
+    { "id": "B25x40", "type": "beam", "material_id": "C25", "width_m": 0.25, "depth_m": 0.4 }
+  ],
+  "assignments": {
+    "columns": "K30",
+    "beams": "B25x40",
+    "foundations": "K30"
+  },
+  "supports": [
+    { "level_id": "L1", "ux": true, "uy": true, "rz": true }
+  ],
+  "loads": {
+    "nodes": [
+      { "level_id": "L3", "grid_x": "A", "Fx_kN": 20 },
+      { "level_id": "L3", "grid_x": "B", "Fy_kN": -10 }
+    ],
+    "elements": []
+  }
+}

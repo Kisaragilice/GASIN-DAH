@@ -14,6 +14,27 @@ dengan data denah tersebut.
 > Frontend statis TypeScript + backend Express + SQLite + LLM lokal
 > (OpenAI-compatible) + Knowledge Engine RAG + inference service GPU.
 
+## Engineering Engine (Tahap Awal)
+
+Modul rekayasa konstruksi internal berada di `backend/src/engineering/` dan
+service solver OpenSeesPy terisolasi di `engineering/` (CPU-only, service
+`engineering-solver` pada Docker Compose root). `docker compose up -d` sudah
+menjalankan solver bersama web, backend, dan AI.
+
+- Building Model tunggal: level, grid, ruang, material, penampang, node,
+  kolom, balok, pelat, fondasi, tumpuan, beban (satuan SI eksplisit).
+- Analisis prototipe: rangka bidang 2D elastis linier; hasil berisi reaksi,
+  perpindahan, gaya elemen, input yang dipakai, status, dan validasi numerik.
+- Desain elemen terpisah dari solver dan belum diimplementasikan; hasil
+  solver tidak menyatakan struktur aman atau memenuhi SNI.
+- Contoh: `engineering/examples/simple_frame.json`; API:
+  `GET /api/engineering/status`, `GET /api/engineering/capabilities`,
+  `POST /api/engineering/frame/analyze`,
+  `GET /api/engineering/projects/:id/model`,
+  `POST /api/engineering/projects/:id/analyze`.
+
+Panduan lengkap: [`docs/ENGINEERING_ENGINE.md`](docs/ENGINEERING_ENGINE.md).
+
 ## Demo
 
 | Item | Nilai |

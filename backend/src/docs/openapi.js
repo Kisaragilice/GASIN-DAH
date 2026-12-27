@@ -7,7 +7,7 @@ export const openapi = {
   },
   servers: [{ url: 'http://localhost:4000', description: 'Lokal' }],
   tags: [
-    { name: 'Auth' }, { name: 'Projects' }, { name: 'Analysis' }, { name: 'Approvals' }, { name: 'Files' }, { name: 'Floors' }, { name: 'Knowledge' }, { name: 'Meta' }, { name: 'AI' }, { name: 'Admin' },
+    { name: 'Auth' }, { name: 'Projects' }, { name: 'Analysis' }, { name: 'Approvals' }, { name: 'Files' }, { name: 'Floors' }, { name: 'Knowledge' }, { name: 'Engineering' }, { name: 'Meta' }, { name: 'AI' }, { name: 'Admin' },
   ],
   components: {
     securitySchemes: {
@@ -428,6 +428,87 @@ export const openapi = {
       },
     },
 
+    '/api/engineering/status': {
+      get: {
+        tags: ['Engineering'],
+        summary: 'Status Engineering Engine dan ketersediaan solver OpenSeesPy terisolasi',
+        security: [],
+        responses: { 200: { description: '{ service, schema, modules, solver }' } },
+      },
+    },
+    '/api/engineering/capabilities': {
+      get: {
+        tags: ['Engineering'],
+        summary: 'Kemampuan modul Engineering Engine, satuan eksplisit, fondasi desain & validasi',
+        security: [],
+        responses: { 200: { description: '{ modules, units, design, validation, limitations, safety_note }' } },
+      },
+    },
+    '/api/engineering/frame/analyze': {
+      post: {
+        tags: ['Engineering'],
+        summary: 'Analisis rangka bidang 2D dari Building Model eksplisit (OpenSeesPy)',
+        description: 'Satuan SI eksplisit (m, kN, kN*m, kPa, m2, m4). Material/penampang/tumpuan/beban wajib diberikan; tidak ada nilai yang dikarang. Hasil solver terpisah dari desain elemen dan tidak menyatakan struktur aman/memenuhi SNI. Contoh body: engineering/examples/simple_frame.json.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['levels', 'grid', 'frame'],
+                properties: {
+                  name: { type: 'string' },
+                  levels: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, elevation_m: { type: 'number' } } } },
+                  grid: { type: 'object', properties: { x: { type: 'array' }, y: { type: 'array' } } },
+                  frame: { type: 'object', properties: { axis: { type: 'string', enum: ['x', 'y'] }, line: { type: 'string' }, levels: { type: 'array', items: { type: 'string' } } } },
+                  materials: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, E_kPa: { type: 'number' } } } },
+                  sections: { type: 'array', items: { type: 'object' } },
+                  assignments: { type: 'object' },
+                  supports: { type: 'array', items: { type: 'object' } },
+                  loads: { type: 'object' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Hasil terstruktur: status, building_model, analysis_input, solver, results (reactions, displacements, element_forces), validation, design (not_performed), safety_verified=false' },
+          401: { description: 'Perlu login' },
+          422: { description: 'Input tidak lengkap/validasi gagal (MISSING_SUPPORTS, INCOMPLETE_FRAME_DATA, …)' },
+          503: { description: 'Solver OpenSeesPy tidak dapat dihubungi' },
+          504: { description: 'Analisis melebihi batas waktu' },
+        },
+      },
+    },
+    '/api/engineering/projects/{id}/model': {
+      get: {
+        tags: ['Engineering'],
+        summary: 'Engineering Building Model proyek (satu sumber geometri dari denah)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Building Model: levels, grid, rooms, materials, sections, elements (columns/beams/slabs/foundations), required_data' },
+          401: { description: 'Perlu login' },
+          403: { description: 'Bukan pemilik proyek' },
+          404: { description: 'Proyek tidak ditemukan' },
+        },
+      },
+    },
+    '/api/engineering/projects/{id}/analyze': {
+      post: {
+        tags: ['Engineering'],
+        summary: 'Analisis rangka 2D dari Building Model proyek + data engineering eksplisit',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['frame'], properties: { frame: { type: 'object' }, materials: { type: 'array' }, sections: { type: 'array' }, assignments: { type: 'object' }, supports: { type: 'array' }, loads: { type: 'object' } } } } } },
+        responses: {
+          200: { description: 'Sama dengan /api/engineering/frame/analyze; geometric building_model dari proyek' },
+          401: { description: 'Perlu login' },
+          403: { description: 'Bukan pemilik proyek' },
+          404: { description: 'Proyek tidak ditemukan' },
+          422: { description: 'Data engineering belum lengkap / input tidak valid' },
+          503: { description: 'Solver tidak dapat dihubungi' },
+        },
+      },
+    },
     '/api/tools': {
       get: {
         tags: ['Tools'],
