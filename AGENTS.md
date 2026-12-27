@@ -513,6 +513,15 @@ backend/src/ai/pipeline.js         Fase 5: pipeline + deteksi tahap + ringkasan
 backend/src/routes/orchestrator.js API orchestrator + riwayat percakapan
 backend/src/planning/            Tahap 1: prompt-to-form (skema form dinamis)
 backend/src/routes/planning.js   API POST /api/planning/form
+backend/src/engineering/          Engineering Engine tahap awal: building-model
+                                   (satu sumber data), frame (rangka 2D dari
+                                   Building Model), analysis (orkestrasi solver),
+                                   solver-client, validation, design (fondasi)
+backend/src/routes/engineering.js  API /api/engineering/*
+backend/tests/engineering.test.js  test Building Model, analisis, API, desain
+engineering/                       service solver OpenSeesPy (Python, CPU-only):
+                                   frame_solver.py, server.py (antrean 1 worker),
+                                   Dockerfile, tests/, examples/simple_frame.json
 backend/src/ai/tools.js            registry 15 tool deterministik
 backend/src/ai/llm.js              klien OpenAI-compatible + timeout
 backend/src/knowledge/             Construction Knowledge Engine (embedder,
@@ -1036,6 +1045,35 @@ tidak memanggil LLM asli.
      check` lulus; Docker di-rebuild dan PDF nyata diperiksa; dokumentasi
      README, DETERMINISTIC_TOOLS, TAHAP4, API_REFERENCE, OpenAPI, dan AGENTS.md
      diperbarui.
+
+- **Iterasi 27 Des 2026 — Engineering Engine tahap awal (branch `feature/engineering-engine`)**:
+  1. Modul `backend/src/engineering/`: `building-model.js` (satu sumber data
+     level/grid/ruang/material/penampang/node/kolom/balok/pelat/fondasi/
+     tumpuan/beban, satuan SI eksplisit, nilai hilang di `required_data`),
+     `frame.js` (pilih satu rangka bidang 2D dari Building Model), `analysis.js`,
+     `solver-client.js`, `validation.js`, `design.js` (fondasi katalog, belum
+     diimplementasikan), `index.js`. Geometri proyek memakai
+     `construction/building-model.js` yang sama; Drawing/Cost tetap satu sumber.
+  2. Service Docker Compose `engineering-solver` (`engineering/`): Python 3.12 +
+     OpenSeesPy 3.8.0.0, CPU-only, satu worker + antrean (max pending 4, 429
+     bila penuh), `mem_limit: 2g`, tanpa GPU. Backend memanggil
+     `http://engineering-solver:7000`; bila mati endpoint mengembalikan 503
+     `SOLVER_UNAVAILABLE` dan service lain tidak terganggu. `docker compose up -d`
+     tetap menjalankan semuanya.
+  3. Analisis prototipe: rangka bidang 2D elastis linier (`elasticBeamColumn`),
+     beban nodal dan beban terbagi elemen, hasil reaksi/perpindahan/gaya ujung
+     lokal elemen + keseimbangan global. Hasil selalu membawa `analysis_input`,
+     status, validasi, `design.status: not_performed`, `safety_verified:false`,
+     `standard_compliance:'not_evaluated'`. Solver sukses BUKAN pernyataan aman/SNI.
+  4. API: `GET /api/engineering/status`, `GET /api/engineering/capabilities`,
+     `GET /api/engineering/projects/:id/model`, `POST /api/engineering/projects/:id/analyze`,
+     `POST /api/engineering/frame/analyze`. Contoh body: `engineering/examples/simple_frame.json`.
+  5. Dokumentasi `docs/ENGINEERING_ENGINE.md`; test backend bertambah
+     `tests/engineering.test.js` (stub solver HTTP), test Python solver
+     `engineering/tests/test_frame_solver.py` (OpenSeesPy nyata di container).
+  6. Batasan: hanya 2D linear elastis, belum 3D/pelat/gempa/kombinasi/P-delta,
+     desain tulangan/profil/fondasi & validasi kapasitas/SNI belum ada,
+     IfcOpenShell menyusul, FreeCAD bukan dependensi.
 
 ## Prioritas Pengembangan Berikutnya
 

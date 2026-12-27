@@ -117,6 +117,13 @@ export const config = {
     dailyLimitDemo: 0,
     dailyLimitAdmin: Math.max(0, num(process.env.AI_DAILY_LIMIT_ADMIN, 0)),
   },
+
+  engineering: {
+    // Solver OpenSeesPy berjalan di service Docker Compose terpisah (CPU).
+    solverUrl: (process.env.ENGINEERING_SOLVER_URL || 'http://127.0.0.1:7000').replace(/\/+$/, ''),
+    solverTimeoutMs: num(process.env.ENGINEERING_SOLVER_TIMEOUT_MS, 180000),
+    healthTimeoutMs: num(process.env.ENGINEERING_SOLVER_HEALTH_TIMEOUT_MS, 5000),
+  },
 };
 
 export const paths = { backendRoot, repoRoot };

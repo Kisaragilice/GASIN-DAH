@@ -21,6 +21,7 @@ import orchestratorRoutes from './routes/orchestrator.js';
 import planningRoutes from './routes/planning.js';
 import aiRoutes from './routes/ai.js';
 import adminRoutes from './routes/admin.js';
+import engineeringRoutes from './routes/engineering.js';
 import miscRoutes from './routes/misc.js';
 
 export function createApp() {
@@ -95,6 +96,7 @@ export function createApp() {
   app.use('/api/planning', planningRoutes);
   app.use('/api/ai', aiRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/engineering', engineeringRoutes);
   app.use('/api', miscRoutes);
 
   app.use((req, res) => fail(res, 404, 'NOT_FOUND', `Endpoint ${req.method} ${req.path} tidak ditemukan`));
