@@ -14,24 +14,38 @@ dengan data denah tersebut.
 > Frontend statis TypeScript + backend Express + SQLite + LLM lokal
 > (OpenAI-compatible) + Knowledge Engine RAG + inference service GPU.
 
-## Engineering Engine (Tahap Awal)
+## Engineering Engine
 
 Modul rekayasa konstruksi internal berada di `backend/src/engineering/` dan
 service solver OpenSeesPy terisolasi di `engineering/` (CPU-only, service
 `engineering-solver` pada Docker Compose root). `docker compose up -d` sudah
 menjalankan solver bersama web, backend, dan AI.
 
-- Building Model tunggal: level, grid, ruang, material, penampang, node,
-  kolom, balok, pelat, fondasi, tumpuan, beban (satuan SI eksplisit).
-- Analisis prototipe: rangka bidang 2D elastis linier; hasil berisi reaksi,
-  perpindahan, gaya elemen, input yang dipakai, status, dan validasi numerik.
-- Desain elemen terpisah dari solver dan belum diimplementasikan; hasil
-  solver tidak menyatakan struktur aman atau memenuhi SNI.
+- **Satu Building Model** untuk level, grid, ruang, material, penampang, node,
+  kolom, balok, pelat, fondasi, tumpuan, beban, dan load case eksplisit
+  (satuan SI eksplisit). Denah, gambar kerja, volume, dan RAB memakai geometri
+  yang sama.
+- **Analisis** rangka bidang 2D elastis linier lewat OpenSeesPy terisolasi,
+  dengan load case D/L/Lr/W/E, kombinasi SNI 1720/1727, envelope, dan validasi.
+- **Desain deterministik** 12 modul SNI: beton bertulang (balok, kolom, pelat,
+  tangga, fondasi dangkal/pile cap), baja (balok, kolom, tarik, tekan,
+  sambungan baut/las), gording dan kuda-kuda atap. Data kurang dilaporkan
+  `required_data`, bukan dikarang.
+- **Koordinasi** arsitektur–struktur–MEP dan **pipeline otomatis**
+  Building Model → koordinasi → solver → desain → sinkronisasi gambar/RAB,
+  dengan narasi Qwen opsional yang tidak pernah menjadi sumber angka.
+- **Tab Rekayasa** di detail proyek menjalankan pipeline dan menampilkan
+  status tahap, konflik, desain, serta tautan unduh gambar kerja.
+- Semua hasil membawa `safety_verified: false`; bukan pernyataan aman atau
+  sertifikasi SNI dan wajib ditinjau engineer.
 - Contoh: `engineering/examples/simple_frame.json`; API:
   `GET /api/engineering/status`, `GET /api/engineering/capabilities`,
-  `POST /api/engineering/frame/analyze`,
+  `POST /api/engineering/frame/analyze`, `POST /api/engineering/design`,
+  `POST /api/engineering/design/batch`,
   `GET /api/engineering/projects/:id/model`,
-  `POST /api/engineering/projects/:id/analyze`.
+  `POST /api/engineering/projects/:id/analyze`,
+  `POST /api/engineering/projects/:id/coordination`,
+  `POST /api/engineering/projects/:id/pipeline`.
 
 Panduan lengkap: [`docs/ENGINEERING_ENGINE.md`](docs/ENGINEERING_ENGINE.md).
 

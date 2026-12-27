@@ -16,8 +16,9 @@ import {
 } from '../components/ui.js';
 import { mountOrchestrator } from '../components/orchestrator.js';
 import { mountFloorPlan } from '../components/floorplan.js';
+import { mountEngineeringPanel } from '../components/engineering.js';
 
-type Tab = 'ringkasan' | 'perencanaan' | 'denah' | 'rab' | 'timeline' | 'ai' | 'orkestrasi' | 'dokumen';
+type Tab = 'ringkasan' | 'perencanaan' | 'denah' | 'rab' | 'timeline' | 'ai' | 'orkestrasi' | 'dokumen' | 'rekayasa';
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'ringkasan', label: 'Ringkasan', icon: 'i-grid' },
@@ -28,6 +29,7 @@ const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'ai', label: 'Analisis Agen', icon: 'i-bot' },
   { id: 'orkestrasi', label: 'Asisten AI', icon: 'i-share' },
   { id: 'dokumen', label: 'Dokumen', icon: 'i-file' },
+  { id: 'rekayasa', label: 'Rekayasa', icon: 'i-shield' },
 ];
 
 let renderToken = 0;
@@ -212,6 +214,7 @@ function renderTab(tab: Tab, project: ProjectDetail, analysis: Analysis | null, 
     case 'ai': return aiTab(analysis);
     case 'orkestrasi': return orchestratorTab();
     case 'dokumen': return documentsTab(project, files);
+    case 'rekayasa': return engineeringTab();
     default: return overviewTab(project, analysis);
   }
 }
@@ -592,6 +595,10 @@ function orchestratorTab(): string {
   return '<div id="orch-host"></div>';
 }
 
+function engineeringTab(): string {
+  return '<div id="engineering-host"></div>';
+}
+
 function aiTab(analysis: Analysis | null): string {
   if (!analysis) {
     return `<div class="card">${emptyState('Belum ada eksekusi agen', 'Jalankan analisis untuk melihat jejak tool calling, biaya token, dan laporan QA.', `<button class="btn btn-primary" type="button" data-run-analysis>${icon('i-play')} Jalankan analisis</button>`)}</div>`;
@@ -836,6 +843,11 @@ function bindTab(
 
   if (tab === 'dokumen') {
     bindDocuments(panel, project, files);
+  }
+
+  if (tab === 'rekayasa') {
+    const host = qs('#engineering-host', panel);
+    if (host) mountEngineeringPanel(host, project.id);
   }
 }
 

@@ -1,8 +1,17 @@
 export * from './units.js';
 export * from './errors.js';
+export * from './standards.js';
+export * from './loads.js';
 export * from './building-model.js';
 export * from './frame.js';
 export * from './validation.js';
 export * from './design.js';
+export * from './concrete-design.js';
+export * from './steel-design.js';
+export * from './truss.js';
+export * from './roof.js';
+export * from './coordination.js';
+export * from './pipeline.js';
+export * from './narration.js';
 export * from './analysis.js';
 export { getSolverHealth, analyzeFrameWithSolver } from './solver-client.js';

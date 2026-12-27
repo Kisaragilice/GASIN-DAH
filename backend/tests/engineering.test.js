@@ -300,19 +300,41 @@ test('analisis rangka memisahkan solver dan desain serta menyertakan input yang 
   assert.equal(failed.safety_verified, false);
 });
 
-test('fondasi Design Engine terpisah dan belum mengklaim desain SNI', () => {
+test('Design Engine terpisah dari analisis, memakai SNI deterministik, dan menolak mengarang data', () => {
   const caps = eng.getDesignCapabilities();
   assert.equal(caps.separation_of_analysis_and_design, true);
-  assert.deepEqual(caps.implemented, []);
+  assert.deepEqual(caps.implemented, [
+    'rc_beam', 'rc_column', 'rc_slab', 'rc_stair', 'rc_foundation',
+    'steel_beam', 'steel_column', 'steel_tension_member', 'steel_compression_member',
+    'steel_connection', 'roof_purlin', 'roof_truss',
+  ]);
   assert.ok(caps.modules.some((item) => item.domain === 'beton_bertulang'));
   assert.ok(caps.modules.some((item) => item.domain === 'baja'));
   assert.ok(caps.modules.some((item) => item.domain === 'fondasi'));
-  assert.ok(caps.modules.every((item) => item.status === 'not_implemented'));
+  assert.ok(caps.modules.every((item) => item.status === 'implemented'));
+  assert.ok(caps.standards.concrete.includes('SNI 2847'));
+  assert.ok(caps.standards.steel.includes('SNI 1729'));
+
+  const missing = eng.requestDesign('rc.beam.flexure', {});
+  assert.equal(missing.status, 'requires_data');
+  assert.ok(missing.required_data.includes('input.b_m'));
+  assert.equal(missing.safety_verified, false);
+  assert.equal(missing.standard_compliance, 'not_evaluated');
+
+  const valid = eng.requestDesign('rc.beam.flexure', {
+    b_m: 0.3, h_m: 0.5, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.04,
+    bar_diameter_mm: 16, stirrup_diameter_mm: 10, Mu_kN_m: 120, Vu_kN: 80,
+    span_m: 6, service_load_kN_m: 20,
+  });
+  assert.equal(valid.status, 'calculated');
+  assert.equal(valid.design_kind, 'rc_beam');
+  assert.ok(valid.outputs.flexure.phiMn_kN_m > 120);
+  assert.equal(valid.safety_verified, false);
+  assert.equal(valid.standard_compliance, 'not_certified');
+
   assert.throws(
-    () => eng.requestDesign('rc.beam.flexure'),
-    (error) => error.code === 'DESIGN_NOT_IMPLEMENTED'
-      && error.status === 501
-      && error.details.required_inputs.length > 0,
+    () => eng.requestDesign('tidak_ada'),
+    (error) => error.code === 'UNKNOWN_DESIGN_MODULE' && error.status === 404,
   );
   const validationCaps = eng.validationCapabilities();
   assert.equal(validationCaps.safety_claim, false);
@@ -322,7 +344,7 @@ test('API Engineering Engine: status, model proyek, analisis rangka eksplisit le
   const capabilities = await request('/api/engineering/capabilities');
   assert.equal(capabilities.status, 200);
   assert.equal(capabilities.body.data.units.stress, 'kPa');
-  assert.equal(capabilities.body.data.design.implemented.length, 0);
+  assert.equal(capabilities.body.data.design.implemented.length, 12);
 
   const status = await request('/api/engineering/status');
   assert.equal(status.status, 200);
@@ -370,4 +392,200 @@ test('API Engineering Engine: status, model proyek, analisis rangka eksplisit le
 
   const unauth = await request('/api/engineering/frame/analyze', { method: 'POST', body: exampleFrame });
   assert.equal(unauth.status, 401);
+});
+
+
+test('API desain elemen, batch, koordinasi, dan pipeline proyek memakai hasil deterministik', async () => {
+  const token = await loginDemo();
+
+  const beam = await request('/api/engineering/design', {
+    method: 'POST',
+    token,
+    body: {
+      kind: 'rc_beam',
+      input: {
+        b_m: 0.3, h_m: 0.5, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.04,
+        bar_diameter_mm: 16, stirrup_diameter_mm: 10, Mu_kN_m: 120, Vu_kN: 80,
+      },
+    },
+  });
+  assert.equal(beam.status, 200);
+  assert.equal(beam.body.data.status, 'calculated');
+  assert.equal(beam.body.data.safety_verified, false);
+
+  const missing = await request('/api/engineering/design', {
+    method: 'POST',
+    token,
+    body: { kind: 'steel_beam', input: {} },
+  });
+  assert.equal(missing.status, 200);
+  assert.equal(missing.body.data.status, 'requires_data');
+  assert.ok(missing.body.data.required_data.includes('input.E_kPa'));
+
+  const unknown = await request('/api/engineering/design', {
+    method: 'POST',
+    token,
+    body: { kind: 'unknown_kind', input: {} },
+  });
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.body.error.code, 'UNKNOWN_DESIGN_MODULE');
+
+  const batch = await request('/api/engineering/design/batch', {
+    method: 'POST',
+    token,
+    body: {
+      elements: [
+        { kind: 'rc_slab', inputs: { span_m: 3, thickness_m: 0.12, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.02, bar_diameter_mm: 10, dead_load_kN_m2: 2.5, live_load_kN_m2: 2, support_condition: 'simply_supported' } },
+        { element_id: 'B1', kind: 'steel_tension_member', inputs: { E_kPa: 200000000, Fy_kPa: 240000, Fu_kPa: 370000, A_m2: 0.001, Ae_m2: 0.0008, Pu_kN: 100 } },
+      ],
+    },
+  });
+  assert.equal(batch.status, 200);
+  assert.equal(batch.body.data.count, 2);
+  assert.equal(batch.body.data.members.length, 2);
+  assert.equal(batch.body.data.members[0].status, 'calculated');
+  assert.equal(batch.body.data.members[1].source_element_id, 'B1');
+
+  const project = await request('/api/projects', {
+    method: 'POST',
+    token,
+    body: {
+      name: 'Proyek Pipeline Engineering',
+      location: 'Bandar Lampung',
+      land_info: { length: 12, width: 10, area: 120 },
+      building_requirements: { floors: 1, bedrooms: 2, bathrooms: 1 },
+    },
+  });
+  assert.equal(project.status, 201);
+  const projectId = project.body.data.id;
+
+  const coord = await request(`/api/engineering/projects/${projectId}/coordination`, {
+    method: 'POST',
+    token,
+    body: {
+      mep: {
+        electrical_points: [],
+        plumbing_fixtures: [],
+        shafts: [],
+        electrical_load: { connected_load_kVA: 10, supply_capacity_kVA: 20 },
+      },
+      specifications: [{ category: 'material', item: 'Beton K-250', value: 'fc 25 MPa', source: 'explicit_input' }],
+    },
+  });
+  assert.equal(coord.status, 200);
+  assert.equal(coord.body.data.engine, 'coordination-engine');
+  assert.equal(coord.body.data.safety_verified, false);
+  assert.equal(coord.body.data.mep.summary.electrical_points, 0);
+  assert.equal(coord.body.data.specifications.length, 1);
+
+  const pipeline = await request(`/api/engineering/projects/${projectId}/pipeline`, {
+    method: 'POST',
+    token,
+    body: {
+      engineering: {
+        materials: [{ id: 'C30', type: 'concrete', E_kPa: 25000000 }],
+        sections: [{ id: 'B300', type: 'rectangular', material_id: 'C30', width_m: 0.3, depth_m: 0.3 }],
+        assignments: { columns: 'B300', beams: 'B300' },
+        supports: [{ level_id: 'L1', grid_x: 'A', ux: true, uy: true, rz: true }],
+        loads: { nodes: [{ level_id: 'L2', grid_x: 'A', Fy_kN: -10 }] },
+      },
+      frame: { axis: 'x', line: '1' },
+      design_elements: [{
+        kind: 'rc_beam',
+        inputs: {
+          b_m: 0.25, h_m: 0.4, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.04,
+          bar_diameter_mm: 16, stirrup_diameter_mm: 10, Mu_kN_m: 40, Vu_kN: 30,
+        },
+      }],
+      include_drawings: true,
+      narrate: false,
+    },
+  });
+  assert.equal(pipeline.status, 200);
+  assert.equal(pipeline.body.data.engine, 'engineering-pipeline');
+  assert.equal(pipeline.body.data.safety_verified, false);
+  assert.equal(pipeline.body.data.stage_status.design, 'calculated');
+  assert.equal(pipeline.body.data.stage_status.drawings, 'synchronized');
+  assert.equal(pipeline.body.data.stage_status.analysis, 'completed');
+  assert.ok(pipeline.body.data.drawings.sheet_count > 0);
+  assert.equal(pipeline.body.data.narration.status, 'not_requested');
+
+  const designOnly = await request(`/api/engineering/projects/${projectId}/design`, {
+    method: 'POST',
+    token,
+    body: {
+      engineering: {
+        materials: [{ id: 'C30', type: 'concrete', E_kPa: 25000000 }],
+        sections: [{ id: 'B300', type: 'rectangular', material_id: 'C30', width_m: 0.3, depth_m: 0.3 }],
+        assignments: { columns: 'B300', beams: 'B300' },
+        supports: [{ level_id: 'L1', grid_x: 'A', ux: true, uy: true, rz: true }],
+        loads: { nodes: [{ level_id: 'L2', grid_x: 'A', Fy_kN: -10 }] },
+      },
+      design_elements: [{
+        kind: 'steel_beam',
+        inputs: {},
+      }],
+    },
+  });
+  assert.equal(designOnly.status, 200);
+  assert.equal(designOnly.body.data.stage_status.drawings, 'not_run');
+  assert.equal(designOnly.body.data.design.members[0].status, 'requires_data');
+});
+
+test('API analisis dengan load case eksplisit: kombinasi SNI dan desain anggota dari gaya hasil', async () => {
+  const token = await loginDemo();
+  const project = await request('/api/projects', {
+    method: 'POST',
+    token,
+    body: {
+      name: 'Proyek Kombinasi Beban',
+      location: 'Bandar Lampung',
+      land_info: { length: 12, width: 10, area: 120 },
+      building_requirements: { floors: 2, bedrooms: 2, bathrooms: 1 },
+    },
+  });
+  assert.equal(project.status, 201);
+  const projectId = project.body.data.id;
+  const model = await request(`/api/engineering/projects/${projectId}/model`, { token });
+  const columnId = model.body.data.elements.columns[0].id;
+
+  const analyze = await request(`/api/engineering/projects/${projectId}/analyze`, {
+    method: 'POST',
+    token,
+    body: {
+      frame: { axis: 'x', line: '1' },
+      materials: [{ id: 'C30', type: 'concrete', E_kPa: 25000000 }],
+      sections: [{ id: 'B300', type: 'rectangular', material_id: 'C30', width_m: 0.3, depth_m: 0.3 }],
+      assignments: { columns: 'B300', beams: 'B300' },
+      supports: [{ level_id: 'L1', grid_x: 'A', ux: true, uy: true, rz: true }],
+      load_cases: {
+        D: { nodes: [{ level_id: 'L2', grid_x: 'A', Fy_kN: -10 }] },
+        L: { nodes: [{ level_id: 'L2', grid_x: 'A', Fy_kN: -5 }] },
+      },
+      members: [{
+        element_id: columnId,
+        kind: 'rc_column',
+        inputs: {
+          b_m: 0.35, h_m: 0.35, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.04,
+          bar_diameter_mm: 19, tie_diameter_mm: 10, Lu_m: 3.5,
+        },
+      }],
+    },
+  });
+  assert.equal(analyze.status, 200);
+  const data = analyze.body.data;
+  assert.equal(data.status, 'completed');
+  assert.equal(data.analysis_input.combination_plan.envelope_basis, 'combination_envelope');
+  assert.ok(data.analysis_input.combination_plan.load_cases.includes('D'));
+  assert.ok(data.analysis_input.combination_plan.load_cases.includes('L'));
+  assert.ok(data.analysis_input.combination_plan.combinations_used.includes('1.4D'));
+  assert.ok(data.analysis_input.combination_plan.combinations_used.includes('1.2D+1.6L'));
+  assert.ok(data.results.combinations['1.4D']);
+  assert.ok(data.results.combinations['1.2D+1.6L']);
+  assert.equal(data.design.separate_from_analysis, true);
+  assert.equal(data.design.members[0].source_element_id, columnId);
+  assert.equal(data.design.members[0].demand_source, 'analysis_result.element_forces');
+  assert.equal(data.design.members[0].demand_used.Mu_kN_m, 28);
+  assert.equal(data.design.members[0].demand_used.Vu_kN, 14);
+  assert.equal(data.safety_verified, false);
 });

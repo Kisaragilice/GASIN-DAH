@@ -7,7 +7,7 @@ mobile (390), tanpa error console dan tanpa overflow horizontal.
 Paket ini sengaja dipisah dari `frontend/package.json` agar `npm ci` di Docker
 build frontend tidak mengunduh browser.
 
-Tiga berkas tes:
+Berkas tes:
 
 - `orchestrator.e2e.mjs` — alur Fase 6 (orkestrasi penuh) + guard rute privat.
 - `planning.e2e.mjs` — Tahap 1: prompt dashboard → form dinamis (jenis bangunan
@@ -18,6 +18,10 @@ Tiga berkas tes:
   sandi) di 1440 dan 390 px; ganti kata sandi menolak sandi lama salah di
   Pengaturan; tab Denah (generate otomatis, tambah ruang, simpan, status
   terkustomisasi) dan canvas 3D yang bisa di-orbit; tanpa overflow horizontal.
+- `engineering.e2e.mjs` — tab Rekayasa: menjalankan pipeline Engineering Engine
+  dengan desain balok eksplisit, memeriksa status tahap, hasil deterministik,
+  peringatan `safety_verified: false`, dan sinkronisasi gambar kerja di 1440
+  dan 390 px.
 
 Catatan: `tahap4.e2e.mjs` menganggap error "Failed to load resource" (mis.
 respons 422 dari uji kata sandi salah) sebagai bagian alur yang diharapkan dan

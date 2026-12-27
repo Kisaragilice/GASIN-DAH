@@ -171,7 +171,7 @@ function overlapLength(room, orient, coord, a, b) {
  * Turunkan pintu, jendela, akses ruang, dan bukaan fasad dari geometri.
  * Semua bukaan memakai satuan meter pada koordinat denah yang sama.
  */
-function deriveOpenings(floor, width, depth) {
+function deriveOpenings(floor, width, depth, grid = null) {
   const rooms = floor.rooms;
   const walls = collectWallSegments(rooms, width, depth);
   const doors = [];
@@ -203,9 +203,23 @@ function deriveOpenings(floor, width, depth) {
       cursor = Math.max(cursor, item.b);
     }
     if (cursor < segB - margin) gaps.push([cursor, segB - margin]);
-    const viable = gaps
+    // Hindari garis kolom grid struktur: bukaan tidak boleh menabrak kolom.
+    const lines = grid ? (orient === 'h' ? grid.xs : grid.ys) || [] : [];
+    const clearGaps = [];
+    for (const [a, b] of gaps) {
+      let start = a;
+      for (const line of [...lines].sort((x, y) => x - y)) {
+        const lo = line - 0.14;
+        const hi = line + 0.14;
+        if (hi <= start || lo >= b) continue;
+        if (lo > start + 0.01) clearGaps.push([start, Math.min(lo, b)]);
+        start = Math.max(start, hi);
+      }
+      if (b > start + 0.01) clearGaps.push([start, b]);
+    }
+    const viable = clearGaps
       .map(([a, b]) => ({ a, b, len: b - a }))
-      .filter((gap) => gap.len >= Math.max(desiredWidth, 0.7));
+      .filter((gap) => gap.len >= 0.7);
     if (!viable.length) return null;
     const target = segA + (segB - segA) * prefer;
     viable.sort((x, y) => Math.abs((x.a + x.b) / 2 - target) - Math.abs((y.a + y.b) / 2 - target));
@@ -751,9 +765,13 @@ export function buildBuildingModel({ project, analysis = null, floors = [], gene
   const normalized = inputFloors.map((floor, index) => normalizeFloor(floor, project, index));
   const issues = [];
 
+  // Grid struktur skematik dihitung lebih dulu agar bukaan menghindari kolom.
+  const structure = normalized.length ? buildStructure(normalized, issues) : null;
+  const grid = structure?.grid || null;
+
   normalized.forEach((floor) => {
     validateFloor(floor, issues);
-    const derived = deriveOpenings(floor, floor.width_m, floor.depth_m);
+    const derived = deriveOpenings(floor, floor.width_m, floor.depth_m, grid);
     floor.walls = derived.walls;
     floor.doors = derived.doors;
     floor.windows = derived.windows;
@@ -832,7 +850,6 @@ export function buildBuildingModel({ project, analysis = null, floors = [], gene
   };
 
   validateConsistency(model, issues);
-  const structure = normalized.length ? buildStructure(normalized, issues) : null;
   if (structure) {
     model.architecture.structure = structure;
     model.architecture.grid = structure.grid;

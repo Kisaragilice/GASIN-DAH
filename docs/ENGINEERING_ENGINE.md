@@ -1,140 +1,153 @@
-# Engineering Engine — Tahap Awal
+# Engineering Engine
 
-Engineering Engine adalah fondasi sistem rekayasa konstruksi internal GASIN-DAH.
-Tahap ini berfokus pada satu sumber data bangunan (Building Model), solver
-struktur rangka 2D berbasis **OpenSeesPy** yang terisolasi di Docker Compose,
-serta fondasi modul desain dan validasi yang **belum** mengklaim desain SNI.
+Engineering Engine adalah modul rekayasa konstruksi internal GASIN-DAH. Semua
+perhitungan bersifat **deterministik** dan berasal dari satu Building Model;
+LLM/Qwen/RAG hanya boleh menjelaskan hasil, tidak pernah menghitung atau
+menjadi sumber angka. Keberhasilan solver atau modul desain **bukan**
+pernyataan struktur aman dan **bukan** sertifikasi SNI.
 
 ## Arsitektur
 
 ```text
-AI/Qwen (rencana)  ──►  Engineering Building Model (satu sumber geometri)
-                              │
-        ┌─────────────────────┼───────────────────────┐
-        ▼                     ▼                       ▼
-  Structural Engine     Design Engine (fondasi)   Validation Engine
-  (solver OpenSeesPy)   (belum diimplementasikan) (pemeriksaan dasar)
+Denah proyek (project_floors)
         │
-        ├──► Drawing Engine (generator gambar kerja yang ada)
-        └──► Cost Engine    (generator RAB yang ada)
+        ▼
+Building Model tunggal (construction/building-model.js + engineering/building-model.js)
+        │
+        ├──► Koordinasi arsitektur–struktur–MEP (coordination.js)
+        │
+        ├──► Analisis rangka 2D ──► Solver OpenSeesPy terisolasi (engineering-solver)
+        │                             └─► Load case D/L/Lr/W/E + kombinasi SNI 1720 + envelope
+        │
+        ├──► Desain SNI deterministik (concrete-design, steel-design, truss, roof)
+        │
+        ├──► Validasi model/analisis/desain
+        │
+        ├──► Sinkronisasi gambar kerja (construction/drawings.js → PDF)
+        └──► Sinkronisasi RAB/take-off (cost opsional)
+
+Narasi Qwen (opsional): hanya menjelaskan fakta hasil; angka diverifikasi
 ```
 
-- **Building Model** (`backend/src/engineering/building-model.js`): level,
-  grid, ruang, material, penampang, node, kolom, balok, pelat, fondasi,
-  tumpuan, dan beban. Untuk proyek, geometri diambil dari
-  `backend/src/construction/building-model.js` (denah tersimpan) sehingga
-  Drawing Engine dan Cost Engine tetap memakai sumber geometri yang sama.
-- **Structural Engine** (`backend/src/engineering/frame.js`,
-  `analysis.js`): memilih satu rangka bidang 2D dari Building Model lalu
-  mengirim input eksplisit ke service solver.
+- **Building Model arsitektur** (`backend/src/construction/building-model.js`):
+  denah, ruang, dinding, pintu/jendela, akses, grid kolom skematik, level, atap.
+  Bukaan fasad kini ditempatkan **menghindari garis kolom grid** agar tidak
+  menimbulkan konflik kolom–bukaan palsu pada proyek hasil generator.
+- **Building Model engineering** (`backend/src/engineering/building-model.js`):
+  level, grid, ruang, material, penampang, node, kolom, balok, pelat, fondasi,
+  tumpuan, beban, dan `load_cases` eksplisit (D/L/Lr/W/E). Nilai yang tidak
+  diberikan dicatat di `required_data`, tidak dikarang.
 - **Solver service** (`engineering/`): Python + OpenSeesPy, satu worker,
-  antrean kecil, CPU-only (tidak memakai GPU AMD), tanpa FreeCAD.
-- **Design Engine** (`backend/src/engineering/design.js`): katalog modul
-  beton bertulang, baja, dan fondasi berstatus `not_implemented`. Hasil
-  solver **tidak** otomatis menjadi desain tulangan/profil.
-- **Validation Engine** (`backend/src/engineering/validation.js`):
-  kelengkapan input, jumlah keluaran, bilangan berhingga, dan keseimbangan
-  gaya global sederhana. Tidak memeriksa kapasitas, stabilitas, drift, atau
-  kepatuhan SNI.
+  antrean maksimal 4, CPU-only, `mem_limit: 2g`.
+- **Load combinations** (`engineering/loads.js`): kombinasi SNI 1720/SNI 1727
+  yang tersedia dari load case eksplisit, superposisi hasil linear, envelope
+  gaya, dan daftar kombinasi yang dilewati beserta load case yang kurang.
+- **Desain deterministik** (`standards.js`, `concrete-design.js`,
+  `steel-design.js`, `truss.js`, `roof.js`): 12 modul terimplementasi.
+- **Koordinasi** (`coordination.js`), **validasi** (`validation.js`), dan
+  **pipeline** (`pipeline.js`, `narration.js`).
 
-## Satuan (SI eksplisit)
+## Modul desain (12)
 
-| Besaran | Satuan |
+| Kode | Isi |
 | --- | --- |
-| panjang, elevasi, koordinat | `m` |
-| gaya | `kN` |
-| momen | `kN*m` |
-| modulus / tegangan | `kPa` (`1 MPa = 1000 kPa`) |
-| luas penampang | `m2` |
-| inersia | `m4` |
-| beban terbagi | `kN/m` |
-| perpindahan / rotasi | `m` / `rad` |
+| `rc_beam` | Lentur, tulangan minimum/maksimum, geser & sengkang, lendutan elastis Branson, status `section_insufficient`/`design_check_failed` |
+| `rc_column` | Kurva interaksi P-M (Bresler), pencarian tulangan 1–8%, kelangsingan/pembesaran momen, geser, rasio tulangan |
+| `rc_slab` | Pelat satu arah/jalur: koefisien momen, susut, geser, lendutan, ketebalan minimum |
+| `rc_stair` | Geometri riser/antrede, beban tangga, pelat miring + bordes |
+| `rc_foundation` | `spread_footing`, `strip_footing`, `pile_cap`: daya dukung izin, momen layan, lentur, geser satu arah & pons; pile cap wajib data tiang/tebal/dimensi |
+| `steel_beam` | Klasifikasi kompak/nonkompak, lentur + LTB (Lp/Lr), geser web, lendutan |
+| `steel_column` | Tekan (E3) kedua sumbu, interaksi aksial-lentur H1 |
+| `steel_tension_member` | Leleh tarik & putus tarik |
+| `steel_compression_member` | Tekan dengan panjang efektif |
+| `steel_connection` | Baut (geser, bearing, tarik, interaksi) & las sudut geser |
+| `roof_purlin` | Gording: kombinasi gravitasi & uplift, kasus menentukan, lendutan |
+| `roof_truss` | Kuda-kuda segitiga: analisis rangka batang 2D direct stiffness, envelope gaya, cek tarik/tekan tiap grup, lendutan, keseimbangan |
 
-Nilai yang tidak diberikan **tidak dikarang**: `required_data` mencatat
-material (`E_kPa`), penampang (`A_m2`/`I_m4` atau dimensi eksplisit), tumpuan,
-dan beban yang masih diperlukan. Penampang berpenampang persegi boleh
-diturunkan dari `width_m` dan `depth_m` eksplisit (dicatat di `derived`).
+Setiap hasil membawa `standard_reference`, `formulas`/`trace`, `assumptions`,
+`warnings`, `issues`, `required_data`, `safety_verified: false`,
+`requires_engineer_review: true`, dan `standard_compliance: "not_certified"`
+(atau `"not_evaluated"` bila data kurang). Alias lama seperti `rc.beam.flexure`
+tetap diterima di `/api/engineering/design`.
 
-## Menjalankan
+## Satuan
 
-Docker Compose root sudah menyertakan service `engineering-solver`:
-
-```bash
-docker compose up -d --build
-curl http://localhost:8235/api/engineering/status
-```
-
-Solver juga dapat diuji langsung dari host di `127.0.0.1:7000`:
-
-```bash
-curl http://127.0.0.1:7000/health
-```
-
-Variabel opsional: `ENGINEERING_SOLVER_WORKERS=1`,
-`ENGINEERING_SOLVER_MAX_PENDING=4` (antrean; lebih dari itu ditolak 429),
-`ENGINEERING_SOLVER_HOST_PORT=7000`, `ENGINEERING_SOLVER_TIMEOUT_MS=180000`.
-Service dibatasi `mem_limit: 2g` dan berjalan pada satu worker agar RAM
-16 GB tidak berebut dengan inference AI.
+SI eksplisit: panjang/lendutan `m`, gaya `kN`, momen `kN*m`, tegangan/modulus
+`kPa` (`1 MPa = 1000 kPa`), luas `m2`, inersia `m4`, beban terbagi `kN/m`,
+perbedaan suhu tidak dipakai.
 
 ## API
 
-Base: `/api/engineering` (detail OpenAPI di `/api/docs`).
+Base: `/api/engineering` (OpenAPI di `/api/docs`).
 
 | Method | Path | Auth | Keterangan |
 | --- | --- | --- | --- |
 | GET | `/status` | – | status modul + solver |
-| GET | `/capabilities` | – | modul, satuan, katalog desain/validasi |
-| GET | `/projects/:id/model` | JWT | Building Model proyek |
-| POST | `/projects/:id/analyze` | JWT | analisis rangka proyek |
+| GET | `/capabilities` | – | modul, satuan, 12 modul desain, validasi |
 | POST | `/frame/analyze` | JWT | analisis rangka dari Building Model eksplisit |
+| GET | `/projects/:id/model` | JWT | Building Model proyek |
+| POST | `/projects/:id/analyze` | JWT | analisis rangka proyek (+ `load_cases`, `members`) |
+| POST | `/design` | JWT | desain satu elemen (`{ kind, input }`) |
+| POST | `/design/batch` | JWT | desain banyak elemen; dapat memakai `analysis_result` |
+| POST | `/projects/:id/coordination` | JWT | koordinasi arsitektur–struktur–MEP |
+| POST | `/projects/:id/pipeline` | JWT | pipeline lengkap |
+| POST | `/projects/:id/full` | JWT | alias pipeline |
+| POST | `/projects/:id/design` | JWT | pipeline mode desain saja (tanpa gambar/RAB) |
 
-### Prototipe rangka sederhana
+### Load case dan kombinasi
 
-Contoh siap pakai: `engineering/examples/simple_frame.json` (portal 2 tingkat,
-1 bentang, material & penampang eksplisit untuk contoh).
+`analyze` menerima `load_cases: { D: { nodes, elements }, L: {...}, ... }`.
+Solver dijalankan per load case; hasil digabung dengan kombinasi SNI yang
+tersedia (mis. `1.4D`, `1.2D+1.6L`, `1.2D+1.0W+1.0L`, `0.9D-1.0W`) lalu dibuat
+envelope. `analysis_input.combination_plan` mencatat load case, kombinasi yang
+dipakai, dan kombinasi yang dilewati karena load case belum ada.
+
+### Pipeline otomatis
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:8235/api/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"demo@rumahtumbuh.ai","password":"demo123"}' \
-  | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["token"])')
-
-curl -s -X POST http://localhost:8235/api/engineering/frame/analyze \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d @engineering/examples/simple_frame.json
+curl -s -X POST http://localhost:8235/api/engineering/projects/1/pipeline \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"engineering":{...},"frame":{"axis":"x","line":"1"},
+       "design_elements":[{"kind":"rc_beam","inputs":{...}}],
+       "include_drawings":true,"include_cost":true,"narrate":false}'
 ```
 
-Body analisis eksplisit berisi `levels`, `grid` (x/y), `frame` (`axis: x|y`,
-`line`, opsional `levels`), `materials` (`E_kPa`), `sections`
-(`A_m2`/`I_m4` atau `width_m`/`depth_m` + `material_id`), `assignments`
-(`columns`/`beams`), `supports` (`level_id`, `ux`/`uy`/`rz` boolean), dan
-`loads.nodes`/`loads.elements`.
+Tahap dan status dilaporkan per tahap (`stage_status`):
 
-Respons memuat:
+1. `building_model` — geometri dari `project_floors` yang sama dengan denah.
+2. `coordination` — konflik error/warning, kebutuhan MEP eksplisit, spesifikasi.
+3. `analysis` — `completed`/`failed`/`not_run`; kegagalan solver tidak
+   menghentikan tahap lain.
+4. `design` — `calculated`/`requires_data`/`check_failed`/`not_run`.
+5. `drawings` — `synchronized` (jumlah lembar dari generator yang sama) atau error.
+6. `cost` — opsional `include_cost: true`, memakai take-off geometri proyek.
 
-- `status`: `completed` atau `failed`;
-- `building_model`: ringkasan model dan `required_data`;
-- `analysis_input`: node, elemen, material, penampang, tumpuan, dan beban
-  yang benar-benar dipakai solver;
-- `solver`: nama/versi OpenSeesPy, tipe analisis;
-- `results`: `reactions`, `displacements`, `element_forces` (gaya ujung lokal
-  `[N_i, V_i, M_i, N_j, V_j, M_j]`), dan `equilibrium`;
-- `validation`: daftar pemeriksaan (status numerik, bukan pernyataan aman);
-- `design`: `status: not_performed`, `separate_from_analysis: true`;
-- `safety_verified: false`, `standard_compliance: "not_evaluated"`.
+Bila `members` ber-`element_id` diberikan bersama analisis yang berhasil,
+demand desain diambil dari envelope gaya hasil (`demand_source:
+analysis_result.element_forces`); nilai absolut dipakai secara konservatif dan
+tanda tarik/tekan tidak dibedakan otomatis.
 
-### Proyek
+`narrate: true` memanggil model bahasa lokal hanya untuk teks penjelasan.
+Narasi membawa `source_of_truth: false`; angka yang tidak ada di fakta hasil
+ditandai `unverified_numbers` dan tidak dipercaya. Kegagalan LLM tidak
+menggagalkan pipeline.
 
-`POST /api/engineering/projects/:id/analyze` memakai geometri denah proyek
-(levels, grid, kolom, balok, pelat, fondasi) lalu menerima `frame`,
-`materials`, `sections`, `assignments`, `supports`, `loads` eksplisit.
+## Koordinasi
+
+`coordination.js` memeriksa ruang keluar tapak/tumpang tindih, bukaan keluar
+batas, kolom grid vs pintu/jendela, tangga tidak teridentifikasi/sejajar,
+shaft keluar tapak/overlap ruang/kolom, titik listrik di luar ruang/di atas
+plafon, fixture sanitasi di ruang non-basah, dan kapasitas listrik. Data MEP
+yang belum ada dicantumkan di `required_data` (tidak dikarang).
 
 ## Pengujian
 
 ```bash
-# Backend (termasuk test engineering dengan stub solver)
-cd backend && npm test
+cd backend && npm test        # 240 test (termasuk test desain, koordinasi, pipeline)
+cd frontend && npm run check  # typecheck + build
+
+# E2E tab Rekayasa (server harus hidup; lihat frontend/e2e/README.md)
+cd frontend/e2e && BASE_URL=http://localhost:8235 npm test
 
 # Unit test solver Python (butuh image solver)
 docker run --rm --entrypoint python \
@@ -142,18 +155,20 @@ docker run --rm --entrypoint python \
   rumah-tumbuh-ai/engineering-solver:latest -m unittest discover -s tests -v
 ```
 
-## Batasan saat ini
+## Batasan
 
-1. Analisis hanya **rangka bidang 2D elastis linier** (bidang vertikal X atau
-   Y denah, 3 DOF per node). Belum 3D, pelat/shell, beban gempa, kombinasi
-   beban, atau P-delta.
-2. Material linear elastis (`E_kPa`); belum ada model inelastis/beton retak.
-3. Desain penampang/tulangan/profil/fondasi belum diimplementasikan; modul
-   desain hanya katalog data wajib.
-4. Validasi belum memeriksa kapasitas, stabilitas, drift, detailing, atau SNI.
-5. Gambar kerja dan RAB yang ada belum otomatis memakai elemen hasil
-   analisis; keduanya tetap memakai geometri denah/Building Model yang sama.
-6. IfcOpenShell direncanakan sebagai integrasi interoperabilitas berikutnya;
-   FreeCAD bukan dependensi aplikasi.
-7. Bila service solver mati, endpoint analisis mengembalikan 503
-   `SOLVER_UNAVAILABLE`; service lain (Qwen, RAG, web) tidak terganggu.
+1. Analisis rangka masih **2D elastis linier**; belum 3D, pelat/shell, gempa
+   dinamis, torsi, atau P-delta. Kombinasi beban memakai superposisi linear.
+2. Desain memakai rumus SNI deterministik yang disederhanakan (bukan program
+   DED lengkap): belum mencakup gempa, detail sambungan lengkap, torsi,
+   stabilitas global, atau penulangan tiang pile cap.
+3. Lendutan memakai inersia efektif Branson elastis; faktor susut/jangka
+   panjang dan retak belum dimodelkan penuh. Beberapa batas layan wajib
+   diberikan eksplisit (`deflection_limit_mm`/`deflection_limit_ratio`).
+4. Semua hasil `safety_verified: false` dan wajib ditinjau engineer; solver
+   sukses bukan bukti aman/SNI.
+5. Gambar kerja tetap skematik (bukan DED tervalidasi); perubahan denah wajib
+   menjalankan ulang pipeline agar gambar/volume/RAB sinkron.
+6. Jika service solver mati, endpoint analisis mengembalikan 503
+   `SOLVER_UNAVAILABLE`; endpoint desain/koordinasi/pipeline tetap berjalan
+   dan melaporkan analisis `failed`/`not_run`.
