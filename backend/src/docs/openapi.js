@@ -199,7 +199,7 @@ export const openapi = {
       get: {
         tags: ['Floors'],
         summary: 'Metadata gambar kerja skematik proyek (JSON)',
-        description: 'Daftar lembar dari model bangunan deterministik (cover, denah tiap lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, rencana pondasi & sloof, rencana struktur tiap lantai, rencana rangka atap, detail konstruksi, validasi, catatan) tanpa SVG/HTML. Menyertakan meta.validation (isu error/peringatan/info, counts, document_status, engineering_validated:false), meta.geometry_consistency, dan sheets[]. PDF diunduh lewat /drawings/export. Tabel volume/jadwal volume ada di dokumen RAB. Bersifat skematik; tidak mengklaim DED tervalidasi dan tidak mengubah angka RAB.',
+        description: 'Daftar lembar dari model bangunan deterministik (cover, denah tiap lantai, tampak depan/belakang/samping, potongan A-A/B-B, rencana atap, rencana pondasi & sloof, rencana struktur tiap lantai, rencana rangka atap, detail konstruksi, validasi, catatan) tanpa SVG/HTML. Menyertakan meta.validation (isu error/peringatan/info, counts, document_status, engineering_validated:false), meta.geometry_consistency, dan sheets[]. PDF diunduh lewat /drawings/export. Bila proyek punya Engineering Record terbaru yang tidak stale dan berisi elemen calculated, menyertakan engineering_record, drawing_basis, dan lembar jadwal elemen struktur + detail pembesian dari hasil desain. Record stale tidak diterapkan (status PERLU PERBAIKAN — BUKAN DED). Tanpa record tetap skematik. Tidak mengklaim DED tervalidasi dan tidak mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: '{ project_id, project_name, generated_at, meta, validation, sheets[] }' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
@@ -208,7 +208,7 @@ export const openapi = {
       get: {
         tags: ['Floors'],
         summary: 'Export gambar kerja langsung sebagai PDF vektor',
-        description: 'PDF A4 landscape bergaya gambar teknik (monokrom, kop gambar): cover & daftar gambar, denah tiap lantai dengan dinding terarsir/as/dimensi/bukaan & tangga, tampak depan/belakang/samping dengan bukaan dari denah yang sama, potongan A-A/B-B, rencana atap, rencana pondasi & sloof, rencana struktur tiap lantai, rencana rangka atap, detail konstruksi skematik, lembar validasi model, dan catatan/asumsi. Elemen struktur hanya grid/penanda tanpa dimensi/tulangan dan status dokumen BUKAN DED TERVALIDASI. Tanpa tabel volume/jadwal volume (ada di RAB). Terpisah dari export Excel RAB; tidak mengubah angka RAB.',
+        description: 'PDF A4 landscape bergaya gambar teknik (monokrom, kop gambar): cover & daftar gambar, denah tiap lantai dengan dinding terarsir/as/dimensi/bukaan & tangga, tampak depan/belakang/samping dengan bukaan dari denah yang sama, potongan A-A/B-B, rencana atap, rencana pondasi & sloof, rencana struktur tiap lantai, rencana rangka atap, detail konstruksi skematik, lembar validasi model, dan catatan/asumsi. Membaca Engineering Record terbaru proyek (bila ada dan tidak stale) untuk jadwal elemen struktur, detail pembesian dari elemen calculated, serta status BERBASIS DESAIN — PERLU TINJAUAN ENGINEER / PERLU PERBAIKAN / SKEMATIK — BUKAN DED. Tanpa record tetap skematik. Terpisah dari export Excel RAB; tidak mengubah angka RAB.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: 'File .pdf (application/pdf)' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
@@ -583,6 +583,37 @@ export const openapi = {
         summary: 'Tahap desain pipeline tanpa gambar kerja/RAB (design-only)',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: 'Sama dengan pipeline dengan stage drawings/cost = not_run' }, 401: { description: 'Perlu login' } },
+      },
+    },
+    '/api/engineering/projects/{id}/engineering-record': {
+      get: {
+        tags: ['Engineering'],
+        summary: 'Engineering Record terbaru proyek + riwayat revisi',
+        description: 'Mengembalikan record engineering terbaru (input, model, analysis, design, bridge, metadata, revision, generated_at, geometry_signature) beserta status stale terhadap geometri denah saat ini dan ringkasan riwayat revisi. Record stale tidak dihapus dan tidak diterapkan ke gambar sampai pipeline dijalankan ulang.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: '{ present, revision, status, stale, drawing_basis, counts, record, history[] }' }, 401: { description: 'Perlu login' }, 403: { description: 'Bukan pemilik proyek' }, 404: { description: 'Proyek tidak ditemukan' } },
+      },
+      put: {
+        tags: ['Engineering'],
+        summary: 'Simpan revision Engineering Record manual',
+        description: 'Menyimpan record baru (revision bertambah). Bila bridge/design tidak dikirim, bridge dibangun murni dari data desain. Status gambar tetap dihitung dari data aktual; tidak pernah mengklaim DED tervalidasi.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: false, content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string' }, source: { type: 'string' }, input: { type: 'object' }, specifications: { type: 'array' }, model: { type: 'object' }, analysis: { type: 'object', nullable: true }, design: { type: 'object' }, bridge: { type: 'object' }, metadata: { type: 'object' } } } } } },
+        responses: { 200: { description: 'Record tersimpan beserta revision baru' }, 401: { description: 'Perlu login' }, 403: { description: 'Bukan pemilik proyek' }, 422: { description: 'Body tidak valid' } },
+      },
+      delete: {
+        tags: ['Engineering'],
+        summary: 'Hapus Engineering Record proyek (atau ?revision=N)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'revision', in: 'query', schema: { type: 'integer' } }],
+        responses: { 200: { description: '{ deleted, revision }' }, 401: { description: 'Perlu login' }, 403: { description: 'Bukan pemilik proyek' } },
+      },
+    },
+    '/api/engineering/projects/{id}/engineering-record/{revision}': {
+      get: {
+        tags: ['Engineering'],
+        summary: 'Engineering Record berdasarkan revision',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'revision', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: '{ present, revision, status, stale, record }' }, 401: { description: 'Perlu login' }, 404: { description: 'Record tidak ditemukan' } },
       },
     },
     '/api/tools': {

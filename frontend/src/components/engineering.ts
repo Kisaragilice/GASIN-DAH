@@ -119,7 +119,12 @@ function renderResult(result: EngineeringPipelineResult): string {
       </div>
       <div class="detail-facts">
         ${Object.entries(STAGE_LABEL).map(([key, label]) => `<div class="fact"><span>${escapeHtml(label)}</span><strong>${pill(stages[key])}</strong></div>`).join('')}
+        <div class="fact"><span>Record engineering</span><strong>${result.engineering_record?.saved
+          ? `revisi ${formatNumber(Number(result.engineering_record.revision) || 0)} · ${result.engineering_record.stale ? 'stale' : 'tersimpan'}`
+          : (result.engineering_record?.error ? 'gagal disimpan' : 'belum ada')}</strong></div>
+        <div class="fact"><span>Basis gambar</span><strong>${escapeHtml(result.drawings?.drawing_basis?.document_status || 'SKEMATIK — BUKAN DED')}</strong></div>
       </div>
+      ${result.engineering_record?.error ? `<p class="muted small">Record engineering gagal disimpan: ${escapeHtml(result.engineering_record.error)}</p>` : ''}
       ${result.safety_verified === false ? `<p class="muted small">${icon('i-info')} Status keselamatan: belum terverifikasi (<code>safety_verified: false</code>) · kepatuhan standar: ${escapeHtml(result.standard_compliance || 'not_certified')}. Wajib ditinjau engineer.</p>` : ''}
     </section>
 

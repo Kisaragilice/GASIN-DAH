@@ -188,3 +188,34 @@ Perluas engine yang ada; jangan membuat generator atau solver paralel.
 - Tidak ada perubahan otomatis pada volume/RAB dari desain baru.
 - Tidak menghapus kemampuan lama: tanpa record engineering, gambar tetap
   keluar sebagai skematik seperti sekarang.
+
+## 7. Status implementasi (28 Des 2026)
+
+Sudah diimplementasikan di branch `feature/professional-drawings`:
+
+- Tabel `project_engineering_records` (revisi unik per proyek, cascade,
+  riwayat tidak ditimpa) + signature geometri SHA-256 denah untuk `stale`.
+- API `GET/PUT/DELETE /api/engineering/projects/:id/engineering-record`
+  dan `GET .../engineering-record/:revision` (protected ownership).
+- Pipeline menyimpan revision baru setiap dijalankan dan meneruskan record
+  ke `buildDrawingSheets`; `/api/projects/:id/drawings` dan export PDF
+  membaca record terbaru, mendeteksi `stale` terhadap denah saat ini, dan
+  tidak menerapkan record stale ke gambar.
+- Pemetaan otomatis elemen model (`engineering/mapping.js`) hanya dari
+  material/penampang/parameter desain eksplisit; kekurangan input tetap
+  `requires_data`.
+- `engineering/drawing-bridge.js` murni: hanya menyalin dimensi/tulangan
+  dari hasil desain `calculated`, tanpa solver/hitungan ulang dan tanpa
+  angka karangan.
+- Lembar baru pada PDF: **Jadwal elemen struktur** dan **Detail pembesian
+  dari desain** (ringkasan per jenis; komponen tidak tersedia ditandai
+  `DATA BELUM TERSEDIA`). Status dokumen mengikuti data:
+  `SKEMATIK — BUKAN DED`, `BERBASIS DESAIN — PERLU TINJAUAN ENGINEER`, atau
+  `PERLU PERBAIKAN — BUKAN DED`.
+- UI tab Rekayasa menampilkan revision/stale record dan status basis gambar.
+- Test `backend/tests/professional-drawings.test.js` (bridge murni,
+  persistensi, stale, PDF, API record). Total test backend 242/242.
+
+Belum dikerjakan (fase P0 lanjutan/P1): denah pondasi/struktur per lantai
+menggambar ukuran/tag langsung dari desain, detail pembesian lengkap per
+elemen, daftar pintu-jendela, serta validasi lintas lembar lanjutan.

@@ -228,6 +228,29 @@ CREATE TABLE IF NOT EXISTS project_floors (
   UNIQUE (project_id, floor_index)
 );
 
+-- Record Engineering Engine (persisted, versioned). Satu baris per revision
+-- hasil pipeline/desain; record lama tetap tersedia sebagai riwayat. Signature
+-- geometri dipakai untuk mendeteksi record stale saat denah berubah.
+CREATE TABLE IF NOT EXISTS project_engineering_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'requires_data',
+  geometry_signature TEXT NOT NULL,
+  generated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  source TEXT NOT NULL DEFAULT 'pipeline',
+  input TEXT NOT NULL DEFAULT '{}',
+  specifications TEXT NOT NULL DEFAULT '[]',
+  model TEXT NOT NULL DEFAULT '{}',
+  analysis TEXT,
+  design TEXT NOT NULL DEFAULT '{}',
+  bridge TEXT NOT NULL DEFAULT '{}',
+  metadata TEXT NOT NULL DEFAULT '{}',
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE (project_id, revision)
+);
+
+CREATE INDEX IF NOT EXISTS idx_engineering_records_project ON project_engineering_records(project_id, revision DESC);
 CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_user_time ON ai_usage(user_id, queued_at);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_status ON ai_usage(status, id);

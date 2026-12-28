@@ -19,7 +19,16 @@ import {
   designFrameMembers,
   analyzeCoordination,
   runEngineeringPipeline,
+  buildDrawingBridge,
 } from '../engineering/index.js';
+import {
+  saveEngineeringRecord,
+  getLatestEngineeringRecord,
+  getEngineeringRecordByRevision,
+  listEngineeringRecords,
+  deleteEngineeringRecords,
+  summarizeRecord,
+} from '../engineering/record.js';
 
 const router = Router();
 
@@ -127,6 +136,7 @@ const engineeringSpecSchema = z.object({
   supports: z.array(supportSchema).max(500).optional(),
   loads: loadsSchema.optional(),
   load_cases: loadCasesSchema.optional(),
+  design_parameters: z.any().optional(),
 }).strict();
 
 const projectAnalyzeSchema = z.object({
@@ -183,6 +193,20 @@ const projectPipelineSchema = z.object({
   include_drawings: z.boolean().optional(),
   include_cost: z.boolean().optional(),
   narrate: z.boolean().optional(),
+  design_parameters: z.any().optional(),
+}).strict();
+
+const engineeringRecordSchema = z.object({
+  status: z.string().trim().min(1).max(60).optional(),
+  source: z.string().trim().min(1).max(60).optional(),
+  input: z.any().optional(),
+  specifications: z.array(z.any()).max(500).optional(),
+  model: z.any().optional(),
+  analysis: z.any().nullable().optional(),
+  design: z.any().optional(),
+  bridge: z.any().optional(),
+  metadata: z.any().optional(),
+  geometry_signature: z.string().trim().max(128).optional(),
 }).strict();
 
 const coordinationSchema = z.object({
@@ -357,7 +381,7 @@ async function handleProjectPipeline(req, res, { designOnly = false } = {}) {
   const result = await runEngineeringPipeline({
     project,
     floors,
-    engineering: body.engineering || {},
+    engineering: { ...(body.engineering || {}), ...(body.design_parameters ? { design_parameters: body.design_parameters } : {}) },
     frame: body.frame || null,
     members: body.members || [],
     designElements: body.design_elements || [],
@@ -366,9 +390,76 @@ async function handleProjectPipeline(req, res, { designOnly = false } = {}) {
     includeDrawings: designOnly ? false : body.include_drawings !== false,
     includeCost: designOnly ? false : body.include_cost === true,
     narrate: body.narrate === true,
+    recordSource: designOnly ? 'design' : 'pipeline',
+    createdBy: req.user?.id ?? null,
+    designParameters: body.design_parameters || body.engineering?.design_parameters || null,
   });
   return ok(res, result, 'Pipeline Engineering Engine selesai');
 }
+
+/* ---------------------- Project Engineering Record ---------------------- */
+
+router.get('/projects/:id/engineering-record', authRequired, wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const floors = loadOrGenerateFloors(project);
+  const record = getLatestEngineeringRecord(project.id, { floors });
+  const summary = summarizeRecord(record);
+  return ok(res, {
+    ...summary,
+    record,
+    history: listEngineeringRecords(project.id, { floors, limit: 20 }),
+  }, record ? 'Record engineering terbaru' : 'Belum ada record engineering');
+}));
+
+router.get('/projects/:id/engineering-record/:revision', authRequired, wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const revision = Number(req.params.revision);
+  if (!Number.isInteger(revision) || revision < 1) {
+    throw new ApiError(422, 'INVALID_REVISION', 'Revision harus bilangan bulat positif');
+  }
+  const floors = loadOrGenerateFloors(project);
+  const record = getEngineeringRecordByRevision(project.id, revision, { floors });
+  if (!record) throw new ApiError(404, 'RECORD_NOT_FOUND', `Record engineering revisi ${revision} tidak ditemukan`);
+  return ok(res, { ...summarizeRecord(record), record }, `Record engineering revisi ${revision}`);
+}));
+
+router.put('/projects/:id/engineering-record', authRequired, wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const body = validate(engineeringRecordSchema, req.body || {});
+  const floors = loadOrGenerateFloors(project);
+  let model = body.model;
+  if (!model) {
+    model = buildProjectEngineeringModel({ project, floors, engineering: body.input?.engineering || {} });
+  }
+  const design = body.design || {};
+  const specifications = Array.isArray(body.specifications) ? body.specifications : [];
+  const bridge = body.bridge || buildDrawingBridge({ model, design, floors, specifications });
+  const record = saveEngineeringRecord({
+    projectId: project.id,
+    floors,
+    source: body.source || 'manual',
+    input: body.input || {},
+    specifications,
+    model,
+    analysis: body.analysis ?? null,
+    design,
+    bridge,
+    metadata: body.metadata || {},
+    status: body.status || bridge.status || 'requires_data',
+    createdBy: req.user?.id ?? null,
+  });
+  return ok(res, { ...summarizeRecord(record), record }, `Record engineering revisi ${record.revision} disimpan`);
+}));
+
+router.delete('/projects/:id/engineering-record', authRequired, wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const revision = req.query.revision !== undefined ? Number(req.query.revision) : null;
+  if (revision !== null && (!Number.isInteger(revision) || revision < 1)) {
+    throw new ApiError(422, 'INVALID_REVISION', 'Revision harus bilangan bulat positif');
+  }
+  const deleted = deleteEngineeringRecords(project.id, { revision });
+  return ok(res, { deleted, revision }, deleted ? 'Record engineering dihapus' : 'Tidak ada record engineering yang dihapus');
+}));
 
 router.post('/projects/:id/pipeline', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res)));
 router.post('/projects/:id/full', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res)));

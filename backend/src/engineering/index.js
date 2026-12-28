@@ -15,3 +15,6 @@ export * from './pipeline.js';
 export * from './narration.js';
 export * from './analysis.js';
 export { getSolverHealth, analyzeFrameWithSolver } from './solver-client.js';
+export * from './mapping.js';
+export * from './drawing-bridge.js';
+export * from './record.js';

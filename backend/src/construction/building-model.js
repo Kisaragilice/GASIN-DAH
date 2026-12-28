@@ -760,13 +760,60 @@ function floorTotalArea(floors, meta) {
 
 /* ------------------------------ Model utama ------------------------------ */
 
-export function buildBuildingModel({ project, analysis = null, floors = [], generatedAt = new Date().toISOString() } = {}) {
+function normalizeEngineeringRecordInput(input) {
+  if (!input || typeof input !== 'object') return null;
+  if (input.bridge && typeof input.bridge === 'object') {
+    return {
+      revision: input.revision ?? null,
+      status: input.status ?? null,
+      stale: Boolean(input.stale),
+      generated_at: input.generated_at ?? null,
+      bridge: input.bridge,
+    };
+  }
+  if (input.schema === 'gasin-dah.drawing-bridge/1' && input.elements) {
+    return {
+      revision: input.revision ?? null,
+      status: input.status ?? null,
+      stale: Boolean(input.stale),
+      generated_at: input.generated_at ?? null,
+      bridge: input,
+    };
+  }
+  return null;
+}
+
+export function buildBuildingModel({
+  project,
+  analysis = null,
+  floors = [],
+  generatedAt = new Date().toISOString(),
+  engineeringRecord = null,
+} = {}) {
   const inputFloors = Array.isArray(floors) ? floors : [];
   const normalized = inputFloors.map((floor, index) => normalizeFloor(floor, project, index));
   const issues = [];
+  const engineering = normalizeEngineeringRecordInput(engineeringRecord);
+  const engineeringBridge = engineering && !engineering.stale ? engineering.bridge : null;
+  const engineeringCalcCount = Number(engineeringBridge?.counts?.calculated) || 0;
+  // Hasil desain hanya diterapkan bila record tidak stale DAN ada minimal satu
+  // elemen berstatus calculated; selain itu gambar tetap skematik.
+  const appliedEngineeringBridge = engineeringCalcCount > 0 ? engineeringBridge : null;
 
   // Grid struktur skematik dihitung lebih dulu agar bukaan menghindari kolom.
   const structure = normalized.length ? buildStructure(normalized, issues) : null;
+  if (structure && appliedEngineeringBridge) {
+    structure.engineering = appliedEngineeringBridge;
+    structure.summary.engineering_calculated = engineeringCalcCount;
+    structure.summary.engineering_total = Number(engineeringBridge.counts?.total) || 0;
+  } else if (structure && engineering) {
+    structure.engineering = null;
+    structure.engineering_record = {
+      revision: engineering.revision,
+      stale: engineering.stale,
+      bridge_status: engineering.bridge?.status || null,
+    };
+  }
   const grid = structure?.grid || null;
 
   normalized.forEach((floor) => {
@@ -871,16 +918,88 @@ export function buildBuildingModel({ project, analysis = null, floors = [], gene
     message: 'Bukaan (pintu/jendela), tangga, atap, dan elemen struktur digambar skematik dari geometri ruang; detail arsitektur/struktur belum tervalidasi.',
   });
 
+  if (engineering) {
+    if (engineering.stale) {
+      issues.push({
+        severity: SEVERITY.WARNING,
+        code: 'ENGINEERING_RECORD_STALE',
+        source: 'engineering_record',
+        message: 'Record engineering lebih lama dari geometri denah saat ini; hasil desain tidak diterapkan pada gambar sampai pipeline dijalankan ulang.',
+      });
+    } else {
+      for (const issue of engineeringBridge?.issues || []) {
+        issues.push({
+          severity: issue.severity === 'error' ? SEVERITY.ERROR : (issue.severity === 'info' ? SEVERITY.INFO : SEVERITY.WARNING),
+          code: issue.code || 'ENGINEERING_RECORD_ISSUE',
+          source: 'engineering_record',
+          message: issue.message || '',
+        });
+      }
+    }
+  }
+
   const errors = issues.filter((issue) => issue.severity === SEVERITY.ERROR);
   const warnings = issues.filter((issue) => issue.severity === SEVERITY.WARNING);
   const infos = issues.filter((issue) => issue.severity === SEVERITY.INFO);
+  const geometryErrors = errors.filter((issue) => issue.source !== 'engineering_record');
+  const bridgeCounts = engineeringBridge?.counts || null;
+  const bridgeFailures = engineeringBridge
+    ? (Number(bridgeCounts?.design_check_failed) || 0) + (Number(bridgeCounts?.section_insufficient) || 0)
+    : 0;
+  const hasCalculatedDesign = Boolean(appliedEngineeringBridge);
+  let validationStatus = 'schematic_unvalidated';
+  let documentStatus = 'SKEMATIK — BUKAN DED';
+  let validationNote = 'Bukan dokumen DED tervalidasi: dimensi penampang, tulangan, dan detail engineering belum dihitung.';
+  if (geometryErrors.length) {
+    validationStatus = 'invalid_geometry';
+    documentStatus = 'PERLU PERBAIKAN GEOMETRI — BUKAN DED';
+  } else if (engineering?.stale) {
+    validationStatus = 'stale_engineering_record';
+    documentStatus = 'PERLU PERBAIKAN — BUKAN DED';
+    validationNote = 'Record engineering lebih lama dari denah saat ini (stale); jalankan ulang pipeline untuk memperbarui dimensi/tulangan.';
+  } else if (hasCalculatedDesign && bridgeFailures > 0) {
+    validationStatus = 'design_check_required';
+    documentStatus = 'PERLU PERBAIKAN — BUKAN DED';
+    validationNote = 'Ada elemen desain yang gagal pemeriksaan (design_check_failed/section_insufficient); perbaiki parameter/penampang lalu jalankan ulang.';
+  } else if (hasCalculatedDesign) {
+    validationStatus = 'design_based_review';
+    documentStatus = 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER';
+    validationNote = `${engineeringCalcCount} dari ${Number(bridgeCounts?.total) || 0} elemen memakai hasil desain deterministik (revisi ${engineering.revision ?? '—'}). Tetap perlu tinjauan engineer; bukan DED tervalidasi.`;
+  }
+
+  const engineeringSummary = engineering ? {
+    present: true,
+    revision: engineering.revision ?? null,
+    status: engineering.status ?? null,
+    stale: Boolean(engineering.stale),
+    bridge_status: engineering.bridge?.status || null,
+    counts: bridgeCounts,
+    applied: hasCalculatedDesign,
+    generated_at: engineering.generated_at ?? null,
+  } : {
+    present: false,
+    revision: null,
+    status: 'not_saved',
+    stale: null,
+    bridge_status: null,
+    counts: null,
+    applied: false,
+    generated_at: null,
+  };
+
+  model.meta.schematic = !hasCalculatedDesign;
+  if (hasCalculatedDesign) {
+    model.meta.note = 'Gambar kerja disusun dari model bangunan deterministik dan hasil desain Engineering Engine pada elemen berstatus calculated; tetap PERLU TINJAUAN ENGINEER dan BUKAN DED tervalidasi.';
+  }
+
   model.validation = {
     issues,
     counts: { error: errors.length, warning: warnings.length, info: infos.length },
-    status: errors.length ? 'invalid_geometry' : 'schematic_unvalidated',
+    status: validationStatus,
     engineering_validated: false,
-    document_status: errors.length ? 'PERLU PERBAIKAN GEOMETRI — BUKAN DED' : 'SKEMATIK — BUKAN DED TERVALIDASI',
-    note: 'Bukan dokumen DED tervalidasi: dimensi penampang, tulangan, dan detail engineering belum dihitung.',
+    document_status: documentStatus,
+    note: validationNote,
+    engineering_record: engineeringSummary,
     geometry_basis: {
       source: normalized.length ? 'project_floors' : 'none',
       footprint: footprint,

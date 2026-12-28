@@ -11,6 +11,9 @@ import { buildProjectEngineeringModel, buildExplicitEngineeringModel } from './b
 import { runFrameAnalysis } from './analysis.js';
 import { designFrameMembers, requestDesign, buildDesignRecord } from './design.js';
 import { analyzeCoordination } from './coordination.js';
+import { buildAutoDesignMembers } from './mapping.js';
+import { buildDrawingBridge } from './drawing-bridge.js';
+import { saveEngineeringRecord, summarizeRecord } from './record.js';
 import { buildDrawingSheets } from '../construction/drawings.js';
 import { computeCostEstimate } from '../ai/specialists/legacy.js';
 import { explainEngineeringPipeline } from './narration.js';
@@ -39,6 +42,9 @@ export async function runEngineeringPipeline({
   narrate: shouldNarrate = false,
   llm = undefined,
   solverDeps = {},
+  saveRecord = null,
+  recordSource = 'pipeline',
+  createdBy = null,
 } = {}) {
   const startedAt = new Date().toISOString();
   const engineeringModel = project
@@ -65,6 +71,16 @@ export async function runEngineeringPipeline({
     if (item.element_id) allMembers.push({ element_id: item.element_id, kind: item.kind, inputs: item.inputs || {} });
     else standalone.push(item);
   }
+  // Pemetaan otomatis elemen model -> spesifikasi desain hanya bila pengguna
+  // memberikan parameter desain eksplisit. Member manual tetap diutamakan.
+  const autoMembers = project
+    ? buildAutoDesignMembers({
+      model: engineeringModel,
+      designParameters: engineering?.design_parameters || null,
+      existingMembers: allMembers,
+    })
+    : [];
+  allMembers.push(...autoMembers);
 
   const designMembers = [];
   if (analysis?.status === 'completed' && allMembers.length) {
@@ -104,16 +120,64 @@ export async function runEngineeringPipeline({
     }
     : buildDesignRecord(null);
 
+  // Bangun bridge murni (tanpa menghitung ulang) lalu simpan sebagai
+  // Engineering Record baru. Revision lama tidak ditimpa.
+  let engineeringRecord = null;
+  let recordError = null;
+  const bridge = buildDrawingBridge({
+    model: engineeringModel,
+    design,
+    floors,
+    specifications: Array.isArray(specifications) ? specifications : [],
+  });
+  if (project?.id && saveRecord !== false) {
+    try {
+      const persist = typeof saveRecord === 'function' ? saveRecord : saveEngineeringRecord;
+      engineeringRecord = persist({
+        projectId: project.id,
+        floors,
+        source: recordSource,
+        input: {
+          frame: frame || null,
+          engineering: engineering || {},
+          members: Array.isArray(members) ? members : [],
+          design_elements: Array.isArray(designElements) ? designElements : [],
+          mep: mep || {},
+        },
+        specifications: Array.isArray(specifications) ? specifications : [],
+        model: engineeringModel,
+        analysis,
+        design,
+        bridge,
+        metadata: {
+          pipeline_status: null,
+          stage_status: null,
+          bridge_status: bridge.status,
+          geometry_source: engineeringModel.source?.architecture_source || 'explicit',
+        },
+        status: bridge.status === 'partial' ? 'partial' : bridge.status,
+        createdBy,
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      recordError = error.message;
+      engineeringRecord = null;
+    }
+  }
+  const appliedBridge = engineeringRecord?.bridge || bridge;
+
   let drawings = null;
   if (includeDrawings && project) {
     try {
-      const sheets = buildDrawingSheets({ project, floors, analysis });
+      const sheets = buildDrawingSheets({ project, floors, analysis, engineeringRecord });
       drawings = {
         status: 'synchronized',
         sheet_count: sheets.meta?.sheet_count ?? (sheets.sheets?.length ?? null),
         sheet_ids: (sheets.sheets || []).map((sheet) => sheet.id),
         volume_lines: sheets.meta?.volume_lines ?? null,
         shared_model: 'construction/building-model.js dari project_floors yang sama',
+        drawing_basis: sheets.drawing_basis || null,
+        engineering_record_revision: sheets.engineering_record?.revision ?? null,
       };
     } catch (error) {
       drawings = { status: 'error', error: error.message };
@@ -160,6 +224,17 @@ export async function runEngineeringPipeline({
     drawings: drawings?.status || 'not_run',
     cost: cost?.status || 'not_run',
   };
+  const recordSummary = engineeringRecord
+    ? {
+      ...summarizeRecord(engineeringRecord),
+      revision: engineeringRecord.revision,
+      id: engineeringRecord.id,
+      geometry_signature: engineeringRecord.geometry_signature,
+      saved: true,
+    }
+    : (recordError
+      ? { present: false, saved: false, error: recordError }
+      : { present: false, saved: false, revision: null, status: 'not_saved', stale: null, drawing_basis: 'schematic' });
   const result = {
     engine: 'engineering-pipeline',
     status: failures.length ? 'check_failed' : (missing.length ? 'requires_data' : 'completed_with_review_flags'),
@@ -176,6 +251,8 @@ export async function runEngineeringPipeline({
     coordination,
     analysis,
     design,
+    engineering_record: recordSummary,
+    bridge: appliedBridge,
     drawings,
     cost,
     synchronization: {
