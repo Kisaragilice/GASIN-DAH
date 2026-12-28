@@ -5,6 +5,7 @@ import { ApiError, ok, safeJson, validate, wrap } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
 import { getLatestAnalysis, parseProject } from '../ai/orchestrator.js';
 import { buildFloorPlans, ROOM_CATEGORIES } from '../construction/floors.js';
+import { getLatestEngineeringRecord } from '../engineering/record.js';
 import {
   buildDrawingSheets, drawingsExportFilename, renderDrawingsPdf,
 } from '../construction/drawings.js';
@@ -238,7 +239,8 @@ function resolveDrawings(project) {
     floors = buildFloorPlans(project, project.building_requirements?.floors);
   }
   const analysis = getLatestAnalysis(project.id);
-  return buildDrawingSheets({ project, analysis, floors });
+  const engineeringRecord = getLatestEngineeringRecord(project.id, { floors });
+  return buildDrawingSheets({ project, analysis, floors, engineeringRecord });
 }
 
 router.get('/:id/drawings', wrap(async (req, res) => {
@@ -251,7 +253,8 @@ router.get('/:id/drawings/export', wrap(async (req, res) => {
   let floors = loadFloors(project.id);
   if (!floors.length) floors = buildFloorPlans(project, project.building_requirements?.floors);
   const analysis = getLatestAnalysis(project.id);
-  const pdf = renderDrawingsPdf({ project, analysis, floors });
+  const engineeringRecord = getLatestEngineeringRecord(project.id, { floors });
+  const pdf = renderDrawingsPdf({ project, analysis, floors, engineeringRecord });
   const filename = drawingsExportFilename({ project });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Length', String(pdf.length));

@@ -1132,7 +1132,30 @@ export interface EngineeringPipelineResult {
     members?: EngineeringDesignMember[];
     summary?: Record<string, number>;
   };
-  drawings?: { status?: string; sheet_count?: number | null; sheet_ids?: string[]; error?: string } | null;
+  engineering_record?: {
+    present?: boolean;
+    saved?: boolean;
+    revision?: number | null;
+    status?: string | null;
+    stale?: boolean | null;
+    drawing_basis?: string;
+    counts?: {
+      total?: number;
+      calculated?: number;
+      requires_data?: number;
+      design_check_failed?: number;
+      section_insufficient?: number;
+      not_designed?: number;
+    } | null;
+    error?: string;
+  } | null;
+  drawings?: {
+    status?: string;
+    sheet_count?: number | null;
+    sheet_ids?: string[];
+    error?: string;
+    drawing_basis?: { type?: string; revision?: number | null; stale?: boolean | null; applied?: boolean; document_status?: string } | null;
+  } | null;
   cost?: { status?: string; total?: number | null; error?: string } | null;
   failures?: Array<Record<string, unknown>>;
   required_data?: string[];

@@ -476,8 +476,11 @@ function drawCover(ctx, frame, model, descriptors) {
     ['Tapak denah', meta.footprint ? `${fmt(meta.footprint.width, 2)} × ${fmt(meta.footprint.depth, 2)} m` : '—'],
     ['Tinggi plafon', meta.ceiling_height ? `${fmt(meta.ceiling_height, 2)} m` : '—'],
     ['Analisis terakhir', analysis ? `#${analysis.id} · ${dateLabel(analysis.completed_at || analysis.created_at)}` : 'belum ada'],
-    ['Basis gambar', 'Denah tersimpan/kustomisasi (satu model)'],
-    ['Status dokumen', model.validation?.document_status || 'SKEMATIK — BUKAN DED TERVALIDASI'],
+    ['Basis gambar', model.meta.schematic === false ? 'Model + record engineering (hasil desain)' : 'Denah tersimpan/kustomisasi (satu model)'],
+    ['Record engineering', model.validation?.engineering_record?.present
+      ? `rev ${model.validation.engineering_record.revision ?? '—'} · ${model.validation.engineering_record.stale ? 'STALE' : (model.validation.engineering_record.applied ? 'diterapkan' : 'tidak diterapkan')}`
+      : 'belum ada'],
+    ['Status dokumen', model.validation?.document_status || 'SKEMATIK — BUKAN DED'],
   ];
   y += 5;
   identity.forEach(([key, value], index) => {
@@ -1945,6 +1948,308 @@ function drawDetailSheet(ctx, frame, model) {
   drawBottomTitle(ctx, title, null);
 }
 
+/* ------------------------- Engineering record sheets ---------------------- */
+
+function appliedEngineeringBridge(model) {
+  return model.architecture?.structure?.engineering || null;
+}
+
+function formatSectionMm(item) {
+  const section = item?.section_m;
+  if (!section) return 'DATA BELUM TERSEDIA';
+  if (item.kind === 'column' || item.kind === 'beam') {
+    if (section.b_m == null || section.h_m == null) return 'DATA BELUM TERSEDIA';
+    return `${fmt(section.b_m * 1000, 0)} × ${fmt(section.h_m * 1000, 0)} mm (b × h)`;
+  }
+  if (item.kind === 'slab') {
+    if (section.thickness_m == null) return 'DATA BELUM TERSEDIA';
+    return `t = ${fmt(section.thickness_m * 1000, 0)} mm`;
+  }
+  if (item.kind === 'foundation') {
+    const parts = [section.width_m, section.length_m, section.thickness_m];
+    if (parts.some((value) => value == null)) return 'DATA BELUM TERSEDIA';
+    return `${fmt(section.width_m * 1000, 0)} × ${fmt(section.length_m * 1000, 0)} × ${fmt(section.thickness_m * 1000, 0)} mm`;
+  }
+  return 'DATA BELUM TERSEDIA';
+}
+
+function formatMaterial(item) {
+  const material = item?.material;
+  if (!material) return '—';
+  const parts = [];
+  if (material.fc_kPa != null) parts.push(`fc ${fmt(material.fc_kPa / 1000, 1)} MPa`);
+  if (material.fy_kPa != null) parts.push(`fy ${fmt(material.fy_kPa / 1000, 0)} MPa`);
+  return parts.length ? parts.join(' · ') : '—';
+}
+
+function formatReinforcement(item) {
+  if (!item?.calculated || !item.reinforcement) return 'DATA BELUM TERSEDIA';
+  const rebar = item.reinforcement;
+  if (item.kind === 'column') {
+    const bars = rebar.longitudinal || {};
+    const tie = rebar.tie || {};
+    const main = bars.bars_count != null && bars.bar_diameter_mm != null
+      ? `${fmt(bars.bars_count, 0)}Ø${fmt(bars.bar_diameter_mm, 0)}`
+      : 'DATA BELUM TERSEDIA';
+    const stirrup = tie.diameter_mm != null && tie.spacing_mm != null
+      ? `sengkang Ø${fmt(tie.diameter_mm, 0)}@${fmt(tie.spacing_mm, 0)} mm`
+      : 'sengkang DATA BELUM TERSEDIA';
+    return `${main} · ${stirrup}`;
+  }
+  if (item.kind === 'beam') {
+    const flex = rebar.flexure || {};
+    const stirrup = rebar.stirrup || {};
+    const main = flex.bars_count != null && flex.bar_diameter_mm != null
+      ? `${fmt(flex.bars_count, 0)}Ø${fmt(flex.bar_diameter_mm, 0)}`
+      : 'DATA BELUM TERSEDIA';
+    const shear = stirrup.diameter_mm != null && stirrup.spacing_mm != null
+      ? `sengkang Ø${fmt(stirrup.diameter_mm, 0)}@${fmt(stirrup.spacing_mm, 0)} mm`
+      : 'sengkang DATA BELUM TERSEDIA';
+    return `${main} · ${shear}`;
+  }
+  if (item.kind === 'slab' || item.kind === 'foundation') {
+    const flex = rebar.flexure || {};
+    if (flex.bar_diameter_mm == null || flex.spacing_mm == null) return 'DATA BELUM TERSEDIA';
+    return `Ø${fmt(flex.bar_diameter_mm, 0)}@${fmt(flex.spacing_mm, 0)} mm`;
+  }
+  return 'DATA BELUM TERSEDIA';
+}
+
+function drawSchedulePage(ctx, frame, model) {
+  const title = 'JADWAL ELEMEN STRUKTUR';
+  const record = model.validation?.engineering_record || {};
+  const bridge = appliedEngineeringBridge(model);
+  const subtitle = record.revision != null
+    ? `Record revisi ${record.revision} · ${record.stale ? 'STALE' : (record.applied ? 'diterapkan' : 'tidak diterapkan')}`
+    : 'Belum ada record engineering';
+  drawSheet(ctx, { ...frame, title, subtitle, scale: '—' });
+  drawAreaHeading(ctx, title, `${model.project?.name || ''} · hanya nilai dari desain berstatus calculated`);
+
+  if (!bridge) {
+    ctx.rect(DRAW.x + 12, 108, DRAW.w - 24, 96, { fill: 0.99, stroke: 0.25, width: 0.5 });
+    ctx.text('DATA BELUM TERSEDIA', DRAW.x + DRAW.w / 2, 142, { size: 13, font: 'bold', align: 'center' });
+    const reason = record.present
+      ? (record.stale
+        ? 'Record engineering lebih lama dari geometri denah (stale); jalankan ulang pipeline agar jadwal terisi.'
+        : 'Record engineering ada tetapi belum ada elemen yang diterapkan ke gambar.')
+      : 'Belum ada record engineering yang tersimpan untuk proyek ini.';
+    ctx.paragraph(reason, DRAW.x + 30, 162, DRAW.w - 60, { size: 6.4, lineHeight: 8.4, gray: 0.2 });
+    drawBottomTitle(ctx, title, null);
+    return;
+  }
+
+  const counts = bridge.counts || {};
+  const summary = [
+    ['TOTAL', counts.total, 'elemen model'],
+    ['TERHITUNG', counts.calculated, 'calculated'],
+    ['PERLU DATA', counts.requires_data, 'requires_data'],
+    ['GAGAL', (Number(counts.design_check_failed) || 0) + (Number(counts.section_insufficient) || 0), 'check failed'],
+    ['BELUM DIDESAIN', counts.not_designed, 'not_designed'],
+  ];
+  summary.forEach(([label, value, note], idx) => {
+    const x = DRAW.x + 8 + idx * 119;
+    ctx.rect(x, 78, 112, 34, { fill: idx === 0 ? 0.96 : 0.985, stroke: 0.3, width: 0.4 });
+    ctx.text(label, x + 6, 90, { size: 5.4, font: 'bold', gray: 0.3 });
+    ctx.text(String(value ?? 0), x + 105, 92, { size: 12, font: 'bold', align: 'right' });
+    ctx.text(note, x + 6, 102, { size: 4.8, gray: 0.4 });
+  });
+
+  const cols = [
+    { x: DRAW.x + 8, w: 54, label: 'JENIS' },
+    { x: DRAW.x + 64, w: 150, label: 'TIPE / TAG ELEMEN' },
+    { x: DRAW.x + 216, w: 120, label: 'DIMENSI' },
+    { x: DRAW.x + 338, w: 92, label: 'MUTU' },
+    { x: DRAW.x + 432, w: 118, label: 'TULANGAN' },
+    { x: DRAW.x + 552, w: 30, label: 'JLH' },
+    { x: DRAW.x + 584, w: 42, label: 'STATUS' },
+  ];
+  let y = 120;
+  ctx.rect(DRAW.x + 6, y, DRAW.w - 12, 15, { fill: 0.9, stroke: 0.25, width: 0.35 });
+  cols.forEach((col) => ctx.text(col.label, col.x + 2, y + 10, { size: 5.2, font: 'bold' }));
+  y += 15;
+
+  const kindLabel = { columns: 'KOLOM', beams: 'BALOK', slabs: 'PELAT', foundations: 'PONDASI' };
+  const rows = [];
+  for (const kind of ['columns', 'beams', 'slabs', 'foundations']) {
+    const list = bridge.schedules?.[kind] || [];
+    for (const group of list) {
+      const item = (bridge.elements?.[kind] || []).find((entry) => group.tags.includes(entry.tag)) || { kind: kind.slice(0, -1) };
+      const tags = group.tags.length > 2
+        ? `${group.tags[0]} … (+${group.tags.length - 1})`
+        : group.tags.join(', ');
+      rows.push([
+        kindLabel[kind],
+        tags || '—',
+        formatSectionMm(item),
+        formatMaterial(item),
+        formatReinforcement(item),
+        String(group.count),
+        'TERHITUNG',
+      ]);
+    }
+    const pending = list.uncalculated || [];
+    if (pending.length) {
+      const byStatus = {};
+      for (const entry of pending) byStatus[entry.status] = (byStatus[entry.status] || 0) + 1;
+      rows.push([
+        kindLabel[kind],
+        pending.slice(0, 2).map((entry) => entry.element_id).join(', ') + (pending.length > 2 ? ' …' : ''),
+        'DATA BELUM TERSEDIA',
+        '—',
+        'DATA BELUM TERSEDIA',
+        String(pending.length),
+        Object.entries(byStatus).map(([key, value]) => `${key}:${value}`).join(' '),
+      ]);
+    }
+  }
+  if (!rows.length) {
+    rows.push(['—', '—', 'DATA BELUM TERSEDIA', '—', 'DATA BELUM TERSEDIA', '0', 'KOSONG']);
+  }
+  const maxRows = Math.max(1, Math.floor((488 - y) / 16));
+  const shown = rows.slice(0, maxRows);
+  shown.forEach((row, idx) => {
+    if (idx % 2) ctx.rect(DRAW.x + 6, y, DRAW.w - 12, 16, { fill: 0.975 });
+    cols.forEach((col, cidx) => {
+      ctx.text(ctx.truncate(String(row[cidx] ?? '—'), col.w - 4, 4.9), col.x + 2, y + 10.4, {
+        size: 4.9,
+        font: cidx === 0 || cidx === 6 ? 'bold' : 'regular',
+        gray: cidx === 6 && row[6] !== 'TERHITUNG' ? 0.25 : 0.12,
+      });
+    });
+    ctx.line(DRAW.x + 6, y + 16, DRAW.x + DRAW.w - 6, y + 16, { width: 0.18, gray: 0.7 });
+    y += 16;
+  });
+  if (rows.length > shown.length) {
+    ctx.text(`… ${rows.length - shown.length} baris jadwal lain tidak muat di lembar ini.`, DRAW.x + 10, y + 11, { size: 5.3, gray: 0.35 });
+  }
+  ctx.rect(DRAW.x + 6, 120, DRAW.w - 12, y - 120, { stroke: 0.22, width: 0.4 });
+  ctx.text(
+    `Status dokumen: ${model.validation?.document_status || '—'} · ${bridge.note || ''}`,
+    DRAW.x + 10, 515, { size: 5.2, gray: 0.28 },
+  );
+  drawBottomTitle(ctx, title, null);
+}
+
+function pickCalculated(bridge, kind) {
+  return (bridge?.elements?.[kind] || []).find((item) => item.calculated) || null;
+}
+
+function drawReinforcementDetailPage(ctx, frame, model) {
+  const title = 'DETAIL PEMBESIAN DARI DESAIN';
+  const record = model.validation?.engineering_record || {};
+  drawSheet(ctx, {
+    ...frame,
+    title,
+    subtitle: record.revision != null ? `Record revisi ${record.revision} · hanya elemen calculated` : 'Belum ada record',
+    scale: '—',
+  });
+  drawAreaHeading(ctx, title, `${model.project?.name || ''} · angka disalin dari hasil desain; bukan DED tervalidasi`);
+  const bridge = appliedEngineeringBridge(model);
+  const panels = [
+    { kind: 'columns', title: 'DETAIL PEMBESIAN KOLOM', x: 32, y: 82, w: 290, h: 190 },
+    { kind: 'beams', title: 'DETAIL PEMBESIAN BALOK', x: 330, y: 82, w: 290, h: 190 },
+    { kind: 'slabs', title: 'DETAIL PEMBESIAN PELAT', x: 32, y: 282, w: 290, h: 190 },
+    { kind: 'foundations', title: 'DETAIL PEMBESIAN PONDASI', x: 330, y: 282, w: 290, h: 190 },
+  ];
+  panels.forEach((panel) => {
+    ctx.rect(panel.x, panel.y, panel.w, panel.h, { fill: 0.996, stroke: 0.2, width: 0.55 });
+    ctx.rect(panel.x, panel.y, panel.w, 16, { fill: 0.93, stroke: 0.2, width: 0.35 });
+    ctx.text(panel.title, panel.x + 6, panel.y + 10.5, { size: 5.8, font: 'bold' });
+    const item = pickCalculated(bridge, panel.kind);
+    if (!item) {
+      ctx.rect(panel.x + 16, panel.y + 40, panel.w - 32, 48, { fill: 0.97, stroke: 0.35, width: 0.45 });
+      ctx.text('DATA BELUM TERSEDIA', panel.x + panel.w / 2, panel.y + 62, { size: 8.2, font: 'bold', align: 'center' });
+      ctx.paragraph(
+        record.stale
+          ? 'Record engineering stale terhadap geometri denah; hasil desain tidak diterapkan.'
+          : 'Belum ada elemen terhitung untuk jenis ini pada record engineering.',
+        panel.x + 24, panel.y + 76, panel.w - 48, { size: 5.4, lineHeight: 7, gray: 0.3 },
+      );
+      return;
+    }
+    const sx = panel.x + 22;
+    const sy = panel.y + 34;
+    const sw = 104;
+    const sh = 112;
+    const section = item.section_m || {};
+    if (panel.kind === 'columns' || panel.kind === 'beams') {
+      const b = Number(section.b_m) || 0.3;
+      const hDim = Number(section.h_m) || 0.4;
+      const ratio = b / hDim;
+      let rw = sw * 0.62;
+      let rh = rw / ratio;
+      if (rh > sh * 0.8) { rh = sh * 0.8; rw = rh * ratio; }
+      const rx = sx + (sw - rw) / 2;
+      const ry = sy + (sh - rh) / 2;
+      ctx.rect(rx, ry, rw, rh, { fill: 0.9, stroke: 0.1, width: 0.7 });
+      ctx.hatchRect(rx, ry, rw, rh, { spacing: 4.2, gray: 0.45, width: 0.16, slope: 1 });
+      // Titik tulangan digambar sesuai jumlah yang dilaporkan (maks 24 titik).
+      const bars = panel.kind === 'columns' ? item.reinforcement?.longitudinal : item.reinforcement?.flexure;
+      const count = Math.min(24, Math.max(0, Number(bars?.bars_count) || 0));
+      if (count > 0) {
+        const colsN = Math.min(count, Math.ceil(Math.sqrt(count)));
+        const rowsN = Math.ceil(count / colsN);
+        for (let i = 0; i < count; i += 1) {
+          const cx = rx + 4 + ((i % colsN) * (rw - 8)) / Math.max(1, colsN - 1);
+          const cy = ry + 4 + (Math.floor(i / colsN) * (rh - 8)) / Math.max(1, rowsN - 1);
+          ctx.circle(cx, cy, 1.6, { fill: 0.15, stroke: 0, width: 0.2 });
+        }
+      }
+      ctx.text(`${fmt(b * 1000, 0)} × ${fmt(hDim * 1000, 0)} mm`, rx + rw / 2, ry + rh + 8, { size: 5.2, align: 'center', gray: 0.25 });
+    } else if (panel.kind === 'slabs') {
+      const rx = sx + 4;
+      const ry = sy + 26;
+      const rw = sw - 8;
+      const rh = 34;
+      ctx.rect(rx, ry, rw, rh, { fill: 0.92, stroke: 0.1, width: 0.65 });
+      ctx.hatchRect(rx, ry, rw, rh, { spacing: 4, gray: 0.45, width: 0.15, slope: 1 });
+      for (let i = 0; i <= 6; i += 1) {
+        const cx = rx + 6 + (i * (rw - 12)) / 6;
+        ctx.circle(cx, ry + 7, 1.5, { fill: 0.15, stroke: 0, width: 0.2 });
+      }
+      ctx.text(`t = ${fmt((Number(section.thickness_m) || 0) * 1000, 0)} mm`, rx + rw / 2, ry + rh + 9, { size: 5.2, align: 'center', gray: 0.25 });
+    } else {
+      const rx = sx + 4;
+      const ry = sy + 18;
+      const rw = sw - 8;
+      const rh = 58;
+      ctx.rect(rx, ry, rw, rh, { fill: 0.92, stroke: 0.1, width: 0.65 });
+      ctx.hatchRect(rx, ry, rw, rh, { spacing: 4, gray: 0.45, width: 0.15, slope: 1 });
+      const colsN = 4;
+      const rowsN = 3;
+      for (let r = 0; r < rowsN; r += 1) {
+        for (let c = 0; c < colsN; c += 1) {
+          ctx.circle(rx + 8 + (c * (rw - 16)) / (colsN - 1), ry + 8 + (r * (rh - 16)) / (rowsN - 1), 1.5, { fill: 0.15, stroke: 0, width: 0.2 });
+        }
+      }
+      ctx.text(
+        `${fmt((Number(section.width_m) || 0) * 1000, 0)} × ${fmt((Number(section.length_m) || 0) * 1000, 0)} × ${fmt((Number(section.thickness_m) || 0) * 1000, 0)} mm`,
+        rx + rw / 2, ry + rh + 9, { size: 4.8, align: 'center', gray: 0.25 },
+      );
+    }
+
+    const tx = panel.x + 138;
+    let ty = panel.y + 36;
+    const line = (label, value) => {
+      ctx.text(label, tx, ty, { size: 5.1, gray: 0.32 });
+      ctx.text(ctx.truncate(String(value), panel.w - 146, 5.8, 'bold'), tx, ty + 8.2, { size: 5.8, font: 'bold' });
+      ty += 20;
+    };
+    line('ELEMEN', item.element_id);
+    line('PENAMPANG', formatSectionMm(item));
+    line('MUTU', formatMaterial(item));
+    line('TULANGAN', formatReinforcement(item));
+    const cover = item.reinforcement?.cover_m;
+    line('SELIMUT', cover != null ? `${fmt(cover * 1000, 0)} mm` : 'DATA BELUM TERSEDIA');
+    if (item.utilization != null) line('UTILISASI', `${fmt(item.utilization * 100, 1)}%`);
+  });
+  ctx.text(
+    `Status: ${model.validation?.document_status || '—'} · nilai null/tidak tersedia tidak digambar sebagai angka contoh.`,
+    DRAW.x + 10, 514, { size: 5.4, font: 'bold', gray: 0.18 },
+  );
+  drawBottomTitle(ctx, title, null);
+}
+
 function drawValidationPage(ctx, frame, model) {
   const { validation, meta } = model;
   const title = 'VALIDASI MODEL & KONSISTENSI';
@@ -2003,7 +2308,7 @@ function drawValidationPage(ctx, frame, model) {
     + `${basis.floor_count} lantai · ${basis.rooms} ruang · ${basis.doors} pintu · ${basis.windows} jendela · luas total ${fmt(basis.total_area_m2)} m²`,
     DRAW.x + 10, 515, { size: 5.2, gray: 0.3 },
   );
-  ctx.text('Dokumen ini BUKAN DED tervalidasi sampai analisis & detail struktur/arsitektur dilengkapi engineer.', DRAW.x + 10, 525, {
+  ctx.text('Dokumen ini BUKAN DED TERVALIDASI sampai analisis & detail struktur/arsitektur dilengkapi engineer.', DRAW.x + 10, 525, {
     size: 5.2, font: 'bold', gray: 0.15,
   });
   drawBottomTitle(ctx, title, null);
@@ -2164,6 +2469,20 @@ function sheetMetadata(model) {
       description: 'Detail tipikal pondasi, sambungan kolom-balok-pelat, dan rangka atap; dimensi/tulangan belum tervalidasi.',
     });
   }
+  if (model.validation?.engineering_record?.present) {
+    sheets.push({
+      id: 'jadwal-struktur',
+      type: 'schedule',
+      title: 'Jadwal elemen struktur',
+      description: 'Jadwal kolom, balok, pelat, dan pondasi dari record engineering (dimensi/tulangan hanya dari desain calculated).',
+    });
+    sheets.push({
+      id: 'detail-pembesian',
+      type: 'reinforcement-detail',
+      title: 'Detail pembesian dari desain',
+      description: 'Ringkasan tulangan dari hasil desain calculated per jenis elemen; komponen tidak tersedia ditandai DATA BELUM TERSEDIA.',
+    });
+  }
   sheets.push({
     id: 'validasi',
     type: 'validation',
@@ -2182,6 +2501,9 @@ function sheetMetadata(model) {
 export function buildDrawingSheets(input) {
   const model = computeModel(input);
   model.meta.sheet_count = sheetMetadata(model).length;
+  const engineeringRecord = model.validation?.engineering_record?.present
+    ? model.validation.engineering_record
+    : null;
   return {
     project_id: model.project?.id ?? null,
     project_name: model.project?.name || null,
@@ -2194,7 +2516,31 @@ export function buildDrawingSheets(input) {
         total_height: model.architecture.total_height,
         roof: model.architecture.roof,
         structure_summary: model.architecture.structure?.summary || null,
+        engineering: model.architecture.structure?.engineering
+          ? {
+            revision: model.validation?.engineering_record?.revision ?? null,
+            status: model.validation?.engineering_record?.status ?? null,
+            stale: false,
+            counts: model.architecture.structure.engineering.counts || null,
+          }
+          : null,
       },
+      engineering_record: engineeringRecord,
+      drawing_basis: engineeringRecord
+        ? {
+          type: engineeringRecord.applied ? 'engineering_record' : 'schematic',
+          revision: engineeringRecord.revision,
+          stale: engineeringRecord.stale,
+          applied: engineeringRecord.applied,
+          document_status: model.validation.document_status,
+        }
+        : {
+          type: 'schematic',
+          revision: null,
+          stale: null,
+          applied: false,
+          document_status: model.validation.document_status,
+        },
       validation: model.validation,
       geometry_consistency: {
         source: 'project_floors',
@@ -2206,6 +2552,14 @@ export function buildDrawingSheets(input) {
           windows: model.floors.reduce((sum, floor) => sum + floor.windows.length, 0),
         },
       },
+    },
+    engineering_record: engineeringRecord,
+    drawing_basis: {
+      type: engineeringRecord ? (engineeringRecord.applied ? 'engineering_record' : 'schematic') : 'schematic',
+      revision: engineeringRecord?.revision ?? null,
+      stale: engineeringRecord?.stale ?? null,
+      applied: Boolean(engineeringRecord?.applied),
+      document_status: model.validation.document_status,
     },
     validation: model.validation,
     sheets: sheetMetadata(model),
@@ -2249,6 +2603,10 @@ function buildPageDescriptors(model) {
     });
     descriptors.push({ kind: 'roof-frame', title: 'Rencana rangka atap', subtitle: 'Skematik · belum tervalidasi', scale: null });
     descriptors.push({ kind: 'detail', title: 'Detail konstruksi skematik', subtitle: 'Dimensi & tulangan belum dihitung', scale: null });
+  }
+  if (model.validation?.engineering_record?.present) {
+    descriptors.push({ kind: 'schedule', title: 'Jadwal elemen struktur', subtitle: 'Dari record engineering', scale: '—' });
+    descriptors.push({ kind: 'reinforcement-detail', title: 'Detail pembesian dari desain', subtitle: 'Hanya nilai desain calculated', scale: '—' });
   }
   descriptors.push({ kind: 'validation', title: 'Validasi model & konsistensi', subtitle: 'Error / peringatan / informasi', scale: '—' });
   descriptors.push({ kind: 'notes', title: 'Catatan & asumsi', subtitle: 'Batas penggunaan gambar', scale: '—' });
@@ -2300,6 +2658,10 @@ export function renderDrawingsPdf(input) {
         drawRoofFramePlan(ctx, frame, model);
       } else if (desc.kind === 'detail') {
         drawDetailSheet(ctx, frame, model);
+      } else if (desc.kind === 'schedule') {
+        drawSchedulePage(ctx, frame, model);
+      } else if (desc.kind === 'reinforcement-detail') {
+        drawReinforcementDetailPage(ctx, frame, model);
       } else if (desc.kind === 'validation') {
         drawValidationPage(ctx, frame, model);
       } else {
