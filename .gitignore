@@ -9,6 +9,7 @@ backend/uploads/
 backend/tmp-test-uploads/
 *.log
 .DS_Store
+.vscode
 
 # Frontend build artifacts
 frontend/node_modules/
