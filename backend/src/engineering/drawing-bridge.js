@@ -244,6 +244,53 @@ function foundationEntry(model, element, design) {
   };
 }
 
+function sloofEntry(member, index) {
+  const common = elementCommon({ design: member });
+  const outputs = common.calculated ? (member.outputs || {}) : null;
+  const inputs = common.calculated ? (member.inputs || {}) : null;
+  const elementId = member.source_element_id || member.element_id || `SL-UNLINKED-${index + 1}`;
+  const reinforcement = outputs ? {
+    flexure: {
+      bars_count: finiteOrNull(outputs.flexure?.bars?.bars_count),
+      bar_diameter_mm: finiteOrNull(outputs.flexure?.bars?.bar_diameter_mm),
+      as_provided_mm2: finiteOrNull(outputs.flexure?.bars?.as_provided_mm2),
+      as_required_mm2: finiteOrNull(outputs.flexure?.as_required_mm2),
+    },
+    stirrup: {
+      diameter_mm: finiteOrNull(inputs?.stirrup_diameter_mm),
+      spacing_mm: finiteOrNull(outputs.shear?.spacing_adopted_mm),
+      legs: finiteOrNull(outputs.shear?.stirrup_legs),
+    },
+    cover_m: finiteOrNull(inputs?.cover_m),
+  } : null;
+  return {
+    element_id: elementId,
+    tag: elementId,
+    kind: 'sloof',
+    floor_index: 1,
+    level_id: member.level_id || null,
+    length_m: roundOrNull(inputs?.span_m ?? member.span_m ?? null),
+    ...common,
+    section_m: outputs ? {
+      b_m: finiteOrNull(inputs?.b_m),
+      h_m: finiteOrNull(inputs?.h_m),
+      length_m: roundOrNull(inputs?.span_m ?? null),
+    } : null,
+    material: outputs ? {
+      material_id: member.material_id || null,
+      section_id: member.section_id || null,
+      fc_kPa: finiteOrNull(inputs?.fc_kPa),
+      fy_kPa: finiteOrNull(inputs?.fy_kPa),
+    } : null,
+    reinforcement,
+    utilization: outputs ? maxUtilization([outputs.flexure?.utilization, outputs.shear?.utilization]) : null,
+    outputs: outputs ? {
+      phiMn_kN_m: finiteOrNull(outputs.flexure?.phiMn_kN_m),
+      phiVn_kN: finiteOrNull(outputs.shear?.phiVn_kN),
+    } : null,
+  };
+}
+
 function scheduleKey(kind, item) {
   if (!item.calculated) return null;
   const section = item.section_m || {};
@@ -259,7 +306,7 @@ function scheduleKey(kind, item) {
       reinforcement.cover_m,
     ].join('|');
   }
-  if (kind === 'beams') {
+  if (kind === 'beams' || kind === 'sloof') {
     return [
       item.design_kind, section.b_m, section.h_m,
       material.fc_kPa, material.fy_kPa,
@@ -287,7 +334,7 @@ function scheduleKey(kind, item) {
 
 function buildSchedules(elements) {
   const schedules = {};
-  for (const key of ['columns', 'beams', 'slabs', 'foundations']) {
+  for (const key of ['columns', 'beams', 'slabs', 'foundations', 'sloof']) {
     const groups = new Map();
     const uncalculated = [];
     for (const item of elements[key]) {
@@ -369,11 +416,17 @@ export function buildDrawingBridge({
     Array.isArray(floors) ? floors.length : 0,
     ...(model?.levels || []).map((level) => Number(level.floor_index) || 0),
   );
+  const designMembers = Array.isArray(design?.members) ? design.members : [];
+  // Sloof tidak memiliki elemen tersendiri di Engineering Building Model; hanya
+  // elemen eksplisit berjenis rc_sloof dari record desain yang diekspos. Tidak
+  // ada sloof yang dikarang dari balok atau geometri arsitektur.
+  const sloofDesigns = designMembers.filter((member) => (member?.design_kind || member?.element) === 'rc_sloof');
   const elements = {
     columns: (elementsModel.columns || []).map((el) => columnEntry(model, el, selectDesignMember(byElement, el.id), floorsCount)),
     beams: (elementsModel.beams || []).map((el) => beamEntry(model, el, selectDesignMember(byElement, el.id), floorsCount)),
     slabs: (elementsModel.slabs || []).map((el) => slabEntry(model, el, selectDesignMember(byElement, el.id))),
     foundations: (elementsModel.foundations || []).map((el) => foundationEntry(model, el, selectDesignMember(byElement, el.id))),
+    sloof: sloofDesigns.map((member, index) => sloofEntry(member, index)),
   };
   const counts = countElements(elements);
   const failures = counts.design_check_failed + counts.section_insufficient;
