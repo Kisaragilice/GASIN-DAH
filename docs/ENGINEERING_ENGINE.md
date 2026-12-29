@@ -90,6 +90,10 @@ Base: `/api/engineering` (OpenAPI di `/api/docs`).
 | POST | `/design` | JWT | desain satu elemen (`{ kind, input }`) |
 | POST | `/design/batch` | JWT | desain banyak elemen; dapat memakai `analysis_result` |
 | POST | `/projects/:id/coordination` | JWT | koordinasi arsitektur–struktur–MEP |
+| GET | `/projects/:id/engineering-input` | JWT | draft geometri + checklist kekurangan input + input tersimpan |
+| PUT | `/projects/:id/engineering-input` | JWT | simpan input eksplisit proyek (material, penampang, tumpuan, beban, parameter desain) |
+| DELETE | `/projects/:id/engineering-input` | JWT | hapus input tersimpan |
+| GET | `/projects/:id/engineering-record` | JWT | record terbaru + status stale (geometri/input) + riwayat |
 | POST | `/projects/:id/pipeline` | JWT | pipeline lengkap |
 | POST | `/projects/:id/full` | JWT | alias pipeline |
 | POST | `/projects/:id/design` | JWT | pipeline mode desain saja (tanpa gambar/RAB) |
@@ -122,6 +126,17 @@ Tahap dan status dilaporkan per tahap (`stage_status`):
 5. `drawings` — `synchronized` (jumlah lembar dari generator yang sama) atau error.
 6. `cost` — opsional `include_cost: true`, memakai take-off geometri proyek.
 
+Input engineering eksplisit dapat disimpan per proyek lewat
+`PUT /api/engineering/projects/:id/engineering-input`. Pipeline memakai input
+tersimpan bila body tidak memberi override (`input_source: saved`); input
+tersimpan mencakup `frame`, `engineering` (material, penampang, assignment,
+tumpuan, beban/load_cases, `design_parameters`), `members`, `design_elements`,
+`mep`, dan `specifications`. Perubahan input tersimpan atau perubahan denah
+membuat Engineering Record lama berstatus stale (`stale_reasons:
+['geometry_changed']`/`['input_changed']`) dan tidak diterapkan ke gambar
+sampai pipeline dijalankan ulang. Bila belum ada elemen berstatus `calculated`,
+pipeline mengembalikan `requires_data` (bukan sukses semu).
+
 Bila `members` ber-`element_id` diberikan bersama analisis yang berhasil,
 demand desain diambil dari envelope gaya hasil (`demand_source:
 analysis_result.element_forces`); nilai absolut dipakai secara konservatif dan
@@ -131,6 +146,20 @@ tanda tarik/tekan tidak dibedakan otomatis.
 Narasi membawa `source_of_truth: false`; angka yang tidak ada di fakta hasil
 ditandai `unverified_numbers` dan tidak dipercaya. Kegagalan LLM tidak
 menggagalkan pipeline.
+
+## Detailing beton bertulang
+
+`detailing.js` menurunkan panjang penyaluran tarik/tekan, sambungan lewatan
+tarik (kelas A/B) dan tekan, kait standar 90°/180° dan sengkang 135°, serta
+panjang potong tulangan utama/sengkang dari parameter eksplisit memakai
+pendekatan SNI 2847:2019. Nilai dipasang pada `outputs.detailing` hasil desain
+beton bertulang dan diteruskan Drawing Bridge (`bridge.elements[].detailing`)
+hanya untuk elemen `calculated`; field yang belum tersedia tetap `null` dengan
+`required_data`. Lembar detail pembesian menampilkan LD, lewatan, kait, dan
+panjang potong, atau `DATA BELUM TERSEDIA` bila tidak tersedia. Elemen tangga
+eksplisit (`rc_stair`) diteruskan bridge ke jadwal dan lembar `detail-tangga`
+(flight + landing, termasuk detailing masing-masing) hanya bila berstatus
+`calculated`. Detailing tetap perlu tinjauan engineer dan bukan sertifikasi SNI.
 
 ## Koordinasi
 
@@ -143,7 +172,7 @@ yang belum ada dicantumkan di `required_data` (tidak dikarang).
 ## Pengujian
 
 ```bash
-cd backend && npm test        # 240 test (termasuk test desain, koordinasi, pipeline)
+cd backend && npm test        # 249 test (termasuk detailing, input tersimpan, desain, koordinasi, pipeline)
 cd frontend && npm run check  # typecheck + build
 
 # E2E tab Rekayasa (server harus hidup; lihat frontend/e2e/README.md)
@@ -167,8 +196,11 @@ docker run --rm --entrypoint python \
    diberikan eksplisit (`deflection_limit_mm`/`deflection_limit_ratio`).
 4. Semua hasil `safety_verified: false` dan wajib ditinjau engineer; solver
    sukses bukan bukti aman/SNI.
-5. Gambar kerja tetap skematik (bukan DED tervalidasi); perubahan denah wajib
-   menjalankan ulang pipeline agar gambar/volume/RAB sinkron.
+5. Gambar kerja berbasis desain bila ada record tidak stale dengan elemen
+   `calculated`, tetapi tetap bukan DED tervalidasi (status `BERBASIS DESAIN —
+   PERLU TINJAUAN ENGINEER`); perubahan denah/parameter input wajib menjalankan
+   ulang pipeline agar gambar/volume/RAB sinkron. Field detailing yang belum
+   tersedia tidak dikarang dan ditandai `DATA BELUM TERSEDIA`.
 6. Jika service solver mati, endpoint analisis mengembalikan 503
    `SOLVER_UNAVAILABLE`; endpoint desain/koordinasi/pipeline tetap berjalan
    dan melaporkan analisis `failed`/`not_run`.

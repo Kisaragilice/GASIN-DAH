@@ -316,3 +316,13 @@ Error antrean/kuota: `429 AI_QUOTA_EXCEEDED`, `503 AI_QUEUE_FULL`,
 | 503 | `AI_QUEUE_FULL` | Antrean AI penuh |
 | 504 | `AI_QUEUE_TIMEOUT` | Permintaan AI melewati batas waktu antrean |
 | 503 | `KNOWLEDGE_NOT_READY` | Indeks RAG belum dibangun / model tidak tersedia |
+
+### Engineering input & record
+
+| Method | Endpoint | Keterangan |
+| --- | --- | --- |
+| GET | `/api/engineering/projects/:id/engineering-input` | Draft geometri + checklist kekurangan input + input tersimpan + `input_signature` |
+| PUT | `/api/engineering/projects/:id/engineering-input` | Simpan input engineering eksplisit (`frame`, `engineering`, `design_parameters`, `members`, `design_elements`, `mep`, `specifications`) |
+| DELETE | `/api/engineering/projects/:id/engineering-input` | Hapus input tersimpan |
+| GET | `/api/engineering/projects/:id/engineering-record` | Record terbaru + `stale`/`stale_reasons` (geometri/input) + riwayat |
+| POST | `/api/engineering/projects/:id/pipeline` | Jalankan pipeline deterministik (memakai input tersimpan bila ada; `requires_data` bila 0 elemen `calculated`) |

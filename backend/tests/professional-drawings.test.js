@@ -208,6 +208,7 @@ test('pipeline menyimpan engineering record, drawing memakai record, dan stale s
   assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'detail-pembesian'));
   assert.equal(drawingData.validation.document_status, 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER');
   assert.ok(drawingData.validation.issues.some((issue) => issue.code === 'DESIGN_INCOMPLETE'));
+  assert.ok(!drawingData.validation.issues.some((issue) => issue.code === 'STRUCTURE_NOT_CALCULATED'), 'record calculated tidak boleh dianggap struktur belum dihitung');
 
   const pdf = await request(`/api/projects/${project.id}/drawings/export`);
   assert.equal(pdf.status, 200);
@@ -228,6 +229,11 @@ test('pipeline menyimpan engineering record, drawing memakai record, dan stale s
   const pdfText = streamText.join('\n');
   assert.ok(pdfText.includes('JADWAL ELEMEN STRUKTUR'));
   assert.ok(pdfText.includes('DETAIL PEMBESIAN DARI DESAIN'));
+  // Detailing deterministik dari desain (ld/lewatan/kait/panjang potong) tampil di lembar pembesian.
+  assert.ok(pdfText.includes('PENYALURAN/KAIT:'));
+  assert.ok(pdfText.includes('ld='));
+  assert.ok(pdfText.includes('KAIT:'));
+  assert.ok(pdfText.includes('POTONG:'));
   assert.ok(pdfText.includes('BERBASIS DESAIN'));
 
   // Ubah geometri denah -> record lama stale dan tidak diterapkan ke gambar.
@@ -426,7 +432,7 @@ test('gambar berbasis desain: denah, detail, jadwal, dan pembesian konsisten den
     'S-01',
     'F-01',
     'SL-01',
-    'PENYALURAN / KAIT: DATA BELUM TERSEDIA',
+    'PENYALURAN/KAIT:',
   ]) assert.ok(text.includes(phrase), `PDF memuat ${phrase}`);
 });
 
@@ -512,4 +518,46 @@ test('gambar record stale: tidak menggambar dimensi/tulangan lama dan menandai k
   assert.equal(text.includes('SL-01'), false);
   assert.equal(text.includes('F-01'), false);
   assert.equal(text.includes('1800'), false);
+});
+
+test('detail tangga: desain rc_stair eksplisit diteruskan bridge ke jadwal dan lembar detail tangga', async () => {
+  const project = await makeProject('Tangga');
+  const body = fullPipelineBody();
+  body.design_elements = [
+    {
+      element_id: 'ST-1',
+      kind: 'rc_stair',
+      inputs: {
+        floor_height_m: 3, riser_m: 0.15, tread_m: 0.28, waist_thickness_m: 0.25,
+        landing_length_m: 1.2, width_m: 1.2, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.02,
+        bar_diameter_mm: 12, live_load_kN_m2: 3, finish_load_kN_m2: 1, concrete_density_kN_m3: 24,
+      },
+    },
+  ];
+  const pipeline = await request(`/api/engineering/projects/${project.id}/pipeline`, { method: 'POST', body });
+  assert.equal(pipeline.status, 200);
+  const record = (await request(`/api/engineering/projects/${project.id}/engineering-record`)).body.data.record;
+  const stair = record.bridge.elements.stairs.find((item) => item.element_id === 'ST-1');
+  assert.ok(stair);
+  assert.equal(stair.calculated, true);
+  assert.equal(stair.design_kind, 'rc_stair');
+  assert.ok(stair.detailing.flight.development_length_tension_mm > 0);
+  assert.ok(stair.detailing.landing.development_length_tension_mm > 0);
+  // Tanpa support_width_m, panjang potong landing tidak dikarang.
+  assert.equal(stair.detailing.landing.cut_length.main_bar_m, null);
+  assert.ok(stair.detailing.required_data.includes('landing.support_width_m'));
+  assert.equal(record.bridge.schedules.stairs.length, 1);
+  assert.equal(record.bridge.schedules.stairs[0].count, 1);
+
+  const drawings = await request(`/api/projects/${project.id}/drawings`);
+  assert.equal(drawings.status, 200);
+  assert.equal(drawings.body.data.drawing_basis.type, 'engineering_record');
+  assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'detail-tangga'));
+  const pdf = await request(`/api/projects/${project.id}/drawings/export`);
+  const text = extractPdfText(pdf.buffer);
+  assert.ok(text.includes('DETAIL TANGGA DARI DESAIN'));
+  assert.ok(text.includes('ST-01'));
+  assert.ok(text.includes('DETAIL FLIGHT'));
+  assert.ok(text.includes('ld='));
+  assert.ok(text.includes('PANJANG POTONG'));
 });

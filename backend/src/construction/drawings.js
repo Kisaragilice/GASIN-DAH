@@ -1620,9 +1620,20 @@ function drawRoofPlan(ctx, frame, model, floors) {
 /* ------------------- Engineering drawing index & helpers ------------------ */
 
 const STRUCTURE_KINDS = ['columns', 'beams', 'slabs', 'foundations', 'sloof'];
-const KIND_PREFIX = { columns: 'K', beams: 'B', slabs: 'S', foundations: 'F', sloof: 'SL' };
-const KIND_LABEL = { columns: 'KOLOM', beams: 'BALOK', slabs: 'PELAT', foundations: 'PONDASI', sloof: 'SLOOF' };
-const KIND_DETAIL = { columns: 'D-01', beams: 'D-02', slabs: 'D-03', foundations: 'D-04', sloof: 'D-05' };
+const KIND_PREFIX = { columns: 'K', beams: 'B', slabs: 'S', foundations: 'F', sloof: 'SL', stairs: 'ST' };
+const KIND_LABEL = { columns: 'KOLOM', beams: 'BALOK', slabs: 'PELAT', foundations: 'PONDASI', sloof: 'SLOOF', stairs: 'TANGGA' };
+const KIND_DETAIL = { columns: 'D-01', beams: 'D-02', slabs: 'D-03', foundations: 'D-04', sloof: 'D-05', stairs: 'D-09' };
+
+/**
+ * Jenis elemen yang hadir pada record. Tangga hanya ditambahkan bila ada
+ * elemen eksplisit rc_stair agar proyek tanpa tangga tidak menampilkan baris
+ * kosong.
+ */
+function structureKinds(bridge) {
+  const base = [...STRUCTURE_KINDS];
+  const hasStairs = (bridge?.elements?.stairs || []).length > 0 || (bridge?.schedules?.stairs || []).length > 0;
+  return hasStairs ? [...base, 'stairs'] : base;
+}
 
 function padCode(value) {
   return String(value).padStart(2, '0');
@@ -1637,13 +1648,13 @@ function padCode(value) {
 function buildDrawingIndex(bridge) {
   const index = {
     available: Boolean(bridge),
-    groups: { columns: [], beams: [], slabs: [], foundations: [], sloof: [] },
+    groups: { columns: [], beams: [], slabs: [], foundations: [], sloof: [], stairs: [] },
     elementMark: new Map(),
     elementGroups: new Map(),
     detailRef: { ...KIND_DETAIL },
   };
   if (!bridge) return index;
-  for (const kind of STRUCTURE_KINDS) {
+  for (const kind of structureKinds(bridge)) {
     const prefix = KIND_PREFIX[kind];
     const list = bridge.schedules?.[kind] || [];
     list.forEach((group, groupIndex) => {
@@ -1752,6 +1763,10 @@ function sectionSizeLabel(item) {
     if (section.width_m == null || section.length_m == null || section.thickness_m == null) return 'DATA BELUM TERSEDIA';
     return `${fmt(section.width_m * 1000, 0)}×${fmt(section.length_m * 1000, 0)}×${fmt(section.thickness_m * 1000, 0)} mm`;
   }
+  if (item.kind === 'stair') {
+    if (section.thickness_m == null) return 'DATA BELUM TERSEDIA';
+    return `t waist=${fmt(section.thickness_m * 1000, 0)} mm`;
+  }
   return 'DATA BELUM TERSEDIA';
 }
 
@@ -1780,7 +1795,7 @@ function reinforcementSummary(item) {
       : 'DATA BELUM TERSEDIA';
     return `TUL. LENTUR ${mainText} · SENGKANG ${shearText}`;
   }
-  if (item.kind === 'slab' || item.kind === 'foundation') {
+  if (item.kind === 'slab' || item.kind === 'foundation' || item.kind === 'stair') {
     const flex = rebar.flexure;
     if (flex?.bar_diameter_mm == null || flex?.spacing_mm == null) return 'DATA BELUM TERSEDIA';
     return `TUL. LENTUR Ø${fmt(flex.bar_diameter_mm, 0)}@${fmt(flex.spacing_mm, 0)} mm`;
@@ -1831,6 +1846,7 @@ function coverLabel(item) {
 
 function buildConsistency(model, index, state) {
   const bridge = state.bridge;
+  const kinds = structureKinds(bridge);
   const checks = [];
   if (!bridge && state.state === 'stale') {
     checks.push({
@@ -1852,7 +1868,7 @@ function buildConsistency(model, index, state) {
     const elements = bridge.elements || {};
     let calculatedMapped = 0;
     let calculatedTotal = 0;
-    for (const kind of STRUCTURE_KINDS) {
+    for (const kind of kinds) {
       for (const item of elements[kind] || []) {
         if (!item.calculated) continue;
         calculatedTotal += 1;
@@ -1860,7 +1876,7 @@ function buildConsistency(model, index, state) {
       }
     }
     const scheduleCounts = {};
-    for (const kind of STRUCTURE_KINDS) {
+    for (const kind of kinds) {
       scheduleCounts[kind] = (index.groups[kind] || []).reduce((sum, row) => sum + (row.calculated ? row.count : 0), 0);
     }
     checks.push({
@@ -1868,10 +1884,10 @@ function buildConsistency(model, index, state) {
       label: 'Jadwal vs denah (mark tipe)',
       status: calculatedMapped === calculatedTotal ? 'pass' : 'fail',
       detail: `${calculatedMapped}/${calculatedTotal} elemen terhitung terpetakan ke mark tipe pada denah/jadwal; jumlah per jenis: `
-        + STRUCTURE_KINDS.map((kind) => `${KIND_LABEL[kind]} ${scheduleCounts[kind]}`).join(' · ') + '.',
+        + kinds.map((kind) => `${KIND_LABEL[kind]} ${scheduleCounts[kind]}`).join(' · ') + '.',
     });
     const totalMismatch = [];
-    for (const kind of STRUCTURE_KINDS) {
+    for (const kind of kinds) {
       const elementTotal = (elements[kind] || []).filter((item) => item.calculated).length;
       const groups = bridge.schedules?.[kind] || [];
       const scheduleTotal = groups.reduce((sum, group) => sum + Number(group.count || 0), 0);
@@ -1892,9 +1908,9 @@ function buildConsistency(model, index, state) {
       id: 'schedule_detail',
       label: 'Jadwal vs detail gambar',
       status: 'pass',
-      detail: `Setiap mark tipe merujuk detail: ${STRUCTURE_KINDS.map((kind) => `${KIND_PREFIX[kind]}=${KIND_DETAIL[kind]}`).join(' · ')}.`,
+      detail: `Setiap mark tipe merujuk detail: ${kinds.map((kind) => `${KIND_PREFIX[kind]}=${KIND_DETAIL[kind]}`).join(' · ')}.`,
     });
-    const incomplete = STRUCTURE_KINDS.map((kind) => {
+    const incomplete = kinds.map((kind) => {
       const list = (bridge.elements?.[kind] || []).filter((item) => !item.calculated);
       return { kind, count: list.length, tags: list.map((item) => item.element_id) };
     }).filter((entry) => entry.count > 0);
@@ -1921,7 +1937,7 @@ function buildConsistency(model, index, state) {
     engineering_validated: false,
     checks,
     incomplete: bridge
-      ? STRUCTURE_KINDS.map((kind) => ({
+      ? kinds.map((kind) => ({
         kind,
         count: (bridge.elements?.[kind] || []).filter((item) => !item.calculated).length,
         tags: (bridge.elements?.[kind] || []).filter((item) => !item.calculated).map((item) => item.element_id),
@@ -2737,7 +2753,7 @@ function drawDetailSheet(ctx, frame, model) {
         ctx.text('PELAT: DATA BELUM TERSEDIA', cx + w * 0.2, slabY - 3, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
       }
       ctx.paragraph(
-        'Tulangan lentur digambar sesuai jumlah/diameter output desain; sengkang hanya ditulis bila spacing tersedia. Kait & panjang penyaluran: DATA BELUM TERSEDIA.',
+        'Tulangan lentur digambar sesuai jumlah/diameter output desain; sengkang hanya ditulis bila spacing tersedia. Panjang penyaluran, kait, lewatan, dan panjang potong dirinci pada lembar Detail Pembesian dari Desain (A-21).',
         x + 8, y + h - 19, w - 16, { size: 4.2, lineHeight: 5.2, gray: 0.3, maxLines: 2 },
       );
     }
@@ -2899,7 +2915,56 @@ function formatSectionMm(item) {
     if (parts.some((value) => value == null)) return 'DATA BELUM TERSEDIA';
     return `${fmt(section.width_m * 1000, 0)} × ${fmt(section.length_m * 1000, 0)} × ${fmt(section.thickness_m * 1000, 0)} mm`;
   }
+  if (item.kind === 'stair') {
+    if (section.thickness_m == null) return 'DATA BELUM TERSEDIA';
+    return `t waist = ${fmt(section.thickness_m * 1000, 0)} mm${section.width_m != null ? ` · lebar ${fmt(section.width_m * 1000, 0)} mm` : ''}${section.flight_inclined_m != null ? ` · miring ${fmt(section.flight_inclined_m, 2)} m` : ''}`;
+  }
   return 'DATA BELUM TERSEDIA';
+}
+
+function detailingLines(item) {
+  const d = item?.detailing;
+  if (!d) return {
+    available: false, line1: '', line2: '', anchorLine: '', hookLine: '', cutLine: '', partial: false,
+  };
+  const first = [];
+  if (d.development_length_tension_mm != null) first.push(`ld=${fmt(d.development_length_tension_mm, 0)} mm`);
+  if (d.development_length_compression_mm != null) first.push(`ld'=${fmt(d.development_length_compression_mm, 0)} mm`);
+  if (d.lap_splice_tension?.selected_mm != null) {
+    first.push(`lewatan ${d.lap_splice_tension.selected_class || '—'}=${fmt(d.lap_splice_tension.selected_mm, 0)} mm`);
+  } else if (d.lap_splice_compression_mm != null) {
+    first.push(`lewatan tekan=${fmt(d.lap_splice_compression_mm, 0)} mm`);
+  }
+  const hooks = [];
+  const hookValues = d.hooks || {};
+  if (hookValues.standard_90_extension_mm != null) hooks.push(`90°=${fmt(hookValues.standard_90_extension_mm, 0)} mm`);
+  if (hookValues.tie_135_extension_mm != null) hooks.push(`sengkang 135°=${fmt(hookValues.tie_135_extension_mm, 0)} mm`);
+  const cuts = [];
+  const cut = d.cut_length || {};
+  const labels = {
+    main_bar_straight_m: 'utama',
+    main_bar_m: 'utama',
+    main_bar_story_m: 'kolom',
+    main_bar_x_straight_m: 'X',
+    main_bar_y_straight_m: 'Y',
+    distribution_bar_m: 'bagi',
+    stirrup_length_mm: 'sengkang',
+  };
+  for (const [key, label] of Object.entries(labels)) {
+    if (typeof cut[key] === 'number' && Number.isFinite(cut[key])) {
+      cuts.push(`${label}=${fmt(cut[key], key.endsWith('_mm') ? 0 : 3)} ${key.endsWith('_mm') ? 'mm' : 'm'}`);
+    }
+  }
+  const second = [...hooks.map((value) => `kait ${value}`), ...cuts.map((value) => `potong ${value}`)];
+  return {
+    available: first.length > 0 || second.length > 0,
+    line1: first.join(' · '),
+    line2: second.join(' · '),
+    anchorLine: first.length ? `PENYALURAN/KAIT: ${first.join(' · ')}` : '',
+    hookLine: hooks.length ? `KAIT: ${hooks.join(' · ')}` : '',
+    cutLine: cuts.length ? `POTONG: ${cuts.join(' · ')}` : '',
+    partial: d.status === 'partial' || (Array.isArray(d.required_data) && d.required_data.length > 0),
+  };
 }
 
 function formatMaterial(item) {
@@ -2936,7 +3001,7 @@ function formatReinforcement(item) {
       : 'sengkang DATA BELUM TERSEDIA';
     return `${main} · ${shear}`;
   }
-  if (item.kind === 'slab' || item.kind === 'foundation') {
+  if (item.kind === 'slab' || item.kind === 'foundation' || item.kind === 'stair') {
     const flex = rebar.flexure || {};
     if (flex.bar_diameter_mm == null || flex.spacing_mm == null) return 'DATA BELUM TERSEDIA';
     return `Ø${fmt(flex.bar_diameter_mm, 0)}@${fmt(flex.spacing_mm, 0)} mm`;
@@ -3005,9 +3070,9 @@ function drawSchedulePage(ctx, frame, model) {
   cols.forEach((col) => ctx.text(col.label, col.x + 2, y + 10, { size: 4.7, font: 'bold' }));
   y += 15;
 
-  const kindLabel = { columns: 'KOLOM', beams: 'BALOK', slabs: 'PELAT', foundations: 'PONDASI', sloof: 'SLOOF' };
+  const kindLabel = { columns: 'KOLOM', beams: 'BALOK', slabs: 'PELAT', foundations: 'PONDASI', sloof: 'SLOOF', stairs: 'TANGGA' };
   const rows = [];
-  for (const kind of STRUCTURE_KINDS) {
+  for (const kind of structureKinds(bridge)) {
     const rowsByKind = index.groups[kind].filter((row) => row.calculated);
     rowsByKind.forEach((row, groupIndex) => {
       const item = (bridge.elements?.[kind] || []).find((entry) => entry.element_id === row.tags[0])
@@ -3097,6 +3162,139 @@ function pickCalculated(bridge, kind) {
   return (bridge?.elements?.[kind] || []).find((item) => item.calculated) || null;
 }
 
+function drawStairDetailPage(ctx, frame, model) {
+  const title = 'DETAIL TANGGA DARI DESAIN';
+  const record = model.validation?.engineering_record || {};
+  const state = recordState(model);
+  const bridge = state.bridge;
+  const index = buildDrawingIndex(bridge);
+  const stairs = (bridge?.elements?.stairs || []).filter((item) => item.calculated);
+  drawSheet(ctx, {
+    ...frame,
+    title,
+    subtitle: record.revision != null
+      ? `Record revisi ${record.revision} · ${record.stale ? 'STALE — tidak diterapkan' : 'hanya elemen terhitung'}`
+      : 'Belum ada record',
+    scale: '—',
+  });
+  drawAreaHeading(ctx, title, `${model.project?.name || ''} · angka disalin dari hasil desain tangga; bukan DED tervalidasi`);
+  if (!stairs.length) {
+    ctx.rect(DRAW.x + 60, 170, DRAW.w - 120, 90, { fill: 0.99, stroke: 0.25, width: 0.5 });
+    ctx.text('DATA BELUM TERSEDIA', DRAW.x + DRAW.w / 2, 210, { size: 13, font: 'bold', align: 'center' });
+    ctx.paragraph(
+      record.stale
+        ? 'Record engineering stale terhadap geometri/parameter input; hasil desain tangga tidak diterapkan.'
+        : 'Belum ada elemen tangga (rc_stair) berstatus calculated pada record engineering. Tambahkan design_elements rc_stair dengan data eksplisit lalu jalankan ulang pipeline.',
+      DRAW.x + 80, 228, DRAW.w - 160, { size: 6.2, lineHeight: 8, gray: 0.25, maxLines: 3 },
+    );
+    drawBottomTitle(ctx, title, null);
+    return;
+  }
+  const rows = index.groups.stairs.filter((row) => row.calculated);
+  const cols = [
+    { x: DRAW.x + 8, w: 34, label: 'MARK' },
+    { x: DRAW.x + 42, w: 118, label: 'ELEMEN / TAG' },
+    { x: DRAW.x + 160, w: 120, label: 'GEOMETRI' },
+    { x: DRAW.x + 280, w: 108, label: 'TULANGAN FLIGHT' },
+    { x: DRAW.x + 388, w: 100, label: 'TULANGAN LANDING' },
+    { x: DRAW.x + 488, w: 42, label: 'JLH' },
+    { x: DRAW.x + 530, w: 58, label: 'DETAIL' },
+  ];
+  let y = 78;
+  ctx.rect(DRAW.x + 6, y, DRAW.w - 12, 15, { fill: 0.9, stroke: 0.25, width: 0.35 });
+  cols.forEach((col) => ctx.text(col.label, col.x + 2, y + 10, { size: 4.7, font: 'bold' }));
+  y += 15;
+  for (const row of rows.slice(0, 8)) {
+    const item = stairs.find((entry) => entry.tag === row.tags[0]) || {};
+    const geometry = item.geometry
+      ? `${fmt(item.geometry.steps, 0)} riser · ${fmt(item.geometry.actual_riser_m, 3)} m · tread ${fmt(item.geometry.tread_m, 3)} m`
+      : 'DATA BELUM TERSEDIA';
+    const flight = item.reinforcement?.flexure?.bar_diameter_mm != null && item.reinforcement?.flexure?.spacing_mm != null
+      ? `Ø${fmt(item.reinforcement.flexure.bar_diameter_mm, 0)}@${fmt(item.reinforcement.flexure.spacing_mm, 0)} mm`
+      : 'DATA BELUM TERSEDIA';
+    const landing = item.reinforcement?.landing?.bar_diameter_mm != null && item.reinforcement?.landing?.spacing_mm != null
+      ? `Ø${fmt(item.reinforcement.landing.bar_diameter_mm, 0)}@${fmt(item.reinforcement.landing.spacing_mm, 0)} mm`
+      : 'DATA BELUM TERSEDIA';
+    const values = [
+      row.mark,
+      row.tags.length > 2 ? `${row.tags[0]} s/d ${row.tags[row.tags.length - 1]} (${row.tags.length})` : row.tags.join(', '),
+      geometry, flight, landing, String(row.count), 'D-09',
+    ];
+    cols.forEach((col, cidx) => {
+      ctx.text(ctx.truncate(String(values[cidx] ?? '—'), col.w - 4, 4.6), col.x + 2, y + 10.2, {
+        size: 4.6,
+        font: cidx === 0 || cidx === 1 || cidx === 6 ? 'bold' : 'regular',
+        gray: 0.14,
+      });
+    });
+    ctx.line(DRAW.x + 6, y + 15, DRAW.x + DRAW.w - 6, y + 15, { width: 0.18, gray: 0.72 });
+    y += 15;
+  }
+  ctx.rect(DRAW.x + 6, 78, DRAW.w - 12, y - 78, { stroke: 0.22, width: 0.4 });
+  y += 8;
+  const sample = stairs[0];
+  if (sample) {
+    ctx.text(`DETAIL REPRESENTATIF ${index.groups.stairs[0]?.mark || 'ST-01'} · ${sample.element_id}`, DRAW.x + 10, y + 8, { size: 5.4, font: 'bold' });
+    y += 14;
+    ctx.rect(DRAW.x + 8, y, 230, 276, { fill: 0.996, stroke: 0.2, width: 0.5 });
+    ctx.text('SKETSA PENAMPANG TANGGA (SKEMATIK)', DRAW.x + 16, y + 13, { size: 5.2, font: 'bold' });
+    const gx = DRAW.x + 24;
+    const gy = y + 228;
+    const flights = Math.max(3, Math.min(16, Number(sample.geometry?.steps) || 8));
+    const runW = 180;
+    const riseH = 104;
+    const stepW = runW / flights;
+    const stepH = riseH / flights;
+    let px = gx;
+    let py = gy;
+    for (let i = 0; i < flights; i += 1) {
+      ctx.line(px, py, px + stepW, py, { width: 0.5, gray: 0.15 });
+      ctx.line(px + stepW, py, px + stepW, py - stepH, { width: 0.5, gray: 0.15 });
+      px += stepW;
+      py -= stepH;
+    }
+    ctx.line(gx, gy + 12, gx + runW, gy + 12, { width: 0.4, gray: 0.35 });
+    ctx.line(gx, gy + 8, gx, gy + 16, { width: 0.3, gray: 0.35 });
+    ctx.line(gx + runW, gy + 8, gx + runW, gy + 16, { width: 0.3, gray: 0.35 });
+    ctx.text(`tinggi lantai ${fmt(sample.section_m?.floor_height_m ?? sample.geometry?.floor_height_m, 3)} m`, gx + runW / 2, gy + 23, { size: 4.8, align: 'center' });
+    ctx.text(`L miring ${fmt(sample.section_m?.flight_inclined_m, 3)} m · t waist ${fmt((sample.section_m?.thickness_m || 0) * 1000, 0)} mm`, gx, y + 252, { size: 4.7 });
+    ctx.text(`landing ${fmt(sample.section_m?.landing_length_m, 3)} m · lebar ${fmt(sample.section_m?.width_m, 3)} m`, gx, y + 262, { size: 4.7 });
+
+    const det = sample.detailing || {};
+    const detailBlock = (label, ds, bx, by) => {
+      ctx.text(label, bx, by, { size: 5.0, font: 'bold' });
+      const detLines = detailingLines({ detailing: ds });
+      let ty = by + 10;
+      const lines = [
+        ['LD TARIK / TEKAN', `ld=${fmt(ds?.development_length_tension_mm, 0)} mm · ld'=${fmt(ds?.development_length_compression_mm, 0)} mm`],
+        ['LEWATAN TARIK', ds?.lap_splice_tension?.selected_mm != null ? `${ds.lap_splice_tension.selected_class || '—'} = ${fmt(ds.lap_splice_tension.selected_mm, 0)} mm` : 'DATA BELUM TERSEDIA'],
+        ['KAIT', `90°=${fmt(ds?.hooks?.standard_90_extension_mm, 0)} mm · 180°=${fmt(ds?.hooks?.standard_180_extension_mm, 0)} mm`],
+        ['PANJANG POTONG', detLines.cutLine ? `${detLines.cutLine}${detLines.partial ? ' (sebagian data belum ada)' : ''}` : 'DATA BELUM TERSEDIA'],
+      ];
+      for (const [lbl, val] of lines) {
+        ctx.text(lbl, bx, ty, { size: 4.2, gray: 0.4 });
+        ctx.text(ctx.truncate(String(val), 330, 4.6, 'bold'), bx, ty + 6, { size: 4.6, font: 'bold', gray: 0.14 });
+        ty += 13.5;
+      }
+      return ty;
+    };
+    const bx = DRAW.x + 248;
+    let by = y + 8;
+    by = detailBlock('DETAIL FLIGHT (PELAT MIRING)', det.flight || null, bx, by) + 5;
+    by = detailBlock('DETAIL LANDING (BORDES)', det.landing || null, bx, by) + 3;
+    ctx.text('CATATAN', bx, by, { size: 5.0, font: 'bold' });
+    ctx.paragraph(
+      'Detail tulangan diambil dari perhitungan pelat flight dan landing; jumlah tulangan, pembagian, dan penjangkaran khusus tangga tetap perlu dituangkan engineer. Nilai kosong tidak dikarang.',
+      bx, by + 10, DRAW.w - (bx - DRAW.x) - 12, { size: 4.6, lineHeight: 6, gray: 0.24, maxLines: 3 },
+    );
+  }
+  ctx.text(
+    `Status dokumen: ${model.validation?.document_status || '—'} · nilai null/tidak tersedia tidak digambar sebagai angka contoh.`,
+    DRAW.x + 10, 514, { size: 5.2, font: 'bold', gray: 0.18 },
+  );
+  drawBottomTitle(ctx, title, null);
+}
+
 function drawReinforcementDetailPage(ctx, frame, model) {
   const title = 'DETAIL PEMBESIAN DARI DESAIN';
   const record = model.validation?.engineering_record || {};
@@ -3163,8 +3361,22 @@ function drawReinforcementDetailPage(ctx, frame, model) {
     }
     line('SELIMUT BETON', coverLabel(item));
     if (item.utilization != null) line('UTILISASI', `${fmt(item.utilization * 100, 1)}%`);
-    ctx.text('PENYALURAN / KAIT: DATA BELUM TERSEDIA', panel.x + 8, panel.y + panel.h - 8, {
-      size: 4.2, font: 'bold', gray: 0.35,
+    const det = detailingLines(item);
+    const detailTexts = det.available
+      ? [
+        det.anchorLine,
+        det.hookLine,
+        det.cutLine ? `${det.cutLine}${det.partial ? ' (sebagian data belum ada)' : ''}` : 'POTONG: DATA BELUM TERSEDIA',
+      ].filter(Boolean)
+      : ['PENYALURAN / KAIT: DATA BELUM TERSEDIA'];
+    // Bungkus teks ke baris berikutnya, bukan dipotong, agar ld, lewatan,
+    // kait, dan panjang potong tetap terbaca lengkap pada lembar A4.
+    const detailWrapped = detailTexts.flatMap((line) => ctx.wrapLines(line, infoW, 3.7, 'bold').slice(0, 2));
+    const detailLineHeight = 4.6;
+    let detailY = panel.y + panel.h - 8 - Math.max(0, detailWrapped.length - 1) * detailLineHeight;
+    detailWrapped.forEach((line) => {
+      ctx.text(line, panel.x + 8, detailY, { size: 3.7, font: 'bold', gray: det.available ? 0.18 : 0.35 });
+      detailY += detailLineHeight;
     });
   });
   // Panel catatan pembesian.
@@ -3173,9 +3385,9 @@ function drawReinforcementDetailPage(ctx, frame, model) {
     let ny = y + 30;
     const notes = [
       'Titik tulangan & dimensi digambar dari field desain berstatus terhitung; jumlah titik skematik dibatasi 24.',
-      'Panjang penyaluran (ld), kait, sambungan lewat, dan panjang potong tulangan: DATA BELUM TERSEDIA — tidak dihitung oleh modul desain.',
+      'Panjang penyaluran (ld), kait, sambungan lewat, dan panjang potong ditampilkan bila tersedia pada output desain (pendekatan SNI 2847:2019); field kosong ditandai DATA BELUM TERSEDIA.',
       'Sengkang hanya ditulis bila diameter dan jarak tersedia pada output desain.',
-      'Nilai yang tidak tersedia ditandai DATA BELUM TERSEDIA dan tidak diganti angka contoh.',
+      'Nilai yang tidak tersedia ditandai DATA BELUM TERSEDIA dan tidak diganti angka contoh; detail tetap perlu tinjauan engineer.',
     ];
     ctx.text('KETENTUAN UMUM', x + 8, y + 27, { size: 5.2, font: 'bold' });
     notes.forEach((note, idx) => {
@@ -3446,7 +3658,7 @@ function sheetMetadata(model) {
       type: 'detail',
       title: applied ? 'Detail konstruksi berbasis desain' : 'Detail konstruksi skematik',
       description: applied
-        ? 'Detail tipikal pondasi–sloof–kolom, kolom–balok–pelat, dan rangka atap dengan nilai dari record; penyaluran/kait belum tersedia.'
+        ? 'Detail tipikal pondasi–sloof–kolom, kolom–balok–pelat, dan rangka atap dengan nilai dari record; detail penyaluran/kait ada pada lembar detail pembesian.'
         : 'Detail tipikal pondasi, sambungan kolom-balok-pelat, dan rangka atap; dimensi/tulangan belum tervalidasi.',
     });
   }
@@ -3455,14 +3667,22 @@ function sheetMetadata(model) {
       id: 'jadwal-struktur',
       type: 'schedule',
       title: 'Jadwal elemen struktur',
-      description: 'Jadwal pondasi, kolom, balok, sloof, dan pelat dari record engineering; setiap baris memuat mark, elemen, dan rujukan detail.',
+      description: 'Jadwal pondasi, kolom, balok, sloof, pelat, dan tangga (bila ada) dari record engineering; setiap baris memuat mark, elemen, dan rujukan detail.',
     });
     sheets.push({
       id: 'detail-pembesian',
       type: 'reinforcement-detail',
       title: 'Detail pembesian dari desain',
-      description: 'Detail pembesian kolom, balok, sloof, pelat, dan pondasi dari hasil desain calculated; komponen dan panjang penyaluran tidak tersedia ditandai DATA BELUM TERSEDIA.',
+      description: 'Detail pembesian kolom, balok, sloof, pelat, dan pondasi dari hasil desain calculated; panjang penyaluran, kait, lewatan, dan panjang potong ditampilkan bila tersedia.',
     });
+    if ((state.bridge?.elements?.stairs || []).length) {
+      sheets.push({
+        id: 'detail-tangga',
+        type: 'stair-detail',
+        title: 'Detail tangga dari desain',
+        description: 'Detail pelat miring (flight) dan bordes (landing) tangga beton bertulang dari hasil desain rc_stair calculated, termasuk penyaluran/kait/lewatan/panjang potong bila tersedia.',
+      });
+    }
   }
   sheets.push({
     id: 'validasi',
@@ -3605,7 +3825,10 @@ function buildPageDescriptors(model) {
   }
   if (model.validation?.engineering_record?.present) {
     descriptors.push({ kind: 'schedule', title: 'Jadwal elemen struktur', subtitle: 'Dari record engineering · mark & rujukan detail', scale: '—' });
-    descriptors.push({ kind: 'reinforcement-detail', title: 'Detail pembesian dari desain', subtitle: 'Hanya nilai desain calculated · penyaluran DATA BELUM TERSEDIA', scale: '—' });
+    descriptors.push({ kind: 'reinforcement-detail', title: 'Detail pembesian dari desain', subtitle: 'Hanya nilai desain calculated · penyaluran/kait/panjang potong bila tersedia', scale: '—' });
+    if ((state.bridge?.elements?.stairs || []).length) {
+      descriptors.push({ kind: 'stair-detail', title: 'Detail tangga dari desain', subtitle: 'Flight & landing dari desain calculated · nilai kosong DATA BELUM TERSEDIA', scale: '—' });
+    }
   }
   descriptors.push({ kind: 'validation', title: 'Validasi model & konsistensi', subtitle: 'Error / peringatan / informasi', scale: '—' });
   descriptors.push({ kind: 'notes', title: 'Catatan & asumsi', subtitle: 'Batas penggunaan gambar', scale: '—' });
@@ -3662,6 +3885,8 @@ export function renderDrawingsPdf(input) {
         drawSchedulePage(ctx, frame, model);
       } else if (desc.kind === 'reinforcement-detail') {
         drawReinforcementDetailPage(ctx, frame, model);
+      } else if (desc.kind === 'stair-detail') {
+        drawStairDetailPage(ctx, frame, model);
       } else if (desc.kind === 'validation') {
         drawValidationPage(ctx, frame, model);
       } else {

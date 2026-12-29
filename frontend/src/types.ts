@@ -1060,6 +1060,72 @@ export interface EngineeringModel {
   [key: string]: unknown;
 }
 
+export interface EngineeringInputField {
+  field: string;
+  required?: boolean;
+  note?: string;
+}
+
+export interface EngineeringInputGroup {
+  id: string;
+  label: string;
+  status: 'provided' | 'missing' | 'optional';
+  items: EngineeringInputField[];
+}
+
+export interface EngineeringInputDraft {
+  saved: boolean;
+  input: Record<string, unknown> | null;
+  geometry?: {
+    project_id?: number | null;
+    project_name?: string | null;
+    levels?: Array<{ id: string; floor_index?: number | null; elevation_m: number; height_m?: number | null }>;
+    grid?: { x?: Array<{ id: string; coordinate_m: number }>; y?: Array<{ id: string; coordinate_m: number }> };
+    counts?: Record<string, number>;
+    frames?: Array<{
+      axis: 'x' | 'y';
+      line: string;
+      level_ids?: string[];
+      column_count?: number;
+      beam_count?: number;
+      spans_m?: number[];
+      heights_m?: number[];
+    }>;
+    spans_m?: number[];
+    column_heights_m?: number[];
+  };
+  groups?: EngineeringInputGroup[];
+  required_data?: string[];
+  completeness?: { required_groups?: string[]; complete?: boolean };
+  input_signature?: string | null;
+  updated_at?: string | null;
+  note?: string;
+}
+
+export interface EngineeringRecordSummary {
+  present?: boolean;
+  revision?: number | null;
+  status?: string | null;
+  stale?: boolean | null;
+  geometry_stale?: boolean | null;
+  input_stale?: boolean | null;
+  stale_reasons?: string[];
+  generated_at?: string | null;
+  source?: string | null;
+  drawing_basis?: string;
+  bridge_status?: string | null;
+  counts?: {
+    total?: number;
+    calculated?: number;
+    requires_data?: number;
+    design_check_failed?: number;
+    section_insufficient?: number;
+    not_designed?: number;
+  } | null;
+  record?: Record<string, unknown> | null;
+  history?: EngineeringRecordSummary[];
+}
+
 export interface EngineeringConflict {
   severity?: string;
   code?: string;

@@ -8,6 +8,7 @@
  */
 import crypto from 'node:crypto';
 import { getDb, transaction } from '../db.js';
+import { computeInputSignature, getSavedEngineeringInputSignature } from './input-store.js';
 
 function round2(value) {
   const num = Number(value);
@@ -55,9 +56,30 @@ function parseJson(value, fallback) {
   }
 }
 
+function computeStaleState(row, floors) {
+  const geometryStale = floors ? computeGeometrySignature(floors) !== row.geometry_signature : null;
+  let inputStale = null;
+  if (row.input_signature) {
+    const savedSignature = getSavedEngineeringInputSignature(row.project_id);
+    inputStale = savedSignature !== null && savedSignature !== row.input_signature;
+  }
+  const known = geometryStale !== null || inputStale !== null;
+  const stale = known ? Boolean(geometryStale || inputStale) : null;
+  return {
+    stale,
+    geometry_stale: geometryStale,
+    input_stale: inputStale,
+    stale_reasons: [
+      ...(geometryStale ? ['geometry_changed'] : []),
+      ...(inputStale ? ['input_changed'] : []),
+    ],
+  };
+}
+
 function serializeRow(row, { floors = null } = {}) {
   if (!row) return null;
-  const stale = floors ? computeGeometrySignature(floors) !== row.geometry_signature : null;
+  const state = computeStaleState(row, floors);
+  const stale = state.stale;
   const bridge = parseJson(row.bridge, {});
   if (bridge && typeof bridge === 'object' && stale !== null) {
     bridge.stale = stale;
@@ -68,10 +90,14 @@ function serializeRow(row, { floors = null } = {}) {
     revision: row.revision,
     status: row.status,
     geometry_signature: row.geometry_signature,
+    input_signature: row.input_signature ?? null,
     generated_at: row.generated_at,
     source: row.source,
     created_by: row.created_by ?? null,
     stale,
+    geometry_stale: state.geometry_stale,
+    input_stale: state.input_stale,
+    stale_reasons: state.stale_reasons,
     input: parseJson(row.input, {}),
     specifications: parseJson(row.specifications, []),
     model: parseJson(row.model, {}),
@@ -104,9 +130,13 @@ export function summarizeRecord(record) {
     revision: record.revision ?? null,
     status: record.status || null,
     stale: record.stale ?? null,
+    geometry_stale: record.geometry_stale ?? null,
+    input_stale: record.input_stale ?? null,
+    stale_reasons: record.stale_reasons || [],
     generated_at: record.generated_at || null,
     source: record.source || null,
     geometry_signature: record.geometry_signature || null,
+    input_signature: record.input_signature ?? null,
     drawing_basis: drawingBasis,
     bridge_status: bridge.status || null,
     counts,
@@ -129,11 +159,13 @@ export function saveEngineeringRecord({
   bridge = {},
   metadata = {},
   status = 'requires_data',
+  inputSignature = null,
   createdBy = null,
   generatedAt = new Date().toISOString(),
 } = {}) {
   if (!projectId) throw new Error('projectId wajib untuk menyimpan engineering record');
   const signature = computeGeometrySignature(floors);
+  const resolvedInputSignature = inputSignature || computeInputSignature(input || {});
   let revision;
   const row = transaction((db) => {
     const maxRow = db.prepare(
@@ -143,13 +175,14 @@ export function saveEngineeringRecord({
     const bridgeWithRevision = { ...(bridge || {}), revision, stale: false, generated_at: bridge?.generated_at || generatedAt };
     db.prepare(
       `INSERT INTO project_engineering_records
-        (project_id, revision, status, geometry_signature, generated_at, source, input, specifications, model, analysis, design, bridge, metadata, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        (project_id, revision, status, geometry_signature, input_signature, generated_at, source, input, specifications, model, analysis, design, bridge, metadata, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       projectId,
       revision,
       status,
       signature,
+      resolvedInputSignature,
       generatedAt,
       source,
       JSON.stringify(input || {}),
