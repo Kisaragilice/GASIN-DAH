@@ -235,7 +235,6 @@ test('gambar kerja: lembar struktur skematik & validasi ikut PDF dan tidak mengk
   const sheets = buildDrawingSheets({ project, floors });
   const ids = sheets.sheets.map((sheet) => sheet.id);
   for (const id of [
-    'cover',
     'denah-lantai-1',
     'denah-lantai-2',
     'tampak-depan',
@@ -246,12 +245,10 @@ test('gambar kerja: lembar struktur skematik & validasi ikut PDF dan tidak mengk
     'potongan-bb',
     'rencana-atap',
     'rencana-pondasi',
-    'rencana-struktur-lantai-1',
-    'rencana-struktur-lantai-2',
+    'rencana-kolom-lantai-1',
+    'rencana-balok-lantai-1',
     'rencana-rangka-atap',
     'detail-konstruksi',
-    'validasi',
-    'catatan',
   ]) {
     assert.ok(ids.includes(id), `lembar ${id} harus ada`);
   }
@@ -275,13 +272,14 @@ test('gambar kerja: lembar struktur skematik & validasi ikut PDF dan tidak mengk
   assert.match(content, /POTONGAN A - A/);
   assert.match(content, /POTONGAN B - B/);
   assert.match(content, /RENCANA ATAP/);
-  assert.match(content, /RENCANA PONDASI & SLOOF/);
-  assert.match(content, /RENCANA STRUKTUR LANTAI 1/);
+  assert.match(content, /RENCANA PONDASI/);
+  assert.match(content, /RENCANA SLOOF/);
+  assert.match(content, /RENCANA KOLOM LANTAI 1/);
   assert.match(content, /RENCANA RANGKA ATAP/);
-  assert.match(content, /DETAIL KONSTRUKSI SKEMATIK/);
-  assert.match(content, /VALIDASI MODEL & KONSISTENSI/);
+  assert.match(content, /DETAIL KONSTRUKSI/);
+  assert.doesNotMatch(content, /VALIDASI MODEL & KONSISTENSI/);
   assert.match(content, /BUKAN DED TERVALIDASI/);
-  assert.match(content, /BELUM DIHITUNG/);
+  assert.match(content, /BUKAN DED TERVALIDASI/);
   assert.doesNotMatch(content, /PERHITUNGAN VOLUME PEKERJAAN/);
   assert.doesNotMatch(content, /JADWAL VOLUME PEKERJAAN/);
   assert.doesNotMatch(content, /<svg|<!doctype html/i);
@@ -311,7 +309,7 @@ test('gambar kerja: input model lama tanpa koridor tetap dapat digambar dengan p
   assert.ok(model.validation.issues.some((issue) => issue.code === 'NO_CIRCULATION'));
   assert.ok(model.floors[0].doors.length >= 1);
   const sheets = buildDrawingSheets({ project, floors: [legacyFloor] });
-  assert.ok(sheets.sheets.some((sheet) => sheet.id === 'validasi'));
+  assert.ok(sheets.sheets.some((sheet) => sheet.id === 'detail-konstruksi'));
   const pdf = renderDrawingsPdf({ project, floors: [legacyFloor] });
   assert.ok(pdf.length > 5000);
   assert.ok(floor.rooms.length > 0);

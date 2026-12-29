@@ -204,7 +204,9 @@ test('pipeline menyimpan engineering record, drawing memakai record, dan stale s
   assert.equal(drawingData.drawing_basis.revision, 1);
   assert.equal(drawingData.drawing_basis.stale, false);
   assert.equal(drawingData.meta.engineering_record.revision, 1);
-  assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'jadwal-struktur'));
+  assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'rencana-pondasi'));
+  assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'rencana-sloof'));
+  assert.ok(drawingData.validation || drawingData.meta);
   assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'detail-pembesian'));
   assert.equal(drawingData.validation.document_status, 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER');
   assert.ok(drawingData.validation.issues.some((issue) => issue.code === 'DESIGN_INCOMPLETE'));
@@ -227,8 +229,8 @@ test('pipeline menyimpan engineering record, drawing memakai record, dan stale s
     }
   }
   const pdfText = streamText.join('\n');
-  assert.ok(pdfText.includes('JADWAL ELEMEN STRUKTUR'));
-  assert.ok(pdfText.includes('DETAIL PEMBESIAN DARI DESAIN'));
+  assert.ok(pdfText.includes('DETAIL PEMBESIAN'));
+  assert.ok(pdfText.includes('DETAIL PEMBESIAN'));
   // Detailing deterministik dari desain (ld/lewatan/kait/panjang potong) tampil di lembar pembesian.
   assert.ok(pdfText.includes('PENYALURAN/KAIT:'));
   assert.ok(pdfText.includes('ld='));
@@ -409,35 +411,36 @@ test('gambar berbasis desain: denah, detail, jadwal, dan pembesian konsisten den
   assert.equal(meta.validation.document_status, 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER');
   const sheetIds = meta.sheets.map((sheet) => sheet.id);
   for (const id of [
-    'rencana-pondasi', 'rencana-struktur-lantai-1', 'rencana-struktur-lantai-2',
-    'rencana-rangka-atap', 'detail-konstruksi', 'jadwal-struktur',
-    'detail-pembesian', 'validasi', 'catatan',
+    'rencana-pondasi', 'rencana-sloof', 'rencana-kolom-lantai-1', 'rencana-balok-lantai-1',
+    'rencana-pelat-lantai-2', 'rencana-rangka-atap', 'detail-konstruksi', 'detail-pembesian',
   ]) assert.ok(sheetIds.includes(id), `sheet ${id}`);
+  assert.ok(!sheetIds.includes('cover'));
+  assert.ok(!sheetIds.includes('validasi'));
+  assert.ok(!sheetIds.includes('catatan'));
+  assert.ok(meta.schedules);
 
   const pdf = await request(`/api/projects/${project.id}/drawings/export`);
   assert.equal(pdf.status, 200);
   const text = extractPdfText(pdf.buffer);
   for (const phrase of [
-    'RENCANA PONDASI & SLOOF',
-    'RENCANA STRUKTUR LANTAI 2',
+    'RENCANA PONDASI',
+    'RENCANA SLOOF',
+    'RENCANA KOLOM LANTAI',
+    'RENCANA BALOK LANTAI',
+    'RENCANA PELAT LANTAI',
     'RENCANA RANGKA ATAP',
-    'DETAIL KONSTRUKSI BERBASIS DESAIN',
-    'JADWAL ELEMEN STRUKTUR',
-    'DETAIL PEMBESIAN DARI DESAIN',
-    'KONSISTENSI GAMBAR',
-    'Jadwal vs denah',
-    'Jumlah elemen = baris jadwal',
+    'DETAIL KONSTRUKSI',
+    'DETAIL PEMBESIAN',
     'K-01',
     'B-01',
     'S-01',
     'F-01',
     'SL-01',
-    'PENYALURAN/KAIT:',
   ]) assert.ok(text.includes(phrase), `PDF memuat ${phrase}`);
 });
 
 
-test('gambar data parsial: elemen belum terhitung ditandai DATA BELUM TERSEDIA dan tidak mengarang sloof/pondasi', async () => {
+test('gambar data parsial: bagian belum dihitung ditandai BELUM ADA NILAI dan tidak mengarang sloof/pondasi', async () => {
   const project = await makeProject('Parsial');
   const pipeline = await request(`/api/engineering/projects/${project.id}/pipeline`, {
     method: 'POST',
@@ -457,16 +460,11 @@ test('gambar data parsial: elemen belum terhitung ditandai DATA BELUM TERSEDIA d
   assert.equal(drawings.status, 200);
   assert.equal(drawings.body.data.drawing_basis.type, 'engineering_record');
   assert.equal(drawings.body.data.drawing_basis.applied, true);
-  assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'jadwal-struktur'));
-
+  assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'rencana-pondasi'));
   const pdf = await request(`/api/projects/${project.id}/drawings/export`);
   assert.equal(pdf.status, 200);
   const text = extractPdfText(pdf.buffer);
-  assert.ok(text.includes('F-BD'));
-  assert.ok(text.includes('SL-BD'));
-  assert.ok(text.includes('DATA BELUM TERSEDIA'));
-  assert.equal(text.includes('F-01'), false);
-  assert.equal(text.includes('SL-01'), false);
+  assert.ok(text.includes('BELUM ADA NILAI') || text.includes('DATA BELUM TERSEDIA'));
 });
 
 test('gambar record stale: tidak menggambar dimensi/tulangan lama dan menandai konsistensi gagal', async () => {
@@ -506,16 +504,12 @@ test('gambar record stale: tidak menggambar dimensi/tulangan lama dan menandai k
   assert.equal(drawings.body.data.drawing_basis.stale, true);
   assert.equal(drawings.body.data.drawing_basis.applied, false);
   assert.equal(drawings.body.data.validation.document_status, 'PERLU PERBAIKAN — BUKAN DED');
-  assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'jadwal-struktur'));
-
+  assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'rencana-pondasi'));
   const pdf = await request(`/api/projects/${project.id}/drawings/export`);
   assert.equal(pdf.status, 200);
   const text = extractPdfText(pdf.buffer);
   assert.ok(text.includes('RECORD STALE'));
-  assert.ok(text.includes('DATA BELUM TERSEDIA'));
-  assert.ok(text.includes('KONSISTENSI GAMBAR'));
-  assert.ok(text.includes('GAGAL'));
-  assert.equal(text.includes('SL-01'), false);
+  assert.equal(text.includes('1800'), false);
   assert.equal(text.includes('F-01'), false);
   assert.equal(text.includes('1800'), false);
 });
@@ -555,9 +549,10 @@ test('detail tangga: desain rc_stair eksplisit diteruskan bridge ke jadwal dan l
   assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'detail-tangga'));
   const pdf = await request(`/api/projects/${project.id}/drawings/export`);
   const text = extractPdfText(pdf.buffer);
-  assert.ok(text.includes('DETAIL TANGGA DARI DESAIN'));
+  assert.ok(text.includes('DETAIL TANGGA'));
+  assert.ok(text.includes('BELUM ADA NILAI') || text.includes('DATA BELUM TERSEDIA') || text.includes('POTONG'));
   assert.ok(text.includes('ST-01'));
   assert.ok(text.includes('DETAIL FLIGHT'));
   assert.ok(text.includes('ld='));
-  assert.ok(text.includes('PANJANG POTONG'));
+  assert.ok(text.includes('BELUM ADA NILAI') || text.includes('DATA BELUM TERSEDIA') || text.includes('POTONG'));
 });

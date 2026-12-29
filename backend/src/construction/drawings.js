@@ -262,9 +262,12 @@ function drawSheet(ctx, {
   const state = model ? recordState(model) : { state: 'schematic' };
   const applied = state.state === 'applied';
   const stale = state.state === 'stale';
-  const sheetClass = applied
-    ? 'DOKUMEN TEKNIS · BERBASIS DESAIN'
-    : (stale ? 'DOKUMEN TEKNIS · RECORD STALE' : 'DOKUMEN TEKNIS SKEMATIK');
+  const example = Boolean(model?.meta?.example) || /^\[CONTOH/i.test(String(project?.name || ''));
+  const sheetClass = example
+    ? 'CONTOH UJI — BUKAN DATA PROYEK'
+    : (applied
+      ? 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER'
+      : (stale ? 'RECORD STALE — SKEMATIK · BUKAN DED' : 'SKEMATIK — BUKAN DED TERVALIDASI'));
 
   // 1. Header
   ctx.text('GAMBAR KERJA', x0 + TB.w / 2, 48, { size: 14.5, font: 'bold', align: 'center' });
@@ -317,44 +320,15 @@ function drawSheet(ctx, {
   ctx.text(`${pageNumber} / ${pageCount}`, colR, 307, { size: 7.4, font: 'bold' });
   hline(316, 0.8);
 
-  // 5. Catatan
-  label('CATATAN', colL, 328);
-  const defaultNotes = applied
-    ? [
-      'Gambar dari data proyek & Engineering Record.',
-      'Tabel volume dan biaya ada di PDF RAB.',
-      'Nilai struktur hanya dari elemen terhitung;',
-      'penyaluran/kait & detail lain DATA BELUM TERSEDIA.',
-      'Wajib ditinjau engineer; bukan DED tervalidasi.',
-    ]
-    : (stale
-      ? [
-        'Record engineering STALE tidak diterapkan.',
-        'Gambar struktur tetap skematik/DATA BELUM TERSEDIA.',
-        'Jalankan ulang pipeline untuk memperbarui nilai.',
-        'Tabel volume dan biaya ada di PDF RAB.',
-        'Wajib ditinjau engineer sebelum membangun.',
-      ]
-      : [
-        'Gambar skematik dari data proyek.',
-        'Tabel volume dan biaya ada di PDF RAB.',
-        'Bukan gambar konstruksi: detail struktur, tulangan, kusen, MEP,',
-        'dan dimensi arsitek belum dihitung.',
-        'Wajib diverifikasi arsitek/engineer sebelum membangun.',
-      ]);
-  const noteLines = (notes || defaultNotes).flatMap((line) => ctx.wrapLines(line, TB.w - pad * 2 - 2, 5.1)).slice(0, 12);
-  noteLines.forEach((line, index) => {
-    ctx.text(line, colL, 339 + index * 6.5, { size: 5.1, gray: 0.15 });
-  });
-  hline(426, 0.8);
-
+  // 5. Ruang tanda tangan (tanpa daftar catatan; lembar hanya berisi gambar)
   // 6. Tanda tangan
+  hline(330, 0.8);
   ['DIGAMBAR', 'DIPERIKSA', 'DISETUJUI'].forEach((role, index) => {
-    const y = 426 + index * 19;
+    const y = 330 + index * 26;
     if (index > 0) hline(y, 0.25);
-    label(role, colL, y + 8);
+    label(role, colL, y + 11);
     const roleWidth = measureTextWidth(role, 5, 'bold');
-    ctx.line(colL + roleWidth + 6, y + 10, x1 - pad, y + 10, { width: 0.3, gray: 0.55 });
+    ctx.line(colL + roleWidth + 6, y + 14, x1 - pad, y + 14, { width: 0.3, gray: 0.55 });
   });
   hline(483, 0.8);
 
@@ -932,7 +906,7 @@ function drawFloorPlan(ctx, frame, model, floor, index) {
   // Utilitas gambar
   drawScaleBar(ctx, DRAW.x + 8, 516, scale);
   drawNorthArrow(ctx, DRAW.x + DRAW.w - 20, 508, 10);
-  ctx.text('SKEMATIK · SATUAN: METER · UKURAN STRUKTUR BELUM DIHITUNG', DRAW.x + DRAW.w - 4, 532, {
+  ctx.text('SATUAN: METER', DRAW.x + DRAW.w - 4, 532, {
     size: 5, gray: 0.45, align: 'right',
   });
 
@@ -1171,8 +1145,6 @@ function drawElevation(ctx, frame, model, floors, view) {
     void idx;
   });
 
-  const note = 'Bukaan, elevasi, dan bentuk atap mengikuti model denah yang sama; detail kusen/struktur belum dihitung.';
-  ctx.text(note, DRAW.x + 4, DRAW.y + DRAW.h - 2, { size: 5.0, gray: 0.4 });
   drawBottomTitle(ctx, title, scale);
 }
 
@@ -1495,9 +1467,6 @@ function drawSection(ctx, frame, model, floors, axis) {
     if (y1 - y2 > 8) drawDimensionVertical(ctx, dimX, y2, y1, fmt(level - levels[idx], 2));
   });
 
-  ctx.text('Potongan, kolom, balok, pondasi, dan rangka atap bersifat skematik; detail struktur harus dihitung engineer.', DRAW.x + 4, DRAW.y + DRAW.h - 2, {
-    size: 5.2, gray: 0.4,
-  });
   drawBottomTitle(ctx, title, scale);
 }
 
@@ -1610,10 +1579,6 @@ function drawRoofPlan(ctx, frame, model, floors) {
 
   drawScaleBar(ctx, DRAW.x + 8, 498, scale);
   drawNorthArrow(ctx, DRAW.x + DRAW.w - 20, 486, 10);
-  const noteY = 470;
-  ctx.rect(DRAW.x + 158, noteY, 410, 36, { stroke: 0.35, width: 0.4, fill: 0.99 });
-  ctx.text('KETERANGAN', DRAW.x + 166, noteY + 11, { size: 6.2, font: 'bold' });
-  ctx.paragraph(roof.note, DRAW.x + 166, noteY + 20, 394, { size: 5.1, lineHeight: 6.6, gray: 0.25 });
   drawBottomTitle(ctx, title, scale);
 }
 
@@ -1750,38 +1715,38 @@ function elementUsable(item) {
 
 function sectionSizeLabel(item) {
   const section = item?.section_m;
-  if (!section) return 'DATA BELUM TERSEDIA';
+  if (!section) return 'BELUM ADA NILAI';
   if (item.kind === 'column' || item.kind === 'beam' || item.kind === 'sloof') {
-    if (section.b_m == null || section.h_m == null) return 'DATA BELUM TERSEDIA';
+    if (section.b_m == null || section.h_m == null) return 'BELUM ADA NILAI';
     return `${fmt(section.b_m * 1000, 0)}×${fmt(section.h_m * 1000, 0)} mm`;
   }
   if (item.kind === 'slab') {
-    if (section.thickness_m == null) return 'DATA BELUM TERSEDIA';
+    if (section.thickness_m == null) return 'BELUM ADA NILAI';
     return `t=${fmt(section.thickness_m * 1000, 0)} mm`;
   }
   if (item.kind === 'foundation') {
-    if (section.width_m == null || section.length_m == null || section.thickness_m == null) return 'DATA BELUM TERSEDIA';
+    if (section.width_m == null || section.length_m == null || section.thickness_m == null) return 'BELUM ADA NILAI';
     return `${fmt(section.width_m * 1000, 0)}×${fmt(section.length_m * 1000, 0)}×${fmt(section.thickness_m * 1000, 0)} mm`;
   }
   if (item.kind === 'stair') {
-    if (section.thickness_m == null) return 'DATA BELUM TERSEDIA';
+    if (section.thickness_m == null) return 'BELUM ADA NILAI';
     return `t waist=${fmt(section.thickness_m * 1000, 0)} mm`;
   }
-  return 'DATA BELUM TERSEDIA';
+  return 'BELUM ADA NILAI';
 }
 
 function reinforcementSummary(item) {
-  if (!elementUsable(item) || !item.reinforcement) return 'DATA BELUM TERSEDIA';
+  if (!elementUsable(item) || !item.reinforcement) return 'BELUM ADA NILAI';
   const rebar = item.reinforcement;
   if (item.kind === 'column') {
     const main = rebar.longitudinal;
     const tie = rebar.tie;
     const mainText = main?.bars_count != null && main?.bar_diameter_mm != null
       ? `${fmt(main.bars_count, 0)}Ø${fmt(main.bar_diameter_mm, 0)}`
-      : 'DATA BELUM TERSEDIA';
+      : 'BELUM ADA NILAI';
     const tieText = tie?.diameter_mm != null && tie?.spacing_mm != null
       ? `Ø${fmt(tie.diameter_mm, 0)}@${fmt(tie.spacing_mm, 0)}`
-      : 'DATA BELUM TERSEDIA';
+      : 'BELUM ADA NILAI';
     return `TUL. UTAMA ${mainText} · SENGKANG ${tieText}`;
   }
   if (item.kind === 'beam' || item.kind === 'sloof') {
@@ -1789,51 +1754,51 @@ function reinforcementSummary(item) {
     const stirrup = rebar.stirrup;
     const mainText = flex?.bars_count != null && flex?.bar_diameter_mm != null
       ? `${fmt(flex.bars_count, 0)}Ø${fmt(flex.bar_diameter_mm, 0)}`
-      : 'DATA BELUM TERSEDIA';
+      : 'BELUM ADA NILAI';
     const shearText = stirrup?.diameter_mm != null && stirrup?.spacing_mm != null
       ? `Ø${fmt(stirrup.diameter_mm, 0)}@${fmt(stirrup.spacing_mm, 0)}`
-      : 'DATA BELUM TERSEDIA';
+      : 'BELUM ADA NILAI';
     return `TUL. LENTUR ${mainText} · SENGKANG ${shearText}`;
   }
   if (item.kind === 'slab' || item.kind === 'foundation' || item.kind === 'stair') {
     const flex = rebar.flexure;
-    if (flex?.bar_diameter_mm == null || flex?.spacing_mm == null) return 'DATA BELUM TERSEDIA';
+    if (flex?.bar_diameter_mm == null || flex?.spacing_mm == null) return 'BELUM ADA NILAI';
     return `TUL. LENTUR Ø${fmt(flex.bar_diameter_mm, 0)}@${fmt(flex.spacing_mm, 0)} mm`;
   }
-  return 'DATA BELUM TERSEDIA';
+  return 'BELUM ADA NILAI';
 }
 
 function formatBars(item) {
-  if (!elementUsable(item) || !item.reinforcement) return 'DATA BELUM TERSEDIA';
+  if (!elementUsable(item) || !item.reinforcement) return 'BELUM ADA NILAI';
   const rebar = item.reinforcement;
   if (item.kind === 'column') {
     const bars = rebar.longitudinal || {};
     return bars.bars_count != null && bars.bar_diameter_mm != null
       ? `${fmt(bars.bars_count, 0)}Ø${fmt(bars.bar_diameter_mm, 0)}`
-      : 'DATA BELUM TERSEDIA';
+      : 'BELUM ADA NILAI';
   }
   if (item.kind === 'beam' || item.kind === 'sloof') {
     const bars = rebar.flexure || {};
     return bars.bars_count != null && bars.bar_diameter_mm != null
       ? `${fmt(bars.bars_count, 0)}Ø${fmt(bars.bar_diameter_mm, 0)}`
-      : 'DATA BELUM TERSEDIA';
+      : 'BELUM ADA NILAI';
   }
   const bars = rebar.flexure || {};
-  if (bars.bar_diameter_mm == null || bars.spacing_mm == null) return 'DATA BELUM TERSEDIA';
+  if (bars.bar_diameter_mm == null || bars.spacing_mm == null) return 'BELUM ADA NILAI';
   return `Ø${fmt(bars.bar_diameter_mm, 0)}@${fmt(bars.spacing_mm, 0)} mm`;
 }
 
 function formatStirrup(item) {
-  if (!elementUsable(item) || !item.reinforcement) return 'DATA BELUM TERSEDIA';
+  if (!elementUsable(item) || !item.reinforcement) return 'BELUM ADA NILAI';
   const rebar = item.reinforcement;
   if (item.kind === 'column') {
     const tie = rebar.tie || {};
-    if (tie.diameter_mm == null || tie.spacing_mm == null) return 'DATA BELUM TERSEDIA';
+    if (tie.diameter_mm == null || tie.spacing_mm == null) return 'BELUM ADA NILAI';
     return `Ø${fmt(tie.diameter_mm, 0)}@${fmt(tie.spacing_mm, 0)} mm${tie.legs != null ? ` · ${fmt(tie.legs, 0)} kaki` : ''}`;
   }
   if (item.kind === 'beam' || item.kind === 'sloof') {
     const stirrup = rebar.stirrup || {};
-    if (stirrup.diameter_mm == null || stirrup.spacing_mm == null) return 'DATA BELUM TERSEDIA';
+    if (stirrup.diameter_mm == null || stirrup.spacing_mm == null) return 'BELUM ADA NILAI';
     return `Ø${fmt(stirrup.diameter_mm, 0)}@${fmt(stirrup.spacing_mm, 0)} mm${stirrup.legs != null ? ` · ${fmt(stirrup.legs, 0)} kaki` : ''}`;
   }
   return 'TIDAK RELEVAN';
@@ -1841,7 +1806,7 @@ function formatStirrup(item) {
 
 function coverLabel(item) {
   const cover = item?.reinforcement?.cover_m;
-  return cover != null ? `${fmt(cover * 1000, 0)} mm` : 'DATA BELUM TERSEDIA';
+  return cover != null ? `${fmt(cover * 1000, 0)} mm` : 'BELUM ADA NILAI';
 }
 
 function buildConsistency(model, index, state) {
@@ -1983,20 +1948,28 @@ function drawFootingSymbol(ctx, x, y, size) {
   ctx.line(x + size / 2, y - size / 2, x - size / 2, y + size / 2, { width: 0.35, gray: 0.15 });
 }
 
-function drawFoundationPlan(ctx, frame, model) {
+function drawFoundationPlan(ctx, frame, model, part = 'foundation') {
   const { project, meta, architecture } = model;
   const width = meta.footprint?.width || 10;
   const depth = meta.footprint?.depth || 8;
   const structure = architecture.structure;
-  const title = 'RENCANA PONDASI & SLOOF';
+  const isSloof = part === 'sloof';
+  const title = isSloof ? 'RENCANA SLOOF' : 'RENCANA PONDASI';
   const state = recordState(model);
   const bridge = state.bridge;
   const index = buildDrawingIndex(bridge);
   const axes = gridAxes(model);
+  const usablePartCount = isSloof
+    ? (bridge?.elements?.sloof || []).filter(elementUsable).length
+    : (bridge?.elements?.foundations || []).filter(elementUsable).length;
   const subtitle = bridge
-    ? `Berbasis desain · ${bridge.counts.calculated}/${bridge.counts.total} elemen terhitung · revisi ${state.record.revision ?? '—'}`
-    : (state.state === 'stale' ? 'Record stale — tidak diterapkan · skematik' : 'Pondasi & sloof skematik · belum dihitung');
-  const foundationEntries = bridge?.elements?.foundations || [];
+    ? (state.record.stale
+      ? `Record stale — skematik · revisi ${state.record.revision ?? '—'}`
+      : (usablePartCount > 0
+        ? `Dimensi & tulangan dari hasil desain · revisi ${state.record.revision ?? '—'}`
+        : `BELUM ADA NILAI — belum ada ${isSloof ? 'sloof' : 'pondasi'} terhitung · revisi ${state.record.revision ?? '—'}`))
+    : (state.state === 'stale' ? 'Record stale — tidak diterapkan · skematik' : 'Skematik · dimensi belum dihitung');
+  const foundationEntries = isSloof ? [] : (bridge?.elements?.foundations || []);
   const maxHalfM = Math.max(0.75, ...foundationEntries.filter(elementUsable).map((entry) => Math.max(
     Number(entry.section_m?.width_m) || 0,
     Number(entry.section_m?.length_m) || 0,
@@ -2016,89 +1989,95 @@ function drawFoundationPlan(ctx, frame, model) {
   const oy = bounds.y1 + (bounds.y2 - bounds.y1 - planD) / 2;
 
   drawSheet(ctx, { ...frame, title, subtitle, scale: `1 : ${scale}` });
-  drawAreaHeading(
-    ctx,
-    title,
-    `${project?.name || ''} · grid ${axes.x.length} × ${axes.y.length} · ${bridge ? 'dimensi & tulangan dari Engineering Record' : 'dimensi penampang belum tervalidasi'}`,
-  );
+  drawAreaHeading(ctx, title, `${project?.name || ''} · grid ${axes.x.length} × ${axes.y.length}`);
 
-  // Tapak & garis dinding.
   ctx.rect(ox, oy, planW, planD, { fill: 0.998, stroke: 0.15, width: 0.5, dash: [4, 2] });
-  drawStructuralGrid(ctx, model, ox, oy, pt, width, depth, 'foundation', over);
+  drawStructuralGrid(ctx, model, ox, oy, pt, width, depth, isSloof ? 'sloof' : 'foundation', over);
 
-  // Sloof sepanjang grid (geometri dari model bangunan; penampang hanya dari record).
-  const sloofCalculated = index.groups.sloof.filter((row) => row.calculated);
-  if (structure) {
-    structure.sloof.forEach((beam) => {
-      const styling = sloofCalculated.length
-        ? { width: 1.5, gray: 0.16 }
-        : { width: 0.9, gray: 0.45, dash: [4, 2.5] };
-      if (beam.orient === 'h') {
-        ctx.line(ox + beam.a * pt, oy + beam.coord * pt, ox + beam.b * pt, oy + beam.coord * pt, styling);
-      } else {
-        ctx.line(ox + beam.coord * pt, oy + beam.a * pt, ox + beam.coord * pt, oy + beam.b * pt, styling);
+  if (isSloof) {
+    // Sloof digambar pada garis grid; penampang dan mark hanya dari record calculated.
+    const sloofItems = (bridge?.elements?.sloof || []).filter(elementUsable);
+    const sloofRows = index.groups.sloof || [];
+    const hasSloof = sloofItems.length > 0;
+    if (structure) {
+      structure.sloof.forEach((beam) => {
+        const styling = hasSloof
+          ? { width: 1.8, gray: 0.14 }
+          : { width: 0.9, gray: 0.45, dash: [4, 2.5] };
+        if (beam.orient === 'h') {
+          ctx.line(ox + beam.a * pt, oy + beam.coord * pt, ox + beam.b * pt, oy + beam.coord * pt, styling);
+        } else {
+          ctx.line(ox + beam.coord * pt, oy + beam.a * pt, ox + beam.coord * pt, oy + beam.b * pt, styling);
+        }
+      });
+      // Pertegas titik kolom sebagai tumpuan sloof.
+      structure.columns?.forEach((col) => {
+        const x = ox + col.x * pt;
+        const y = oy + col.y * pt;
+        ctx.rect(x - 1.8, y - 1.8, 3.6, 3.6, { fill: 0.2, stroke: null });
+      });
+      const byLongest = (orient) => structure.sloof
+        .filter((beam) => beam.orient === orient)
+        .sort((a, b) => Math.abs(b.b - b.a) - Math.abs(a.b - a.a) || a.coord - b.coord)[0];
+      const firstH = byLongest('h');
+      const firstV = byLongest('v');
+      const markLabels = hasSloof
+        ? sloofRows.filter((row) => row.calculated).map((row) => row.mark)
+        : [(sloofRows.find((row) => !row.calculated)?.mark) || 'SL-01'];
+      const label = hasSloof ? markLabels[0] : `${markLabels[0]} · BELUM ADA DATA`;
+      if (firstH) {
+        labelWithClearBg(ctx, label, ox + ((firstH.a + firstH.b) / 2) * pt, oy + firstH.coord * pt - 4, {
+          size: 4.2, align: 'center', gray: hasSloof ? 0.12 : 0.35,
+        });
       }
-    });
-    if (sloofCalculated.length) {
-      const first = structure.sloof.find((beam) => beam.orient === 'h') || structure.sloof[0];
-      if (first) {
-        const lx = first.orient === 'h'
-          ? ox + ((first.a + first.b) / 2) * pt
-          : ox + first.coord * pt + 4;
-        const ly = first.orient === 'h'
-          ? oy + first.coord * pt - 3.5
-          : oy + ((first.a + first.b) / 2) * pt;
-        ctx.text(`SLOOF ${sloofCalculated[0].mark}`, lx, ly, { size: 4.4, font: 'bold', align: 'center', gray: 0.15 });
+      if (firstV) {
+        labelWithClearBg(ctx, label, ox + firstV.coord * pt + 4, oy + ((firstV.a + firstV.b) / 2) * pt, {
+          size: 4.2, align: 'left', gray: hasSloof ? 0.12 : 0.35,
+        });
       }
+    }
+  } else {
+    // Pondasi: penampang aktual per titik grid bila record calculated tersedia.
+    const footingByGrid = new Map(foundationEntries.map((entry) => [`${entry.grid_x}|${entry.grid_y}`, entry]));
+    const drawnFootings = new Set();
+    if (bridge && foundationEntries.length && structure) {
+      structure.footings.forEach((footing, idx) => {
+        const gx = axes.x.find((axis) => Math.abs(axis.coord - footing.x) < 0.06);
+        const gy = axes.y.find((axis) => Math.abs(axis.coord - footing.y) < 0.06);
+        const entry = (gx && gy ? footingByGrid.get(`${gx.label}|${gy.label}`) : null) || foundationEntries[idx];
+        if (!entry) return;
+        drawnFootings.add(entry.element_id);
+        const x = ox + footing.x * pt;
+        const y = oy + footing.y * pt;
+        const mark = markFor(index, entry.element_id);
+        if (elementUsable(entry)) {
+          const w = Math.max(9, entry.section_m.width_m * pt);
+          const l = Math.max(9, entry.section_m.length_m * pt);
+          ctx.rect(x - w / 2, y - l / 2, w, l, { fill: 0.94, stroke: 0.08, width: 0.55 });
+          ctx.hatchRect(x - w / 2, y - l / 2, w, l, { spacing: 3.6, gray: 0.42, width: 0.16, slope: 1 });
+          ctx.rect(x - 2.2, y - 2.2, 4.4, 4.4, { fill: 0.18, stroke: 0.05, width: 0.35 });
+          labelWithClearBg(ctx, mark, x, y - 0.7, { size: 4.2, font: 'bold', align: 'center', gray: 0.1 });
+        } else {
+          const s = 11;
+          ctx.rect(x - s / 2, y - s / 2, s, s, { fill: 0.992, stroke: 0.42, width: 0.5, dash: [2.4, 1.6] });
+          ctx.line(x - s / 2, y - s / 2, x + s / 2, y + s / 2, { width: 0.25, gray: 0.5, dash: [1.8, 1.4] });
+          ctx.text(mark, x, y + s / 2 + 6.5, { size: 3.9, font: 'bold', align: 'center', gray: 0.3 });
+        }
+      });
+      foundationEntries.filter((entry) => !drawnFootings.has(entry.element_id)).slice(0, 6).forEach((entry) => {
+        ctx.text(`${markFor(index, entry.element_id)} ${entry.element_id}: ${sectionSizeLabel(entry)}`, ox, oy - 12, { size: 4.4, gray: 0.3 });
+      });
+    } else if (structure) {
+      structure.footings.forEach((footing) => {
+        const x = ox + footing.x * pt;
+        const y = oy + footing.y * pt;
+        const size = Math.max(8, Math.min(15, 0.75 * pt));
+        drawFootingSymbol(ctx, x, y, size);
+        if (size >= 10) ctx.text(footing.tag, x, y + size / 2 + 6, { size: 4.6, align: 'center', gray: 0.35 });
+      });
     }
   }
 
-  // Pondasi: bila bridge tersedia, gambar penampang aktual per titik grid.
-  const footingByGrid = new Map(foundationEntries.map((entry) => [`${entry.grid_x}|${entry.grid_y}`, entry]));
-  const drawnFootings = new Set();
-  if (bridge && foundationEntries.length && structure) {
-    structure.footings.forEach((footing, idx) => {
-      const gx = axes.x.find((axis) => Math.abs(axis.coord - footing.x) < 0.06);
-      const gy = axes.y.find((axis) => Math.abs(axis.coord - footing.y) < 0.06);
-      const entry = (gx && gy ? footingByGrid.get(`${gx.label}|${gy.label}`) : null) || foundationEntries[idx];
-      if (!entry) return;
-      drawnFootings.add(entry.element_id);
-      const x = ox + footing.x * pt;
-      const y = oy + footing.y * pt;
-      const mark = markFor(index, entry.element_id);
-      if (elementUsable(entry)) {
-        const w = Math.max(9, entry.section_m.width_m * pt);
-        const l = Math.max(9, entry.section_m.length_m * pt);
-        ctx.rect(x - w / 2, y - l / 2, w, l, { fill: 0.94, stroke: 0.08, width: 0.55 });
-        ctx.hatchRect(x - w / 2, y - l / 2, w, l, { spacing: 3.6, gray: 0.42, width: 0.16, slope: 1 });
-        // Kolom di atas pondasi (penanda posisi, bukan dimensi kolom).
-        ctx.rect(x - 2.2, y - 2.2, 4.4, 4.4, { fill: 0.18, stroke: 0.05, width: 0.35 });
-        const label = `${mark} · ${fmt(entry.section_m.width_m * 1000, 0)}×${fmt(entry.section_m.length_m * 1000, 0)}`;
-        const tw = measureTextWidth(label, 3.9, 'bold');
-        ctx.rect(x - tw / 2 - 1.2, y - 5.2, tw + 2.4, 6, { fill: 1, stroke: null });
-        ctx.text(label, x, y - 0.7, { size: 3.9, font: 'bold', align: 'center', gray: 0.1 });
-      } else {
-        const s = 11;
-        ctx.rect(x - s / 2, y - s / 2, s, s, { fill: 0.992, stroke: 0.42, width: 0.5, dash: [2.4, 1.6] });
-        ctx.line(x - s / 2, y - s / 2, x + s / 2, y + s / 2, { width: 0.25, gray: 0.5, dash: [1.8, 1.4] });
-        ctx.text(mark, x, y + s / 2 + 6.5, { size: 3.9, font: 'bold', align: 'center', gray: 0.3 });
-      }
-    });
-    // Elemen pondasi yang tidak memiliki posisi grid arsitektur (mis. model eksplisit).
-    foundationEntries.filter((entry) => !drawnFootings.has(entry.element_id)).slice(0, 6).forEach((entry) => {
-      ctx.text(`${markFor(index, entry.element_id)} ${entry.element_id}: ${sectionSizeLabel(entry)}`, ox, oy - 12, { size: 4.4, gray: 0.3 });
-    });
-  } else if (structure) {
-    structure.footings.forEach((footing) => {
-      const x = ox + footing.x * pt;
-      const y = oy + footing.y * pt;
-      const size = Math.max(8, Math.min(15, 0.75 * pt));
-      drawFootingSymbol(ctx, x, y, size);
-      if (size >= 10) ctx.text(footing.tag, x, y + size / 2 + 6, { size: 4.6, align: 'center', gray: 0.35 });
-    });
-  }
-
-  // Dimensi grid.
   const gridX = axes.x;
   const gridY = axes.y;
   for (let i = 1; i < gridX.length; i += 1) {
@@ -2114,39 +2093,21 @@ function drawFoundationPlan(ctx, frame, model) {
   }
   drawDimensionVertical(ctx, ox - over - 27, oy, oy + planD, `${fmt(depth, 2)} m`, { size: 6 });
 
-  // Keterangan + status kejujuran engineering.
-  const noteX = DRAW.x + 260;
-  ctx.rect(noteX, 440, 356, 62, { fill: 0.992, stroke: 0.35, width: 0.4 });
-  ctx.text('CATATAN PONDASI & SLOOF', noteX + 7, 450, { size: 6.2, font: 'bold' });
-  const elevation = bridge?.levels?.[0]?.elevation_m;
-  const elevLabel = elevation != null ? `${elevation >= 0 ? '+' : ''}${fmt(elevation, 2)}` : '±0.00';
-  let noteText;
-  if (bridge) {
-    const incomplete = index.groups.foundations.filter((row) => !row.calculated).reduce((sum, row) => sum + row.count, 0);
-    const sloofText = index.groups.sloof.some((row) => row.calculated)
-      ? `Sloof terhitung: ${index.groups.sloof.filter((row) => row.calculated).map((row) => `${row.mark} (${sectionSizeLabel(index.elementGroups.get(row.tags[0])?.group ? bridge.elements.sloof.find((item) => item.element_id === row.tags[0]) : null)})`).join(', ')}.`
-      : 'Belum ada elemen rc_sloof terhitung pada record — penampang sloof ditandai DATA BELUM TERSEDIA.';
-    noteText = `Revisi ${state.record.revision ?? '—'} diterapkan: ${bridge.counts.calculated}/${bridge.counts.total} elemen terhitung, pondasi belum lengkap ${incomplete}. `
-      + `Elevasi pondasi ${elevLabel} m (Level L1). ${sloofText} Tulangan/penyaluran mengikuti detail pembesian; kait & panjang penyaluran belum dihitung desain.`;
-  } else {
-    noteText = `Pondasi telapak dan sloof digambar pada grid struktur (${structure?.summary?.footings ?? 0} titik). `
-      + (state.state === 'stale'
-        ? `Record engineering revisi ${state.record.revision ?? '—'} stale terhadap denah saat ini sehingga tidak diterapkan; jalankan ulang pipeline. `
-        : 'Dimensi, kedalaman, tulangan, dan daya dukung belum dihitung — wajib divalidasi engineer sebelum dipakai. ')
-      + 'Data tanah/penyelidikan geoteknik tidak tersedia di proyek.';
-  }
-  ctx.paragraph(noteText, noteX + 7, 459, 342, { size: 4.75, lineHeight: 6.0, gray: 0.22, maxLines: 6 });
-  drawScaleBar(ctx, DRAW.x + 8, 512, scale);
-  drawNorthArrow(ctx, DRAW.x + DRAW.w - 20, 492, 10);
+  drawScaleBar(ctx, DRAW.x + 8, 520, scale);
+  drawNorthArrow(ctx, DRAW.x + DRAW.w - 20, 496, 10);
   drawBottomTitle(ctx, title, scale);
 }
 
-function drawFloorStructure(ctx, frame, model, floor) {
+function drawFloorStructure(ctx, frame, model, floor, part = 'all') {
   const { project, meta, architecture } = model;
   const width = meta.footprint?.width || floor.width_m || 10;
   const depth = meta.footprint?.depth || floor.depth_m || 8;
   const structure = architecture.structure;
-  const title = `RENCANA STRUKTUR LANTAI ${floor.floor_index}`;
+  const showColumns = part === 'all' || part === 'columns';
+  const showBeams = part === 'all' || part === 'beams';
+  const showSlabs = part === 'all' || part === 'slabs';
+  const partTitle = part === 'columns' ? 'KOLOM' : part === 'beams' ? 'BALOK' : part === 'slabs' ? 'PELAT' : 'STRUKTUR';
+  const title = `RENCANA ${partTitle} LANTAI ${floor.floor_index}`;
   const state = recordState(model);
   const bridge = state.bridge;
   const index = buildDrawingIndex(bridge);
@@ -2169,24 +2130,27 @@ function drawFloorStructure(ctx, frame, model, floor) {
   const slab = bridge
     ? (bridge.elements.slabs || []).find((item) => item.floor_index === floor.floor_index) || null
     : null;
+  const partCount = part === 'columns' ? `${columns.length} kolom`
+    : (part === 'beams' ? `${beams.length} balok` : (part === 'slabs' ? (slab ? '1 pelat' : '0 pelat') : `${columns.length} kolom, ${beams.length} balok`));
   const subtitle = bridge
-    ? `Berbasis desain · ${columns.length} kolom, ${beams.length} balok segmen · revisi ${state.record.revision ?? '—'}`
-    : (state.state === 'stale' ? 'Record stale — tidak diterapkan · skematik' : 'Kolom, balok, pelat skematik · belum dihitung');
+    ? `${partCount} · revisi ${state.record.revision ?? '—'} · dimensi dari hasil desain`
+    : (state.state === 'stale' ? 'Record stale — tidak diterapkan · skematik' : 'Skematik · belum dihitung');
   drawSheet(ctx, { ...frame, title, subtitle, scale: `1 : ${scale}` });
   drawAreaHeading(
     ctx,
     title,
-    `${project?.name || ''} · luas pelat ${fmt(width * depth, 2)} m² · ${bridge ? 'penampang dari Engineering Record' : 'tebal & tulangan belum dihitung'}`,
+    `${project?.name || ''} · ${bridge ? 'dimensi penampang dari record perhitungan' : 'tebal, dimensi & tulangan belum dihitung'}`,
   );
 
   ctx.rect(ox, oy, planW, planD, { fill: 0.998, stroke: 0.15, width: 0.55 });
-  // Panel pelat (di antara balok).
-  ctx.hatchRect(ox + 1, oy + 1, planW - 2, planD - 2, { spacing: 8, gray: 0.84, width: 0.16, slope: 1 });
+  if (showSlabs) {
+    ctx.hatchRect(ox + 1, oy + 1, planW - 2, planD - 2, { spacing: 8, gray: 0.84, width: 0.16, slope: 1 });
+  }
   drawStructuralGrid(ctx, model, ox, oy, pt, width, depth, 'structure');
-  if (bridge) {
+
+  if (bridge && showSlabs) {
     const slabMark = slab ? markFor(index, slab.element_id) : null;
     const slabUsable = elementUsable(slab);
-    // Letakkan label pelat di tengah bay terbesar agar tidak menimpa balok.
     const xs = [...new Set(axes.x.map((axis) => axis.coord))].sort((a, b) => a - b);
     const ys = [...new Set(axes.y.map((axis) => axis.coord))].sort((a, b) => a - b);
     let bay = { x: ox + planW / 2, y: oy + planD / 2 };
@@ -2206,8 +2170,8 @@ function drawFloorStructure(ctx, frame, model, floor) {
     const label = slab
       ? (slabUsable
         ? `PELAT ${slabMark} · ${sectionSizeLabel(slab)}`
-        : `PELAT ${slabMark} · DATA BELUM TERSEDIA`)
-      : 'PELAT · DATA BELUM TERSEDIA';
+        : `PELAT ${slabMark} · BELUM ADA NILAI`)
+      : 'PELAT · BELUM ADA NILAI';
     const size = 4.2;
     const tw = measureTextWidth(label, size, 'bold');
     ctx.rect(bay.x - tw / 2 - 3, bay.y - 4.5, tw + 6, 8.5, { fill: 1, stroke: 0.35, width: 0.3 });
@@ -2215,94 +2179,73 @@ function drawFloorStructure(ctx, frame, model, floor) {
   }
 
   if (bridge) {
-    // Balok: geometri dari grid arsitektur, identitas & penampang dari record.
-    beams.forEach((beam) => {
-      const mark = markFor(index, beam.element_id);
-      const usable = elementUsable(beam);
-      const gridA = beam.orient === 'x' ? beam.grid_a : beam.grid_a;
-      const gridB = beam.orient === 'x' ? beam.grid_b : beam.grid_b;
-      const fixed = beam.fixed_grid;
-      const a = axisCoord(axes, beam.orient === 'x' ? 'x' : 'y', gridA);
-      const b = axisCoord(axes, beam.orient === 'x' ? 'x' : 'y', gridB);
-      const f = axisCoord(axes, beam.orient === 'x' ? 'y' : 'x', fixed);
-      if (a == null || b == null || f == null) return;
-      const x1 = beam.orient === 'x' ? ox + a * pt : ox + f * pt;
-      const y1 = beam.orient === 'x' ? oy + f * pt : oy + a * pt;
-      const x2 = beam.orient === 'x' ? ox + b * pt : ox + f * pt;
-      const y2 = beam.orient === 'x' ? oy + f * pt : oy + b * pt;
-      const widthPx = usable ? Math.max(1.4, beam.section_m.b_m * pt) : 0.9;
-      ctx.line(x1, y1, x2, y2, usable
-        ? { width: widthPx, gray: 0.14 }
-        : { width: widthPx, gray: 0.45, dash: [4, 2.5] });
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2;
-      const label = usable ? `${mark} ${fmt(beam.section_m.b_m * 1000, 0)}×${fmt(beam.section_m.h_m * 1000, 0)}` : `${mark} BLM`;
-      if (beam.orient === 'x') {
-        labelWithClearBg(ctx, label, mx, my - 4.8, {
-          size: 3.7, align: 'center', gray: usable ? 0.15 : 0.35,
-        });
-      } else {
-        labelWithClearBg(ctx, label, mx + 5, my, {
-          size: 3.7, align: 'left', gray: usable ? 0.15 : 0.35,
-        });
-      }
-    });
-    columns.forEach((col) => {
-      const xCoord = axisCoord(axes, 'x', col.grid_x);
-      const yCoord = axisCoord(axes, 'y', col.grid_y);
-      if (xCoord == null || yCoord == null) return;
-      const x = ox + xCoord * pt;
-      const y = oy + yCoord * pt;
-      const usable = elementUsable(col);
-      const bPx = usable ? Math.max(4, col.section_m.b_m * pt) : 4.5;
-      const hPx = usable ? Math.max(4, col.section_m.h_m * pt) : 4.5;
-      if (usable) {
-        ctx.rect(x - bPx / 2, y - hPx / 2, bPx, hPx, { fill: 0.16, stroke: 0.05, width: 0.4 });
-      } else {
-        ctx.rect(x - bPx / 2, y - hPx / 2, bPx, hPx, { fill: 1, stroke: 0.4, width: 0.45, dash: [1.8, 1.3] });
-      }
-      const mark = markFor(index, col.element_id);
-      labelWithClearBg(ctx, mark, x - bPx / 2 - 1.5, y - hPx / 2 - 1.5, {
-        size: 3.8, align: 'right', gray: usable ? 0.2 : 0.4,
+    if (showBeams) {
+      beams.forEach((beam) => {
+        const mark = markFor(index, beam.element_id);
+        const usable = elementUsable(beam);
+        const a = axisCoord(axes, beam.orient === 'x' ? 'x' : 'y', beam.grid_a);
+        const b = axisCoord(axes, beam.orient === 'x' ? 'x' : 'y', beam.grid_b);
+        const f = axisCoord(axes, beam.orient === 'x' ? 'y' : 'x', beam.fixed_grid);
+        if (a == null || b == null || f == null) return;
+        const x1 = beam.orient === 'x' ? ox + a * pt : ox + f * pt;
+        const y1 = beam.orient === 'x' ? oy + f * pt : oy + a * pt;
+        const x2 = beam.orient === 'x' ? ox + b * pt : ox + f * pt;
+        const y2 = beam.orient === 'x' ? oy + f * pt : oy + b * pt;
+        const widthPx = usable ? Math.max(1.4, beam.section_m.b_m * pt) : 0.9;
+        ctx.line(x1, y1, x2, y2, usable
+          ? { width: widthPx, gray: 0.14 }
+          : { width: widthPx, gray: 0.45, dash: [4, 2.5] });
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        const label = usable ? mark : `${mark} BLM`;
+        if (beam.orient === 'x') {
+          labelWithClearBg(ctx, label, mx, my - 4.8, { size: 3.9, align: 'center', gray: usable ? 0.15 : 0.35 });
+        } else {
+          labelWithClearBg(ctx, label, mx + 5, my, { size: 3.9, align: 'left', gray: usable ? 0.15 : 0.35 });
+        }
       });
-    });
-    // Ringkasan tipe pada lantai ini (mencegah label penuh pada denah).
-    const legendRows = [];
-    const localByKind = {
-      columns,
-      beams,
-      slabs: slab ? [slab] : [],
-    };
-    for (const kind of ['columns', 'beams', 'slabs']) {
-      for (const row of index.groups[kind]) {
-        const local = localByKind[kind].filter((item) => row.tags.includes(item.element_id));
-        if (!local.length) continue;
-        const rep = local[0];
-        legendRows.push(`${row.mark}: ${sectionSizeLabel(rep)}${row.calculated ? '' : ' (belum)'} ×${local.length}`);
-      }
     }
-    const rowY = 420;
-    ctx.rect(DRAW.x + 8, rowY, 356, 34, { fill: 0.992, stroke: 0.35, width: 0.4 });
-    ctx.text('TIPE ELEMEN LANTAI (lihat jadwal & detail)', DRAW.x + 14, rowY + 10, { size: 5.6, font: 'bold' });
-    ctx.paragraph(legendRows.length ? legendRows.join(' · ') : 'Tidak ada elemen struktur calculated pada lantai ini.', DRAW.x + 14, rowY + 19, 344, {
-      size: 4.6, lineHeight: 5.9, gray: 0.22, maxLines: 2,
-    });
+    if (showColumns) {
+      columns.forEach((col) => {
+        const xCoord = axisCoord(axes, 'x', col.grid_x);
+        const yCoord = axisCoord(axes, 'y', col.grid_y);
+        if (xCoord == null || yCoord == null) return;
+        const x = ox + xCoord * pt;
+        const y = oy + yCoord * pt;
+        const usable = elementUsable(col);
+        const bPx = usable ? Math.max(4, col.section_m.b_m * pt) : 4.5;
+        const hPx = usable ? Math.max(4, col.section_m.h_m * pt) : 4.5;
+        if (usable) {
+          ctx.rect(x - bPx / 2, y - hPx / 2, bPx, hPx, { fill: 0.16, stroke: 0.05, width: 0.4 });
+        } else {
+          ctx.rect(x - bPx / 2, y - hPx / 2, bPx, hPx, { fill: 1, stroke: 0.4, width: 0.45, dash: [1.8, 1.3] });
+        }
+        const mark = markFor(index, col.element_id);
+        labelWithClearBg(ctx, mark, x - bPx / 2 - 1.5, y - hPx / 2 - 1.5, {
+          size: 3.8, align: 'right', gray: usable ? 0.2 : 0.4,
+        });
+      });
+    }
   } else if (structure) {
-    structure.beams.forEach((beam) => {
-      if (beam.orient === 'h') {
-        ctx.line(ox + beam.a * pt, oy + beam.coord * pt, ox + beam.b * pt, oy + beam.coord * pt, { width: 1.0, gray: 0.12 });
-        ctx.text(beam.tag, ox + ((beam.a + beam.b) / 2) * pt, oy + beam.coord * pt - 3, { size: 4.5, align: 'center', gray: 0.35 });
-      } else {
-        ctx.line(ox + beam.coord * pt, oy + beam.a * pt, ox + beam.coord * pt, oy + beam.b * pt, { width: 1.0, gray: 0.12 });
-        ctx.text(beam.tag, ox + beam.coord * pt + 5, oy + ((beam.a + beam.b) / 2) * pt, { size: 4.5, align: 'center', gray: 0.35 });
-      }
-    });
-    structure.columns.forEach((col) => {
-      const x = ox + col.x * pt;
-      const y = oy + col.y * pt;
-      const s = Math.max(4, Math.min(8, 0.24 * pt));
-      ctx.rect(x - s / 2, y - s / 2, s, s, { fill: 0.3, stroke: 0.05, width: 0.4 });
-    });
+    if (showBeams) {
+      structure.beams.forEach((beam) => {
+        if (beam.orient === 'h') {
+          ctx.line(ox + beam.a * pt, oy + beam.coord * pt, ox + beam.b * pt, oy + beam.coord * pt, { width: 1.0, gray: 0.12 });
+          ctx.text(beam.tag, ox + ((beam.a + beam.b) / 2) * pt, oy + beam.coord * pt - 3, { size: 4.5, align: 'center', gray: 0.35 });
+        } else {
+          ctx.line(ox + beam.coord * pt, oy + beam.a * pt, ox + beam.coord * pt, oy + beam.b * pt, { width: 1.0, gray: 0.12 });
+          ctx.text(beam.tag, ox + beam.coord * pt + 5, oy + ((beam.a + beam.b) / 2) * pt, { size: 4.5, align: 'center', gray: 0.35 });
+        }
+      });
+    }
+    if (showColumns) {
+      structure.columns.forEach((col) => {
+        const x = ox + col.x * pt;
+        const y = oy + col.y * pt;
+        const s = Math.max(4, Math.min(8, 0.24 * pt));
+        ctx.rect(x - s / 2, y - s / 2, s, s, { fill: 0.3, stroke: 0.05, width: 0.4 });
+      });
+    }
   }
   const gridX = axes.x;
   const gridY = axes.y;
@@ -2319,34 +2262,8 @@ function drawFloorStructure(ctx, frame, model, floor) {
   }
   drawDimensionVertical(ctx, ox - 54, oy, oy + planD, `${fmt(depth, 2)} m`, { size: 6 });
 
-  if (bridge) {
-    const level = (bridge.levels || []).find((item) => item.floor_index === floor.floor_index);
-    const elevation = level?.elevation_m;
-    const topElevation = level?.top_elevation_m;
-    const elevText = elevation != null
-      ? `ELEVASI LANTAI ${elevation >= 0 ? '+' : ''}${fmt(elevation, 2)} m${topElevation != null ? ` · ATAS ${topElevation >= 0 ? '+' : ''}${fmt(topElevation, 2)} m` : ''}`
-      : 'ELEVASI TIDAK TERCATAT';
-    ctx.rect(DRAW.x + 8, 460, 460, 44, { fill: 0.992, stroke: 0.35, width: 0.4 });
-    ctx.text('CATATAN STRUKTUR', DRAW.x + 14, 470, { size: 5.8, font: 'bold' });
-    const incompleteHere = [...columns, ...beams, ...(slab ? [slab] : [])].filter((item) => !item.calculated).length;
-    const completeness = incompleteHere
-      ? `${incompleteHere} elemen di lantai ini belum lengkap`
-      : 'semua elemen lantai ini lengkap';
-    const text = `${elevText}. Record revisi ${state.record.revision ?? '—'} diterapkan (${bridge.counts.calculated}/${bridge.counts.total} terhitung); ${completeness}. `
-      + 'Penampang/tulangan hanya digambar untuk elemen terhitung; lihat Detail Pembesian dan Jadwal Struktur. Bukan DED tervalidasi.';
-    ctx.paragraph(text, DRAW.x + 14, 478, 446, { size: 4.65, lineHeight: 5.9, gray: 0.2, maxLines: 4 });
-    ctx.text('TANPA SKALA pada label tipe; denah mengikuti skala kop.', DRAW.x + 14, 500, { size: 4.2, gray: 0.4 });
-  } else {
-    ctx.rect(DRAW.x + 260, 452, 356, 58, { fill: 0.992, stroke: 0.35, width: 0.4 });
-    ctx.text('CATATAN STRUKTUR', DRAW.x + 267, 463, { size: 6.4, font: 'bold' });
-    const text = state.state === 'stale'
-      ? `Record engineering revisi ${state.record.revision ?? '—'} stale terhadap denah saat ini sehingga tidak diterapkan. Jalankan ulang pipeline untuk memperbarui dimensi/tulangan. Denah di atas tetap skematik (${structure?.summary?.columns ?? 0} kolom K1, ${structure?.summary?.beams ?? 0} segmen balok B1).`
-      : `Grid ${gridX.length} × ${gridY.length} dengan ${structure?.summary?.columns ?? 0} kolom K1 dan ${structure?.summary?.beams ?? 0} segmen balok B1. `
-        + 'Label K1/B1/S1 hanya penanda skematik; dimensi penampang, jumlah tulangan, dan tebal pelat BELUM dihitung. Perlu analisis struktur oleh engineer.';
-    ctx.paragraph(text, DRAW.x + 267, 472, 342, { size: 4.9, lineHeight: 6.3, gray: 0.25, maxLines: 6 });
-  }
-  drawScaleBar(ctx, DRAW.x + 8, 512, scale);
-  drawNorthArrow(ctx, DRAW.x + DRAW.w - 20, 492, 10);
+  drawScaleBar(ctx, DRAW.x + 8, 520, scale);
+  drawNorthArrow(ctx, DRAW.x + DRAW.w - 20, 496, 10);
   drawBottomTitle(ctx, title, scale);
 }
 
@@ -2459,16 +2376,6 @@ function drawRoofFramePlan(ctx, frame, model) {
   }
   drawDimensionVertical(ctx, ox - 54, oy, oy + planD, `${fmt(depth, 2)} m`, { size: 6 });
 
-  ctx.rect(DRAW.x + 200, 446, 416, 62, { fill: 0.992, stroke: 0.35, width: 0.4 });
-  ctx.text('CATATAN RANGKA ATAP', DRAW.x + 207, 457, { size: 6.2, font: 'bold' });
-  const beamNote = bridge && roofBeams.length
-    ? `Balok level atap (LR) dari Engineering Record: ${roofBeams.filter(elementUsable).length}/${roofBeams.length} calculated (mark pada denah). `
-    : 'Balok level atap belum tersedia pada record engineering. ';
-  ctx.paragraph(
-    `${beamNote}Garis kuda-kuda dan bracing tetap skematik (${trussCount + 1} garis kuda-kuda). `
-    + 'Jenis rangka (kayu/baja), dimensi profil, jarak kuda-kuda, sambungan, dan penutup atap BELUM dihitung — wajib divalidasi engineer/arsitek.',
-    DRAW.x + 207, 466, 402, { size: 4.9, lineHeight: 6.3, gray: 0.25, maxLines: 6 },
-  );
   drawScaleBar(ctx, DRAW.x + 8, 514, scale);
   drawNorthArrow(ctx, DRAW.x + DRAW.w - 20, 492, 10);
   drawBottomTitle(ctx, title, scale);
@@ -2621,7 +2528,7 @@ function componentStatusLine(bridge, kind) {
   if (!list.length) return { status: 'BELUM ADA DATA', note: `belum ada elemen ${KIND_LABEL[kind].toLowerCase()} pada record` };
   return {
     status: calculated === list.length ? `${calculated}/${list.length} CALCULATED` : `${calculated}/${list.length} CALCULATED`,
-    note: calculated === list.length ? 'dimensi & tulangan tersedia di detail' : `${list.length - calculated} elemen DATA BELUM TERSEDIA`,
+    note: calculated === list.length ? 'dimensi & tulangan tersedia di detail' : `${list.length - calculated} elemen BELUM ADA NILAI`,
   };
 }
 
@@ -2629,7 +2536,7 @@ function drawDetailSheet(ctx, frame, model) {
   const state = recordState(model);
   const bridge = state.bridge;
   const index = buildDrawingIndex(bridge);
-  const title = bridge ? 'DETAIL KONSTRUKSI BERBASIS DESAIN' : 'DETAIL KONSTRUKSI SKEMATIK';
+  const title = bridge ? 'DETAIL KONSTRUKSI' : 'DETAIL KONSTRUKSI SKEMATIK';
   const subtitle = bridge
     ? `Record revisi ${state.record.revision ?? '—'} · detail tipikal tidak berskala`
     : (state.state === 'stale'
@@ -2638,9 +2545,9 @@ function drawDetailSheet(ctx, frame, model) {
   drawSheet(ctx, { ...frame, title, subtitle, scale: '—' });
   drawAreaHeading(ctx, title, `${model.project?.name || ''} · ${bridge ? 'nilai dari Engineering Record; detail tipikal tidak berskala' : 'hanya kerangka gambar; bukan detail pelaksanaan'}`);
   const panels = [
-    { x: 38, y: 82, w: 188, h: 196, title: bridge ? 'D-06 — PONDASI–SLOOF–KOLOM' : 'DETAIL 1 — PONDASI TELAPAK & SLOOF' },
-    { x: 234, y: 82, w: 188, h: 196, title: bridge ? 'D-07 — KOLOM–BALOK–PELAT' : 'DETAIL 2 — KOLOM, BALOK & PELAT' },
-    { x: 430, y: 82, w: 200, h: 196, title: bridge ? 'D-08 — RANGKA ATAP' : 'DETAIL 3 — SAMBUNGAN RANGKA ATAP' },
+    { x: 38, y: 82, w: 188, h: 430, title: bridge ? 'D-06 — PONDASI–SLOOF–KOLOM' : 'DETAIL 1 — PONDASI TELAPAK & SLOOF' },
+    { x: 234, y: 82, w: 188, h: 430, title: bridge ? 'D-07 — KOLOM–BALOK–PELAT' : 'DETAIL 2 — KOLOM, BALOK & PELAT' },
+    { x: 430, y: 82, w: 200, h: 430, title: bridge ? 'D-08 — RANGKA ATAP' : 'DETAIL 3 — SAMBUNGAN RANGKA ATAP' },
   ];
   panels.forEach((panel) => {
     ctx.rect(panel.x, panel.y, panel.w, panel.h, { fill: 0.996, stroke: 0.2, width: 0.55 });
@@ -2658,9 +2565,9 @@ function drawDetailSheet(ctx, frame, model) {
     {
       const { x, y, w, h } = panels[0];
       const cx = x + w * 0.4;
-      const baseY = y + 122;
-      const fW = foundation ? Math.max(34, Math.min(92, w * (foundation.section_m.width_m || 1) / 1.6)) : 58;
-      const fH = foundation ? Math.max(14, Math.min(30, fW * ((foundation.section_m.thickness_m || 0.3) / (foundation.section_m.width_m || 1.2)))) : 22;
+      const baseY = y + 268;
+      const fW = foundation ? Math.max(44, Math.min(104, w * (foundation.section_m.width_m || 1) / 1.6)) : 70;
+      const fH = foundation ? Math.max(18, Math.min(36, fW * ((foundation.section_m.thickness_m || 0.3) / (foundation.section_m.width_m || 1.2)))) : 26;
       const fx = cx - fW / 2;
       if (foundation) {
         ctx.rect(fx, baseY, fW, fH, { fill: 0.92, stroke: 0.08, width: 0.55 });
@@ -2669,11 +2576,11 @@ function drawDetailSheet(ctx, frame, model) {
         ctx.text(sectionSizeLabel(foundation), cx, baseY + fH + 15.5, { size: 4.1, align: 'center', gray: 0.28 });
       } else {
         ctx.rect(fx, baseY, fW, fH, { fill: 0.99, stroke: 0.4, width: 0.45, dash: [3, 2] });
-        ctx.text('PONDASI DATA BELUM TERSEDIA', cx, baseY + fH / 2 + 1.5, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
+        ctx.text('PONDASI BELUM ADA NILAI', cx, baseY + fH / 2 + 1.5, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
       }
       // Kolom di atas pondasi.
-      const colW = column ? Math.max(12, Math.min(26, (column.section_m.b_m || 0.3) * 45)) : 18;
-      const colH = 56;
+      const colW = column ? Math.max(18, Math.min(34, (column.section_m.b_m || 0.3) * 55)) : 24;
+      const colH = 130;
       if (column) {
         ctx.rect(cx - colW / 2, baseY - colH, colW, colH, { fill: 0.9, stroke: 0.08, width: 0.55 });
         ctx.hatchRect(cx - colW / 2, baseY - colH, colW, colH, { spacing: 4, gray: 0.5, width: 0.15, slope: 1 });
@@ -2688,7 +2595,7 @@ function drawDetailSheet(ctx, frame, model) {
         ctx.text(`${formatBars(column)} · ${formatStirrup(column)}`, cx, baseY - colH - 13, { size: 4.0, align: 'center', gray: 0.25 });
       } else {
         ctx.rect(cx - colW / 2, baseY - colH, colW, colH, { fill: 0.99, stroke: 0.4, width: 0.45, dash: [3, 2] });
-        ctx.text('KOLOM DATA BELUM TERSEDIA', cx, baseY - colH - 7, { size: 4.3, align: 'center', gray: 0.35, font: 'bold' });
+        ctx.text('KOLOM BELUM ADA NILAI', cx, baseY - colH - 7, { size: 4.3, align: 'center', gray: 0.35, font: 'bold' });
       }
       // Sloof menyamping dari kolom.
       if (sloof) {
@@ -2703,31 +2610,28 @@ function drawDetailSheet(ctx, frame, model) {
         const sx = cx + colW / 2;
         const sw = Math.min(w * 0.32, x + w - 14 - sx);
         ctx.rect(sx, baseY - 14, sw, 14, { fill: 0.99, stroke: 0.4, width: 0.45, dash: [3, 2] });
-        ctx.text('SLOOF: DATA BELUM TERSEDIA', sx + sw / 2, baseY - 5, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
+        ctx.text('SLOOF: BELUM ADA NILAI', sx + sw / 2, baseY - 5, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
       }
-      ctx.paragraph(
-        'Garis putus-putus pada kolom hanya penanda tulangan utama. Panjang penyaluran (ld), kait, dan sambungan lewatan: DATA BELUM TERSEDIA (tidak dihitung desain).',
-        x + 8, y + h - 20, w - 16, { size: 4.2, lineHeight: 5.2, gray: 0.3, maxLines: 2 },
-      );
     }
     // Panel 2: kolom - balok - pelat.
     {
       const { x, y, w, h } = panels[1];
       const cx = x + 44;
-      const colW = column ? Math.max(12, Math.min(24, (column.section_m.b_m || 0.3) * 42)) : 18;
-      const topY = y + 42;
+      const colW = column ? Math.max(16, Math.min(30, (column.section_m.b_m || 0.3) * 48)) : 22;
+      const topY = y + 96;
+      const colH = h - 190;
       if (column) {
-        ctx.rect(cx - colW / 2, topY, colW, h - 88, { fill: 0.9, stroke: 0.08, width: 0.55 });
-        ctx.hatchRect(cx - colW / 2, topY, colW, h - 88, { spacing: 4, gray: 0.5, width: 0.15, slope: 1 });
-        ctx.text(`KOLOM ${markFor(index, column.element_id)}`, cx, topY + h - 82, { size: 4.4, align: 'center', font: 'bold', gray: 0.15 });
-        ctx.text(sectionSizeLabel(column), cx, topY + h - 76, { size: 3.9, align: 'center', gray: 0.3 });
+        ctx.rect(cx - colW / 2, topY, colW, colH, { fill: 0.9, stroke: 0.08, width: 0.55 });
+        ctx.hatchRect(cx - colW / 2, topY, colW, colH, { spacing: 4, gray: 0.5, width: 0.15, slope: 1 });
+        ctx.text(`KOLOM ${markFor(index, column.element_id)}`, cx, topY + colH + 12, { size: 4.4, align: 'center', font: 'bold', gray: 0.15 });
+        ctx.text(sectionSizeLabel(column), cx, topY + colH + 18, { size: 3.9, align: 'center', gray: 0.3 });
       } else {
-        ctx.rect(cx - colW / 2, topY, colW, h - 88, { fill: 0.99, stroke: 0.4, width: 0.45, dash: [3, 2] });
-        ctx.text('KOLOM DATA BELUM TERSEDIA', cx, topY + 34, { size: 4.2, align: 'center', gray: 0.35, font: 'bold' });
+        ctx.rect(cx - colW / 2, topY, colW, colH, { fill: 0.99, stroke: 0.4, width: 0.45, dash: [3, 2] });
+        ctx.text('KOLOM BELUM ADA NILAI', cx, topY + colH / 2, { size: 4.2, align: 'center', gray: 0.35, font: 'bold' });
       }
       const beamX = cx + colW / 2;
       const beamW = w - (beamX - x) - 12;
-      const beamH = beam ? Math.max(14, Math.min(28, (beam.section_m.h_m || 0.5) * 43)) : 20;
+      const beamH = beam ? Math.max(18, Math.min(34, (beam.section_m.h_m || 0.5) * 50)) : 24;
       if (beam) {
         ctx.rect(beamX, topY, beamW, beamH, { fill: 0.9, stroke: 0.08, width: 0.55 });
         ctx.hatchRect(beamX, topY, beamW, beamH, { spacing: 4, gray: 0.5, width: 0.15, slope: 1 });
@@ -2740,7 +2644,7 @@ function drawDetailSheet(ctx, frame, model) {
         ctx.text(`${formatBars(beam)} · ${formatStirrup(beam)}`, beamX + beamW / 2, topY + beamH + 15.5, { size: 3.9, align: 'center', gray: 0.28 });
       } else {
         ctx.rect(beamX, topY, beamW, beamH, { fill: 0.99, stroke: 0.4, width: 0.45, dash: [3, 2] });
-        ctx.text('BALOK DATA BELUM TERSEDIA', beamX + beamW / 2, topY + beamH / 2 + 1.5, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
+        ctx.text('BALOK BELUM ADA NILAI', beamX + beamW / 2, topY + beamH / 2 + 1.5, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
       }
       const slabY = topY - 12;
       if (slab) {
@@ -2750,65 +2654,30 @@ function drawDetailSheet(ctx, frame, model) {
         ctx.text(`PELAT ${markFor(index, slab.element_id)} · ${sectionSizeLabel(slab)} · ${formatBars(slab)}`, cx - colW / 2 + (w - (cx - colW / 2 - x) - 12) / 2, slabY - 5, { size: 4.2, align: 'center', font: 'bold' });
       } else {
         ctx.rect(cx - colW / 2, slabY, w - (cx - colW / 2 - x) - 12, 10, { fill: 0.99, stroke: 0.4, width: 0.45, dash: [3, 2] });
-        ctx.text('PELAT: DATA BELUM TERSEDIA', cx + w * 0.2, slabY - 3, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
+        ctx.text('PELAT: BELUM ADA NILAI', cx + w * 0.2, slabY - 3, { size: 4.1, align: 'center', gray: 0.35, font: 'bold' });
       }
-      ctx.paragraph(
-        'Tulangan lentur digambar sesuai jumlah/diameter output desain; sengkang hanya ditulis bila spacing tersedia. Panjang penyaluran, kait, lewatan, dan panjang potong dirinci pada lembar Detail Pembesian dari Desain (A-21).',
-        x + 8, y + h - 19, w - 16, { size: 4.2, lineHeight: 5.2, gray: 0.3, maxLines: 2 },
-      );
     }
     // Panel 3: rangka atap (skematik).
     {
       const { x, y, w, h } = panels[2];
-      const baseY = y + h - 64;
+      const baseY = y + h - 140;
       const left = [x + 22, baseY];
       const right = [x + w - 22, baseY];
-      const apex = [x + w / 2, y + 44];
+      const apex = [x + w / 2, y + 90];
       ctx.line(left[0], left[1], apex[0], apex[1], { width: 1.0, gray: 0.35, dash: [5, 2] });
       ctx.line(right[0], right[1], apex[0], apex[1], { width: 1.0, gray: 0.35, dash: [5, 2] });
       ctx.line(left[0], left[1], right[0], right[1], { width: 1.0, gray: 0.35, dash: [5, 2] });
       ctx.line(x + w / 2, baseY, apex[0], apex[1], { width: 0.5, gray: 0.4, dash: [4, 2] });
-      ctx.text('RANGKA ATAP SKEMATIK', x + w / 2, y + 40, { size: 4.8, align: 'center', gray: 0.3, font: 'bold' });
-      ctx.text('Profil, jarak & sambungan: DATA BELUM TERSEDIA', x + w / 2, baseY + 14, { size: 4.2, align: 'center', gray: 0.35 });
+      ctx.text('RANGKA ATAP SKEMATIK', x + w / 2, y + 82, { size: 4.8, align: 'center', gray: 0.3, font: 'bold' });
+      ctx.text('Profil, jarak & sambungan: BELUM ADA NILAI', x + w / 2, baseY + 22, { size: 4.2, align: 'center', gray: 0.35 });
       const roofBeams = (bridge.elements.beams || []).filter((item) => item.level_id === 'LR');
-      ctx.paragraph(
+      ctx.text(
         roofBeams.length
-          ? `Balok level atap LR pada record: ${roofBeams.filter(elementUsable).length}/${roofBeams.length} calculated (lihat rencana rangka atap).`
-          : 'Belum ada elemen roof_truss/balok atap calculated pada record.',
-        x + 10, baseY + 27, w - 20, { size: 4.2, lineHeight: 5.4, gray: 0.32, maxLines: 2 },
+          ? `Balok level atap LR: ${roofBeams.filter(elementUsable).length}/${roofBeams.length} terhitung`
+          : 'Belum ada balok atap terhitung pada record.',
+        x + w / 2, baseY + 34, { size: 4.2, align: 'center', gray: 0.32 },
       );
     }
-    // Tabel status komponen dari record.
-    const rows = [
-      ['Pondasi telapak', componentStatusLine(bridge, 'foundations')],
-      ['Kolom', componentStatusLine(bridge, 'columns')],
-      ['Balok', componentStatusLine(bridge, 'beams')],
-      ['Pelat', componentStatusLine(bridge, 'slabs')],
-      ['Sloof', componentStatusLine(bridge, 'sloof')],
-      ['Rangka atap', { status: 'SKEMATIK', note: 'belum ada desain roof_truss pada record' }],
-    ];
-    let ty = 296;
-    ctx.text('STATUS KOMPONEN KONSTRUKSI', DRAW.x + 16, ty, { size: 6.4, font: 'bold' });
-    ty += 8;
-    const colX = [DRAW.x + 16, DRAW.x + 196, DRAW.x + 306];
-    ctx.rect(DRAW.x + 12, ty, DRAW.w - 24, 15, { fill: 0.9, stroke: 0.2, width: 0.35 });
-    ['KOMPONEN', 'STATUS', 'KETERANGAN'].forEach((label, idx) => ctx.text(label, colX[idx] + 4, ty + 10, { size: 5.3, font: 'bold' }));
-    ty += 15;
-    rows.forEach((row, idx) => {
-      if (idx % 2) ctx.rect(DRAW.x + 12, ty, DRAW.w - 24, 15, { fill: 0.975 });
-      ctx.text(row[0], colX[0] + 4, ty + 10, { size: 5.2, gray: 0.15 });
-      ctx.text(row[1].status, colX[1] + 4, ty + 10, { size: 5.2, font: 'bold', gray: 0.12 });
-      ctx.text(ctx.truncate(row[1].note, DRAW.w - 24 - 310, 5.1), colX[2] + 4, ty + 10, { size: 5.1, gray: 0.28 });
-      ctx.line(DRAW.x + 12, ty + 15, DRAW.x + DRAW.w - 12, ty + 15, { width: 0.18, gray: 0.65 });
-      ty += 15;
-    });
-    ctx.rect(DRAW.x + 12, 304, DRAW.w - 24, 15 + rows.length * 15, { stroke: 0.25, width: 0.4 });
-    ctx.paragraph(
-      `Dimensi/tulangan di atas disalin dari Engineering Record revisi ${state.record.revision ?? '—'} (hanya elemen terhitung). `
-      + 'Detail tipikal tidak berskala; komponen dengan DATA BELUM TERSEDIA tidak boleh dianggap terhitung. '
-      + 'Tetap perlu tinjauan engineer — BUKAN DED tervalidasi.',
-      DRAW.x + 16, ty + 15, DRAW.w - 32, { size: 5.2, lineHeight: 6.8, gray: 0.2 },
-    );
     drawBottomTitle(ctx, title, null);
     return;
   }
@@ -2817,8 +2686,8 @@ function drawDetailSheet(ctx, frame, model) {
   {
     const { x, y, w, h } = panels[0];
     const cx = x + w / 2;
-    const gy = y + h - 56;
-    drawSoilHatch(ctx, x + 12, gy + 16, w - 24, 24);
+    const gy = y + h - 110;
+    drawSoilHatch(ctx, x + 12, gy + 16, w - 24, 32);
     ctx.line(x + 10, gy + 16, x + w - 10, gy + 16, { width: 1.2 });
     drawFootingSymbol(ctx, cx, gy + 24, 40);
     ctx.rect(cx - 9, gy - 16, 18, 43, { fill: 0.82, stroke: 0.1, width: 0.55 });
@@ -2832,8 +2701,8 @@ function drawDetailSheet(ctx, frame, model) {
   {
     const { x, y, w, h } = panels[1];
     const cx = x + 74;
-    ctx.rect(cx - 11, y + 34, 22, h - 58, { fill: 0.82, stroke: 0.1, width: 0.55 });
-    ctx.hatchRect(cx - 11, y + 34, 22, h - 58, { spacing: 4, gray: 0.32, width: 0.2 });
+    ctx.rect(cx - 11, y + 70, 22, h - 140, { fill: 0.82, stroke: 0.1, width: 0.55 });
+    ctx.hatchRect(cx - 11, y + 70, 22, h - 140, { spacing: 4, gray: 0.32, width: 0.2 });
     ctx.rect(cx - 11, y + 34, w - 70, 20, { fill: 0.86, stroke: 0.1, width: 0.55 });
     ctx.hatchRect(cx - 11, y + 34, w - 70, 20, { spacing: 4, gray: 0.32, width: 0.2 });
     ctx.rect(cx - 11, y + 22, w - 70, 12, { fill: 0.94, stroke: 0.1, width: 0.55 });
@@ -2844,10 +2713,10 @@ function drawDetailSheet(ctx, frame, model) {
   }
   {
     const { x, y, w, h } = panels[2];
-    const baseY = y + h - 52;
+    const baseY = y + h - 110;
     const left = [x + 22, baseY];
     const right = [x + w - 22, baseY];
-    const apex = [x + w / 2, y + 42];
+    const apex = [x + w / 2, y + 84];
     ctx.line(left[0], left[1], apex[0], apex[1], { width: 1.1 });
     ctx.line(right[0], right[1], apex[0], apex[1], { width: 1.1 });
     ctx.line(left[0], left[1], right[0], right[1], { width: 1.1 });
@@ -2855,41 +2724,10 @@ function drawDetailSheet(ctx, frame, model) {
     ctx.line(x + w / 2, baseY, apex[0], apex[1], { width: 0.55 });
     ctx.line(x + 56, baseY, x + w / 2 - 12, apex[1] + 32, { width: 0.45, gray: 0.3 });
     ctx.line(x + w - 56, baseY, x + w / 2 + 12, apex[1] + 32, { width: 0.45, gray: 0.3 });
-    ctx.text('GORDING', x + w / 2, y + 40, { size: 4.8, align: 'center', gray: 0.25 });
+    ctx.text('GORDING', x + w / 2, y + 76, { size: 4.8, align: 'center', gray: 0.25 });
     ctx.text('KUDA-KUDA', x + w / 2, baseY - 12, { size: 4.8, align: 'center', gray: 0.25 });
     ctx.text('IKATAN ANGIN', x + w / 2, baseY + 20, { size: 4.8, align: 'center', gray: 0.25 });
   }
-  const staleNote = state.state === 'stale'
-    ? `Record engineering revisi ${state.record.revision ?? '—'} STALE dan tidak diterapkan. Jalankan ulang pipeline. `
-    : '';
-  const rows = [
-    ['Pondasi telapak / sloof', 'Belum divalidasi', 'Data tanah & perhitungan struktur belum ada'],
-    ['Kolom / balok / pelat', 'Belum divalidasi', 'Dimensi penampang & tulangan belum dihitung'],
-    ['Rangka atap', 'Belum divalidasi', 'Jenis, profil, jarak kuda-kuda & sambungan belum dihitung'],
-    ['Dinding & bukaan', 'Skematik', 'Posisi mengikuti denah; detail kusen/ambang belum ada'],
-  ];
-  let ty = 302;
-  ctx.text('STATUS KOMPONEN KONSTRUKSI', DRAW.x + 16, ty, { size: 6.6, font: 'bold' });
-  ty += 8;
-  const colX = [DRAW.x + 16, DRAW.x + 238, DRAW.x + 346];
-  ctx.rect(DRAW.x + 12, ty, DRAW.w - 24, 15, { fill: 0.9, stroke: 0.2, width: 0.35 });
-  ['KOMPONEN', 'STATUS', 'DASAR / KETERANGAN'].forEach((label, idx) => ctx.text(label, colX[idx] + 4, ty + 10, { size: 5.4, font: 'bold' }));
-  ty += 15;
-  rows.forEach((row, idx) => {
-    if (idx % 2) ctx.rect(DRAW.x + 12, ty, DRAW.w - 24, 16, { fill: 0.975 });
-    row.forEach((cell, cidx) => ctx.text(cell, colX[cidx] + 4, ty + 10.5, {
-      size: 5.4, font: cidx === 1 ? 'bold' : 'regular',
-      gray: cidx === 1 ? 0.1 : 0.25,
-    }));
-    ctx.line(DRAW.x + 12, ty + 16, DRAW.x + DRAW.w - 12, ty + 16, { width: 0.2, gray: 0.65 });
-    ty += 16;
-  });
-  ctx.rect(DRAW.x + 12, 310, DRAW.w - 24, 15 + rows.length * 16, { stroke: 0.25, width: 0.4 });
-  ctx.paragraph(
-    `${staleNote}SEMUA detail di atas hanya kerangka gambar (blok ukuran); angka dimensi/tulangan belum dihitung dan tidak boleh dibaca sebagai spesifikasi pelaksanaan. `
-    + 'Lengkapi dengan perhitungan struktur dan detail standar engineer sebelum dikerjakan.',
-    DRAW.x + 16, ty + 16, DRAW.w - 32, { size: 5.5, lineHeight: 7.2, gray: 0.2 },
-  );
   drawBottomTitle(ctx, title, null);
 }
 
@@ -2901,25 +2739,25 @@ function appliedEngineeringBridge(model) {
 
 function formatSectionMm(item) {
   const section = item?.section_m;
-  if (!section) return 'DATA BELUM TERSEDIA';
+  if (!section) return 'BELUM ADA NILAI';
   if (item.kind === 'column' || item.kind === 'beam' || item.kind === 'sloof') {
-    if (section.b_m == null || section.h_m == null) return 'DATA BELUM TERSEDIA';
+    if (section.b_m == null || section.h_m == null) return 'BELUM ADA NILAI';
     return `${fmt(section.b_m * 1000, 0)} × ${fmt(section.h_m * 1000, 0)} mm (b × h)`;
   }
   if (item.kind === 'slab') {
-    if (section.thickness_m == null) return 'DATA BELUM TERSEDIA';
+    if (section.thickness_m == null) return 'BELUM ADA NILAI';
     return `t = ${fmt(section.thickness_m * 1000, 0)} mm`;
   }
   if (item.kind === 'foundation') {
     const parts = [section.width_m, section.length_m, section.thickness_m];
-    if (parts.some((value) => value == null)) return 'DATA BELUM TERSEDIA';
+    if (parts.some((value) => value == null)) return 'BELUM ADA NILAI';
     return `${fmt(section.width_m * 1000, 0)} × ${fmt(section.length_m * 1000, 0)} × ${fmt(section.thickness_m * 1000, 0)} mm`;
   }
   if (item.kind === 'stair') {
-    if (section.thickness_m == null) return 'DATA BELUM TERSEDIA';
+    if (section.thickness_m == null) return 'BELUM ADA NILAI';
     return `t waist = ${fmt(section.thickness_m * 1000, 0)} mm${section.width_m != null ? ` · lebar ${fmt(section.width_m * 1000, 0)} mm` : ''}${section.flight_inclined_m != null ? ` · miring ${fmt(section.flight_inclined_m, 2)} m` : ''}`;
   }
-  return 'DATA BELUM TERSEDIA';
+  return 'BELUM ADA NILAI';
 }
 
 function detailingLines(item) {
@@ -2977,17 +2815,17 @@ function formatMaterial(item) {
 }
 
 function formatReinforcement(item) {
-  if (!item?.calculated || !item.reinforcement) return 'DATA BELUM TERSEDIA';
+  if (!item?.calculated || !item.reinforcement) return 'BELUM ADA NILAI';
   const rebar = item.reinforcement;
   if (item.kind === 'column') {
     const bars = rebar.longitudinal || {};
     const tie = rebar.tie || {};
     const main = bars.bars_count != null && bars.bar_diameter_mm != null
       ? `${fmt(bars.bars_count, 0)}Ø${fmt(bars.bar_diameter_mm, 0)}`
-      : 'DATA BELUM TERSEDIA';
+      : 'BELUM ADA NILAI';
     const stirrup = tie.diameter_mm != null && tie.spacing_mm != null
       ? `sengkang Ø${fmt(tie.diameter_mm, 0)}@${fmt(tie.spacing_mm, 0)} mm`
-      : 'sengkang DATA BELUM TERSEDIA';
+      : 'sengkang BELUM ADA NILAI';
     return `${main} · ${stirrup}`;
   }
   if (item.kind === 'beam' || item.kind === 'sloof') {
@@ -2995,18 +2833,18 @@ function formatReinforcement(item) {
     const stirrup = rebar.stirrup || {};
     const main = flex.bars_count != null && flex.bar_diameter_mm != null
       ? `${fmt(flex.bars_count, 0)}Ø${fmt(flex.bar_diameter_mm, 0)}`
-      : 'DATA BELUM TERSEDIA';
+      : 'BELUM ADA NILAI';
     const shear = stirrup.diameter_mm != null && stirrup.spacing_mm != null
       ? `sengkang Ø${fmt(stirrup.diameter_mm, 0)}@${fmt(stirrup.spacing_mm, 0)} mm`
-      : 'sengkang DATA BELUM TERSEDIA';
+      : 'sengkang BELUM ADA NILAI';
     return `${main} · ${shear}`;
   }
   if (item.kind === 'slab' || item.kind === 'foundation' || item.kind === 'stair') {
     const flex = rebar.flexure || {};
-    if (flex.bar_diameter_mm == null || flex.spacing_mm == null) return 'DATA BELUM TERSEDIA';
+    if (flex.bar_diameter_mm == null || flex.spacing_mm == null) return 'BELUM ADA NILAI';
     return `Ø${fmt(flex.bar_diameter_mm, 0)}@${fmt(flex.spacing_mm, 0)} mm`;
   }
-  return 'DATA BELUM TERSEDIA';
+  return 'BELUM ADA NILAI';
 }
 
 function detailRefLabel(kind, groupIndex = 0) {
@@ -3027,7 +2865,7 @@ function drawSchedulePage(ctx, frame, model) {
 
   if (!bridge) {
     ctx.rect(DRAW.x + 12, 108, DRAW.w - 24, 96, { fill: 0.99, stroke: 0.25, width: 0.5 });
-    ctx.text('DATA BELUM TERSEDIA', DRAW.x + DRAW.w / 2, 142, { size: 13, font: 'bold', align: 'center' });
+    ctx.text('BELUM ADA NILAI', DRAW.x + DRAW.w / 2, 142, { size: 13, font: 'bold', align: 'center' });
     const reason = record.present
       ? (record.stale
         ? 'Record engineering lebih lama dari geometri denah (stale); hasil desain tidak dipakai. Jalankan ulang pipeline agar jadwal terisi.'
@@ -3098,9 +2936,9 @@ function drawSchedulePage(ctx, frame, model) {
         kindLabel[kind],
         `${KIND_PREFIX[kind]}-BD`,
         '—',
-        'DATA BELUM TERSEDIA',
+        'BELUM ADA NILAI',
         '—',
-        'DATA BELUM TERSEDIA',
+        'BELUM ADA NILAI',
         '0',
         'belum ada data',
         detailRefLabel(kind, 0),
@@ -3116,9 +2954,9 @@ function drawSchedulePage(ctx, frame, model) {
         kindLabel[kind],
         pending.mark,
         pendingTags,
-        'DATA BELUM TERSEDIA',
+        'BELUM ADA NILAI',
         '—',
-        'DATA BELUM TERSEDIA',
+        'BELUM ADA NILAI',
         String(pending.count),
         statusText || 'not_calculated',
         detailRefLabel(kind, 0),
@@ -3126,7 +2964,7 @@ function drawSchedulePage(ctx, frame, model) {
     }
   }
   if (!rows.length) {
-    rows.push(['—', '—', '—', 'DATA BELUM TERSEDIA', '—', 'DATA BELUM TERSEDIA', '0', 'KOSONG', '—']);
+    rows.push(['—', '—', '—', 'BELUM ADA NILAI', '—', 'BELUM ADA NILAI', '0', 'KOSONG', '—']);
   }
   const maxRows = Math.max(1, Math.floor((492 - y) / 16));
   const shown = rows.slice(0, maxRows);
@@ -3163,7 +3001,7 @@ function pickCalculated(bridge, kind) {
 }
 
 function drawStairDetailPage(ctx, frame, model) {
-  const title = 'DETAIL TANGGA DARI DESAIN';
+  const title = 'DETAIL TANGGA';
   const record = model.validation?.engineering_record || {};
   const state = recordState(model);
   const bridge = state.bridge;
@@ -3173,130 +3011,108 @@ function drawStairDetailPage(ctx, frame, model) {
     ...frame,
     title,
     subtitle: record.revision != null
-      ? `Record revisi ${record.revision} · ${record.stale ? 'STALE — tidak diterapkan' : 'hanya elemen terhitung'}`
+      ? `Revisi ${record.revision} · hanya elemen tangga terhitung`
       : 'Belum ada record',
     scale: '—',
   });
-  drawAreaHeading(ctx, title, `${model.project?.name || ''} · angka disalin dari hasil desain tangga; bukan DED tervalidasi`);
+  drawAreaHeading(ctx, title, `${model.project?.name || ''} · ukuran dan tulangan dari hasil desain`);
   if (!stairs.length) {
     ctx.rect(DRAW.x + 60, 170, DRAW.w - 120, 90, { fill: 0.99, stroke: 0.25, width: 0.5 });
-    ctx.text('DATA BELUM TERSEDIA', DRAW.x + DRAW.w / 2, 210, { size: 13, font: 'bold', align: 'center' });
+    ctx.text('BELUM ADA NILAI', DRAW.x + DRAW.w / 2, 210, { size: 13, font: 'bold', align: 'center' });
     ctx.paragraph(
       record.stale
-        ? 'Record engineering stale terhadap geometri/parameter input; hasil desain tangga tidak diterapkan.'
-        : 'Belum ada elemen tangga (rc_stair) berstatus calculated pada record engineering. Tambahkan design_elements rc_stair dengan data eksplisit lalu jalankan ulang pipeline.',
+        ? 'Record perhitungan stale terhadap denah atau parameter input; hasil desain tangga tidak diterapkan.'
+        : 'Belum ada elemen tangga beton bertulang berstatus calculated pada record perhitungan.',
       DRAW.x + 80, 228, DRAW.w - 160, { size: 6.2, lineHeight: 8, gray: 0.25, maxLines: 3 },
     );
     drawBottomTitle(ctx, title, null);
     return;
   }
-  const rows = index.groups.stairs.filter((row) => row.calculated);
-  const cols = [
-    { x: DRAW.x + 8, w: 34, label: 'MARK' },
-    { x: DRAW.x + 42, w: 118, label: 'ELEMEN / TAG' },
-    { x: DRAW.x + 160, w: 120, label: 'GEOMETRI' },
-    { x: DRAW.x + 280, w: 108, label: 'TULANGAN FLIGHT' },
-    { x: DRAW.x + 388, w: 100, label: 'TULANGAN LANDING' },
-    { x: DRAW.x + 488, w: 42, label: 'JLH' },
-    { x: DRAW.x + 530, w: 58, label: 'DETAIL' },
-  ];
-  let y = 78;
-  ctx.rect(DRAW.x + 6, y, DRAW.w - 12, 15, { fill: 0.9, stroke: 0.25, width: 0.35 });
-  cols.forEach((col) => ctx.text(col.label, col.x + 2, y + 10, { size: 4.7, font: 'bold' }));
-  y += 15;
-  for (const row of rows.slice(0, 8)) {
-    const item = stairs.find((entry) => entry.tag === row.tags[0]) || {};
-    const geometry = item.geometry
-      ? `${fmt(item.geometry.steps, 0)} riser · ${fmt(item.geometry.actual_riser_m, 3)} m · tread ${fmt(item.geometry.tread_m, 3)} m`
-      : 'DATA BELUM TERSEDIA';
-    const flight = item.reinforcement?.flexure?.bar_diameter_mm != null && item.reinforcement?.flexure?.spacing_mm != null
-      ? `Ø${fmt(item.reinforcement.flexure.bar_diameter_mm, 0)}@${fmt(item.reinforcement.flexure.spacing_mm, 0)} mm`
-      : 'DATA BELUM TERSEDIA';
-    const landing = item.reinforcement?.landing?.bar_diameter_mm != null && item.reinforcement?.landing?.spacing_mm != null
-      ? `Ø${fmt(item.reinforcement.landing.bar_diameter_mm, 0)}@${fmt(item.reinforcement.landing.spacing_mm, 0)} mm`
-      : 'DATA BELUM TERSEDIA';
-    const values = [
-      row.mark,
-      row.tags.length > 2 ? `${row.tags[0]} s/d ${row.tags[row.tags.length - 1]} (${row.tags.length})` : row.tags.join(', '),
-      geometry, flight, landing, String(row.count), 'D-09',
-    ];
-    cols.forEach((col, cidx) => {
-      ctx.text(ctx.truncate(String(values[cidx] ?? '—'), col.w - 4, 4.6), col.x + 2, y + 10.2, {
-        size: 4.6,
-        font: cidx === 0 || cidx === 1 || cidx === 6 ? 'bold' : 'regular',
-        gray: 0.14,
-      });
-    });
-    ctx.line(DRAW.x + 6, y + 15, DRAW.x + DRAW.w - 6, y + 15, { width: 0.18, gray: 0.72 });
-    y += 15;
-  }
-  ctx.rect(DRAW.x + 6, 78, DRAW.w - 12, y - 78, { stroke: 0.22, width: 0.4 });
-  y += 8;
-  const sample = stairs[0];
-  if (sample) {
-    ctx.text(`DETAIL REPRESENTATIF ${index.groups.stairs[0]?.mark || 'ST-01'} · ${sample.element_id}`, DRAW.x + 10, y + 8, { size: 5.4, font: 'bold' });
-    y += 14;
-    ctx.rect(DRAW.x + 8, y, 230, 276, { fill: 0.996, stroke: 0.2, width: 0.5 });
-    ctx.text('SKETSA PENAMPANG TANGGA (SKEMATIK)', DRAW.x + 16, y + 13, { size: 5.2, font: 'bold' });
-    const gx = DRAW.x + 24;
-    const gy = y + 228;
-    const flights = Math.max(3, Math.min(16, Number(sample.geometry?.steps) || 8));
-    const runW = 180;
-    const riseH = 104;
+
+  const twoCols = stairs.length > 1;
+  const panelW = twoCols ? 294 : 596;
+  const panelH = 388;
+  stairs.slice(0, twoCols ? 2 : 1).forEach((item, idx) => {
+    const row = index.groups.stairs.find((group) => group.tags.includes(item.element_id));
+    const mark = row?.mark || 'ST-01';
+    const px = DRAW.x + 8 + idx * (panelW + 8);
+    const py = 80;
+    ctx.rect(px, py, panelW, panelH, { fill: 0.997, stroke: 0.25, width: 0.55 });
+    ctx.rect(px, py, panelW, 17, { fill: 0.93, stroke: 0.25, width: 0.35 });
+    ctx.text(`DETAIL TANGGA ${mark} — ${item.element_id}`, px + 7, py + 11.2, { size: 5.6, font: 'bold' });
+
+    // Sketsa penampang: bordes bawah - anak tangga - bordes atas.
+    const gx = px + 34;
+    const gy = py + 152;
+    const runW = panelW - 84;
+    const riseH = 96;
+    const flights = Math.max(3, Math.min(16, Math.round(Number(item.geometry?.steps) || 8)));
+    const treadM = Number(item.geometry?.tread_m) || null;
+    const riserM = Number(item.geometry?.actual_riser_m) || null;
     const stepW = runW / flights;
     const stepH = riseH / flights;
-    let px = gx;
-    let py = gy;
+    // garis tanah / bordes bawah
+    ctx.line(gx - 14, gy + 12, gx + runW + 30, gy + 12, { width: 0.5, gray: 0.3 });
+    ctx.rect(gx - 14, gy + 12, 28, 9, { fill: 0.93, stroke: 0.2, width: 0.35 });
+    let sx = gx;
+    let sy = gy;
     for (let i = 0; i < flights; i += 1) {
-      ctx.line(px, py, px + stepW, py, { width: 0.5, gray: 0.15 });
-      ctx.line(px + stepW, py, px + stepW, py - stepH, { width: 0.5, gray: 0.15 });
-      px += stepW;
-      py -= stepH;
+      ctx.line(sx, sy, sx + stepW, sy, { width: 0.5, gray: 0.12 });
+      ctx.line(sx + stepW, sy, sx + stepW, sy - stepH, { width: 0.5, gray: 0.12 });
+      sx += stepW;
+      sy -= stepH;
     }
-    ctx.line(gx, gy + 12, gx + runW, gy + 12, { width: 0.4, gray: 0.35 });
-    ctx.line(gx, gy + 8, gx, gy + 16, { width: 0.3, gray: 0.35 });
-    ctx.line(gx + runW, gy + 8, gx + runW, gy + 16, { width: 0.3, gray: 0.35 });
-    ctx.text(`tinggi lantai ${fmt(sample.section_m?.floor_height_m ?? sample.geometry?.floor_height_m, 3)} m`, gx + runW / 2, gy + 23, { size: 4.8, align: 'center' });
-    ctx.text(`L miring ${fmt(sample.section_m?.flight_inclined_m, 3)} m · t waist ${fmt((sample.section_m?.thickness_m || 0) * 1000, 0)} mm`, gx, y + 252, { size: 4.7 });
-    ctx.text(`landing ${fmt(sample.section_m?.landing_length_m, 3)} m · lebar ${fmt(sample.section_m?.width_m, 3)} m`, gx, y + 262, { size: 4.7 });
+    // pelat miring (waist)
+    const waistPx = Math.max(4, (Number(item.section_m?.thickness_m) || 0.15) * 34);
+    ctx.line(gx, gy + waistPx, gx + runW, gy - riseH + waistPx, { width: 0.5, gray: 0.2 });
+    // bordes atas
+    const landingW = Math.min(70, panelW * 0.18);
+    ctx.rect(gx + runW, gy - riseH, landingW, waistPx + 4, { fill: 0.93, stroke: 0.2, width: 0.4 });
+    // dimensi tinggi lantai
+    ctx.line(gx - 14, gy, gx - 14, gy - riseH, { width: 0.3, gray: 0.25 });
+    ctx.line(gx - 18, gy, gx - 10, gy, { width: 0.3, gray: 0.25 });
+    ctx.line(gx - 18, gy - riseH, gx - 10, gy - riseH, { width: 0.3, gray: 0.25 });
+    ctx.text(`h=${fmt(item.section_m?.floor_height_m ?? item.geometry?.floor_height_m, 2)} m`, gx - 20, gy - riseH / 2, { size: 4.5, align: 'right', gray: 0.25 });
+    ctx.text(`anak tangga ${flights} × ${fmt(riserM, 3)} m`, gx + runW / 2, gy + 25, { size: 4.7, align: 'center', gray: 0.25 });
+    ctx.text(`antrede ${fmt(treadM, 3)} m`, gx + runW / 2, gy + 33, { size: 4.7, align: 'center', gray: 0.25 });
+    ctx.text(`L miring ${fmt(item.section_m?.flight_inclined_m, 2)} m · tebal waist ${fmt((Number(item.section_m?.thickness_m) || 0) * 1000, 0)} mm`, gx, gy - riseH - 12, { size: 4.6, gray: 0.25 });
 
-    const det = sample.detailing || {};
-    const detailBlock = (label, ds, bx, by) => {
-      ctx.text(label, bx, by, { size: 5.0, font: 'bold' });
-      const detLines = detailingLines({ detailing: ds });
-      let ty = by + 10;
-      const lines = [
-        ['LD TARIK / TEKAN', `ld=${fmt(ds?.development_length_tension_mm, 0)} mm · ld'=${fmt(ds?.development_length_compression_mm, 0)} mm`],
-        ['LEWATAN TARIK', ds?.lap_splice_tension?.selected_mm != null ? `${ds.lap_splice_tension.selected_class || '—'} = ${fmt(ds.lap_splice_tension.selected_mm, 0)} mm` : 'DATA BELUM TERSEDIA'],
-        ['KAIT', `90°=${fmt(ds?.hooks?.standard_90_extension_mm, 0)} mm · 180°=${fmt(ds?.hooks?.standard_180_extension_mm, 0)} mm`],
-        ['PANJANG POTONG', detLines.cutLine ? `${detLines.cutLine}${detLines.partial ? ' (sebagian data belum ada)' : ''}` : 'DATA BELUM TERSEDIA'],
-      ];
-      for (const [lbl, val] of lines) {
-        ctx.text(lbl, bx, ty, { size: 4.2, gray: 0.4 });
-        ctx.text(ctx.truncate(String(val), 330, 4.6, 'bold'), bx, ty + 6, { size: 4.6, font: 'bold', gray: 0.14 });
-        ty += 13.5;
-      }
-      return ty;
+    // Keterangan tulangan & detailing, disusun sebagai catatan gambar.
+    const det = item.detailing || {};
+    const flight = item.reinforcement?.flexure || {};
+    const landing = item.reinforcement?.landing || {};
+    let ty = py + 196;
+    const line = (label, value) => {
+      ctx.text(label, px + 10, ty, { size: 4.4, font: 'bold', gray: 0.35 });
+      const wrapped = ctx.wrapLines(String(value), panelW - 20, 4.9).slice(0, 2);
+      wrapped.forEach((textLine, lineIdx) => {
+        ctx.text(textLine, px + 10, ty + 7 + lineIdx * 5.8, { size: 4.9, gray: 0.12 });
+      });
+      ty += 7 + wrapped.length * 5.8 + 5;
     };
-    const bx = DRAW.x + 248;
-    let by = y + 8;
-    by = detailBlock('DETAIL FLIGHT (PELAT MIRING)', det.flight || null, bx, by) + 5;
-    by = detailBlock('DETAIL LANDING (BORDES)', det.landing || null, bx, by) + 3;
-    ctx.text('CATATAN', bx, by, { size: 5.0, font: 'bold' });
-    ctx.paragraph(
-      'Detail tulangan diambil dari perhitungan pelat flight dan landing; jumlah tulangan, pembagian, dan penjangkaran khusus tangga tetap perlu dituangkan engineer. Nilai kosong tidak dikarang.',
-      bx, by + 10, DRAW.w - (bx - DRAW.x) - 12, { size: 4.6, lineHeight: 6, gray: 0.24, maxLines: 3 },
-    );
-  }
-  ctx.text(
-    `Status dokumen: ${model.validation?.document_status || '—'} · nilai null/tidak tersedia tidak digambar sebagai angka contoh.`,
-    DRAW.x + 10, 514, { size: 5.2, font: 'bold', gray: 0.18 },
-  );
+    line('TULANGAN FLIGHT', flight.bar_diameter_mm != null && flight.spacing_mm != null
+      ? `Ø${fmt(flight.bar_diameter_mm, 0)} @ ${fmt(flight.spacing_mm, 0)} mm` : 'BELUM ADA NILAI');
+    line('TULANGAN BORDES', landing.bar_diameter_mm != null && landing.spacing_mm != null
+      ? `Ø${fmt(landing.bar_diameter_mm, 0)} @ ${fmt(landing.spacing_mm, 0)} mm` : 'BELUM ADA NILAI');
+    const detailBlock = (label, ds) => {
+      if (!ds) { line(label, 'BELUM ADA NILAI'); return; }
+      const detLines = detailingLines({ detailing: ds });
+      const parts = [
+        `ld ${fmt(ds.development_length_tension_mm, 0)} / ${fmt(ds.development_length_compression_mm, 0)} mm`,
+        ds.lap_splice_tension?.selected_mm != null ? `lewatan ${ds.lap_splice_tension.selected_class || ''} ${fmt(ds.lap_splice_tension.selected_mm, 0)} mm` : 'lewatan BELUM ADA NILAI',
+        `kait 90° ${fmt(ds.hooks?.standard_90_extension_mm, 0)} mm`,
+        detLines.cutLine || 'potong BELUM ADA NILAI',
+      ];
+      line(label, parts.join(' · '));
+    };
+    detailBlock('DETAIL FLIGHT', det.flight || null);
+    detailBlock('DETAIL BORDES', det.landing || null);
+  });
   drawBottomTitle(ctx, title, null);
 }
 
 function drawReinforcementDetailPage(ctx, frame, model) {
-  const title = 'DETAIL PEMBESIAN DARI DESAIN';
+  const title = 'DETAIL PEMBESIAN';
   const record = model.validation?.engineering_record || {};
   const state = recordState(model);
   const bridge = state.bridge;
@@ -3309,24 +3125,24 @@ function drawReinforcementDetailPage(ctx, frame, model) {
       : 'Belum ada record',
     scale: '—',
   });
-  drawAreaHeading(ctx, title, `${model.project?.name || ''} · angka disalin dari hasil desain; tidak ada nilai karangan; bukan DED tervalidasi`);
+  drawAreaHeading(ctx, title, `${model.project?.name || ''} · ukuran penulangan dan panjang penyaluran dari hasil desain`);
   const panels = [
     { kind: 'columns', title: 'D-01 · PEMBESIAN KOLOM', x: 32, y: 80, w: 196, h: 202 },
     { kind: 'beams', title: 'D-02 · PEMBESIAN BALOK', x: 234, y: 80, w: 196, h: 202 },
     { kind: 'sloof', title: 'D-05 · PEMBESIAN SLOOF', x: 436, y: 80, w: 196, h: 202 },
     { kind: 'slabs', title: 'D-03 · PEMBESIAN PELAT', x: 32, y: 288, w: 196, h: 202 },
     { kind: 'foundations', title: 'D-04 · PEMBESIAN PONDASI', x: 234, y: 288, w: 196, h: 202 },
-    { kind: 'notes', title: 'CATATAN PEMBESIAN', x: 436, y: 288, w: 196, h: 202 },
+    { kind: 'hook-detail', title: 'D-06 · DETAIL KAIT & PENYALURAN', x: 436, y: 288, w: 196, h: 202 },
   ];
   panels.forEach((panel) => {
     ctx.rect(panel.x, panel.y, panel.w, panel.h, { fill: 0.996, stroke: 0.2, width: 0.55 });
     ctx.rect(panel.x, panel.y, panel.w, 16, { fill: 0.93, stroke: 0.2, width: 0.35 });
     ctx.text(panel.title, panel.x + 6, panel.y + 10.5, { size: 5.5, font: 'bold' });
-    if (panel.kind === 'notes') return;
+    if (panel.kind === 'hook-detail') return;
     const item = pickCalculated(bridge, panel.kind);
     if (!item) {
       ctx.rect(panel.x + 14, panel.y + 44, panel.w - 28, 54, { fill: 0.97, stroke: 0.35, width: 0.45 });
-      ctx.text('DATA BELUM TERSEDIA', panel.x + panel.w / 2, panel.y + 68, { size: 7.6, font: 'bold', align: 'center' });
+      ctx.text('BELUM ADA NILAI', panel.x + panel.w / 2, panel.y + 68, { size: 7.6, font: 'bold', align: 'center' });
       ctx.paragraph(
         record.stale
           ? 'Record engineering stale terhadap geometri denah; hasil desain tidak diterapkan.'
@@ -3366,9 +3182,9 @@ function drawReinforcementDetailPage(ctx, frame, model) {
       ? [
         det.anchorLine,
         det.hookLine,
-        det.cutLine ? `${det.cutLine}${det.partial ? ' (sebagian data belum ada)' : ''}` : 'POTONG: DATA BELUM TERSEDIA',
+        det.cutLine ? `${det.cutLine}${det.partial ? ' (sebagian data belum ada)' : ''}` : 'POTONG: BELUM ADA NILAI',
       ].filter(Boolean)
-      : ['PENYALURAN / KAIT: DATA BELUM TERSEDIA'];
+      : ['PENYALURAN / KAIT: BELUM ADA NILAI'];
     // Bungkus teks ke baris berikutnya, bukan dipotong, agar ld, lewatan,
     // kait, dan panjang potong tetap terbaca lengkap pada lembar A4.
     const detailWrapped = detailTexts.flatMap((line) => ctx.wrapLines(line, infoW, 3.7, 'bold').slice(0, 2));
@@ -3379,29 +3195,40 @@ function drawReinforcementDetailPage(ctx, frame, model) {
       detailY += detailLineHeight;
     });
   });
-  // Panel catatan pembesian.
+  // Panel detail kait & penyaluran: gambar batang dengan anotasi dimensi.
   {
     const { x, y, w, h } = panels[5];
-    let ny = y + 30;
-    const notes = [
-      'Titik tulangan & dimensi digambar dari field desain berstatus terhitung; jumlah titik skematik dibatasi 24.',
-      'Panjang penyaluran (ld), kait, sambungan lewat, dan panjang potong ditampilkan bila tersedia pada output desain (pendekatan SNI 2847:2019); field kosong ditandai DATA BELUM TERSEDIA.',
-      'Sengkang hanya ditulis bila diameter dan jarak tersedia pada output desain.',
-      'Nilai yang tidak tersedia ditandai DATA BELUM TERSEDIA dan tidak diganti angka contoh; detail tetap perlu tinjauan engineer.',
-    ];
-    ctx.text('KETENTUAN UMUM', x + 8, y + 27, { size: 5.2, font: 'bold' });
-    notes.forEach((note, idx) => {
-      ctx.text(`${idx + 1}.`, x + 8, ny + 14, { size: 4.4, font: 'bold', gray: 0.4 });
-      ny = ctx.paragraph(note, x + 16, ny + 14, w - 24, { size: 4.5, lineHeight: 5.8, gray: 0.22, maxLines: 3 }) + 5;
+    const beam = pickCalculated(bridge, 'beams') || pickCalculated(bridge, 'sloof');
+    const det = beam ? detailingLines(beam) : null;
+    const ld = beam?.detailing?.development_length_tension_mm ?? null;
+    const hook = beam?.detailing?.hooks?.standard_90_extension_mm ?? null;
+    const lap = beam?.detailing?.lap_splice_tension?.selected_mm ?? null;
+    const cut = det?.available ? (det.cutLine || null) : null;
+    const sx = x + 18;
+    const sy = y + 66;
+    ctx.line(sx, sy, sx + 100, sy, { width: 1.6, gray: 0.1 });
+    ctx.line(sx + 100, sy, sx + 100, sy - 34, { width: 1.6, gray: 0.1 });
+    ctx.arc(sx + 100, sy, 14, -Math.PI / 2, 0, { width: 0.3, gray: 0.45 });
+    ctx.line(sx, sy + 12, sx + 100, sy + 12, { width: 0.3, gray: 0.25 });
+    ctx.line(sx, sy + 7, sx, sy + 17, { width: 0.3, gray: 0.25 });
+    ctx.line(sx + 100, sy + 7, sx + 100, sy + 17, { width: 0.3, gray: 0.25 });
+    ctx.text(ld != null ? `ld = ${fmt(ld, 0)} mm` : 'ld = BELUM ADA NILAI', sx + 50, sy + 22, {
+      size: 4.6, align: 'center', font: 'bold', gray: ld != null ? 0.12 : 0.35,
     });
-    ctx.text(`Basis: revisi ${record.revision ?? '—'} · ${bridge ? 'record diterapkan' : (record.stale ? 'record STALE' : 'skematik')}`, x + 8, y + h - 8, {
-      size: 4.4, font: 'bold', gray: 0.3,
+    ctx.text(hook != null ? `kait 90° = ${fmt(hook, 0)} mm` : 'kait 90° = BELUM ADA NILAI', sx + 54, sy - 40, {
+      size: 4.4, align: 'left', font: 'bold', gray: hook != null ? 0.12 : 0.35,
+    });
+    const ly = y + 142;
+    ctx.line(x + 18, ly, x + 82, ly, { width: 1.5, gray: 0.1 });
+    ctx.line(x + 50, ly + 5, x + 114, ly + 5, { width: 1.5, gray: 0.1 });
+    ctx.line(x + 50, ly - 5, x + 82, ly - 5, { width: 0.3, gray: 0.3, dash: [2, 1.5] });
+    ctx.text(lap != null ? `lewatan = ${fmt(lap, 0)} mm` : 'lewatan = BELUM ADA NILAI', x + w / 2, ly + 16, {
+      size: 4.4, align: 'center', font: 'bold', gray: lap != null ? 0.12 : 0.35,
+    });
+    ctx.text(cut ? String(cut) : 'POTONG: BELUM ADA NILAI', x + 8, y + h - 10, {
+      size: 4.0, gray: cut ? 0.18 : 0.35,
     });
   }
-  ctx.text(
-    `Status dokumen: ${model.validation?.document_status || '—'} · nilai null/tidak tersedia tidak digambar sebagai angka contoh.`,
-    DRAW.x + 10, 514, { size: 5.2, font: 'bold', gray: 0.18 },
-  );
   drawBottomTitle(ctx, title, null);
 }
 
@@ -3509,9 +3336,9 @@ function drawNotesPage(ctx, frame, model) {
   const applied = state.state === 'applied';
   const stale = state.state === 'stale';
   const structureNote = applied
-    ? `Denah struktur, detail konstruksi, dan jadwal memakai record engineering revisi ${state.record.revision ?? '—'} (${state.bridge.counts?.calculated ?? 0}/${state.bridge.counts?.total ?? 0} elemen terhitung). Elemen belum lengkap ditandai DATA BELUM TERSEDIA; panjang penyaluran & kait tidak dihitung. Tetap bukan DED tervalidasi.`
+    ? `Denah struktur, detail konstruksi, dan jadwal memakai record engineering revisi ${state.record.revision ?? '—'} (${state.bridge.counts?.calculated ?? 0}/${state.bridge.counts?.total ?? 0} elemen terhitung). Elemen belum lengkap ditandai BELUM ADA NILAI; panjang penyaluran & kait tidak dihitung. Tetap bukan DED tervalidasi.`
     : (stale
-      ? `Record engineering revisi ${state.record.revision ?? '—'} STALE terhadap denah saat ini sehingga tidak diterapkan. Rencana struktur, detail, dan jadwal tetap skematik/DATA BELUM TERSEDIA sampai pipeline dijalankan ulang.`
+      ? `Record engineering revisi ${state.record.revision ?? '—'} STALE terhadap denah saat ini sehingga tidak diterapkan. Rencana struktur, detail, dan jadwal tetap skematik/BELUM ADA NILAI sampai pipeline dijalankan ulang.`
       : 'Rencana pondasi, sloof, kolom, balok, pelat, rangka atap, dan detail konstruksi hanya SKEMATIK: ukuran penampang/tulangan belum dihitung dan ditandai belum tervalidasi.');
 
   const notes = [
@@ -3610,19 +3437,21 @@ function sheetMetadata(model) {
   const state = recordState(model);
   const applied = state.state === 'applied';
   const stale = state.state === 'stale';
+  const bridge = state.bridge;
   const basisText = applied
     ? `nilai dimensi/tulangan dari record revisi ${state.record.revision ?? '—'}`
     : (stale ? 'record stale tidak diterapkan' : 'belum dihitung');
-  const sheets = [
-    { id: 'cover', type: 'cover', title: 'Daftar gambar & informasi proyek', description: 'Identitas proyek, daftar lembar gambar, status validasi, dan legenda simbol.' },
-  ];
+  const hasSlabOnFloor = (floor) => (bridge
+    ? (bridge.elements?.slabs || []).some((item) => item.floor_index === floor.floor_index)
+    : floor.floor_index > 1);
+  const sheets = [];
   floors.forEach((floor) => {
     sheets.push({
       id: `denah-lantai-${floor.floor_index}`,
       type: 'plan',
       floor_index: floor.floor_index,
       title: `Denah lantai ${floor.floor_index}`,
-      description: `Tata letak ruang lantai ${floor.floor_index} (${fmt(floor.width_m)} × ${fmt(floor.depth_m)} m) dari model bangunan yang sama dengan tampak/potongan/struktur.`,
+      description: `Tata letak ruang lantai ${floor.floor_index} (${fmt(floor.width_m)} × ${fmt(floor.depth_m)} m) dari model bangunan.`,
     });
   });
   if (floors.length) {
@@ -3631,71 +3460,80 @@ function sheetMetadata(model) {
       ['tampak-belakang', 'Tampak belakang', 'Tampak belakang dari model yang sama.'],
       ['tampak-kiri', 'Tampak samping kiri', 'Tampak samping kiri dari model yang sama.'],
       ['tampak-kanan', 'Tampak samping kanan', 'Tampak samping kanan dari model yang sama.'],
-      ['potongan-aa', 'Potongan A - A', 'Potongan memanjang: level, pelat, kolom/balok skematik, pondasi, dan rangka atap.'],
-      ['potongan-bb', 'Potongan B - B', 'Potongan melintang: level, pelat, kolom/balok skematik, pondasi, dan rangka atap.'],
+      ['potongan-aa', 'Potongan A - A', 'Potongan memanjang: level, pelat, kolom/balok, pondasi, dan rangka atap.'],
+      ['potongan-bb', 'Potongan B - B', 'Potongan melintang: level, pelat, kolom/balok, pondasi, dan rangka atap.'],
       ['rencana-atap', 'Rencana atap', 'Rencana atap dari footprint dan arah ridge yang sama dengan tampak/potongan.'],
-      ['rencana-pondasi', 'Rencana pondasi & sloof', applied
-        ? `Denah pondasi dan sloof pada grid struktur; ${basisText}. Sloof hanya digambar bila ada desain rc_sloof.`
-        : `Denah pondasi telapak dan sloof skematik pada grid struktur (${basisText}).`],
+      ['rencana-pondasi', 'Rencana pondasi', applied
+        ? `Denah pondasi telapak pada grid struktur; ${basisText}.`
+        : `Denah pondasi telapak skematik pada grid struktur (${basisText}).`],
+      ['rencana-sloof', 'Rencana sloof', applied
+        ? `Denah sloof pada grid struktur; ${basisText}. Hanya sloof calculated yang diberi dimensi.`
+        : `Denah sloof skematik pada grid struktur (${basisText}).`],
     ].forEach(([id, title, description]) => sheets.push({ id, type: id.split('-')[0], title, description }));
     floors.forEach((floor) => {
       sheets.push({
-        id: `rencana-struktur-lantai-${floor.floor_index}`,
+        id: `rencana-kolom-lantai-${floor.floor_index}`,
         type: 'structure',
+        part: 'columns',
         floor_index: floor.floor_index,
-        title: `Rencana struktur lantai ${floor.floor_index}`,
-        description: `Kolom, balok, dan pelat lantai ${floor.floor_index} pada grid yang sama; ${basisText}.`,
+        title: `Rencana kolom lantai ${floor.floor_index}`,
+        description: `Denah kolom lantai ${floor.floor_index} pada grid; ${basisText}.`,
+      });
+    });
+    floors.forEach((floor) => {
+      sheets.push({
+        id: `rencana-balok-lantai-${floor.floor_index}`,
+        type: 'structure',
+        part: 'beams',
+        floor_index: floor.floor_index,
+        title: `Rencana balok lantai ${floor.floor_index}`,
+        description: `Denah balok lantai ${floor.floor_index} pada grid; ${basisText}.`,
+      });
+    });
+    floors.filter(hasSlabOnFloor).forEach((floor) => {
+      sheets.push({
+        id: `rencana-pelat-lantai-${floor.floor_index}`,
+        type: 'structure',
+        part: 'slabs',
+        floor_index: floor.floor_index,
+        title: `Rencana pelat lantai ${floor.floor_index}`,
+        description: `Denah pelat lantai ${floor.floor_index} pada grid; ${basisText}.`,
       });
     });
     sheets.push({
       id: 'rencana-rangka-atap',
       type: 'roof-frame',
       title: 'Rencana rangka atap',
-      description: 'Grid rangka atap skematik; jenis profil/jarak kuda-kuda belum dihitung (hanya balok level LR bila ada di record).',
+      description: 'Denah rangka atap skematik dan balok level atap (LR) bila tersedia pada record.',
     });
     sheets.push({
       id: 'detail-konstruksi',
       type: 'detail',
-      title: applied ? 'Detail konstruksi berbasis desain' : 'Detail konstruksi skematik',
+      title: applied ? 'Detail konstruksi' : 'Detail konstruksi skematik',
       description: applied
-        ? 'Detail tipikal pondasi–sloof–kolom, kolom–balok–pelat, dan rangka atap dengan nilai dari record; detail penyaluran/kait ada pada lembar detail pembesian.'
-        : 'Detail tipikal pondasi, sambungan kolom-balok-pelat, dan rangka atap; dimensi/tulangan belum tervalidasi.',
+        ? 'Detail tipikal pondasi–sloof–kolom, kolom–balok–pelat, dan rangka atap dari record.'
+        : 'Detail tipikal pondasi, kolom–balok–pelat, dan rangka atap skematik.',
     });
   }
-  if (model.validation?.engineering_record?.present) {
-    sheets.push({
-      id: 'jadwal-struktur',
-      type: 'schedule',
-      title: 'Jadwal elemen struktur',
-      description: 'Jadwal pondasi, kolom, balok, sloof, pelat, dan tangga (bila ada) dari record engineering; setiap baris memuat mark, elemen, dan rujukan detail.',
-    });
+  if (
+    model.validation?.engineering_record?.present
+    && Boolean(state.bridge?.elements && Object.values(state.bridge.elements).some((items) => Array.isArray(items) && items.some((item) => item?.calculated)))
+  ) {
     sheets.push({
       id: 'detail-pembesian',
       type: 'reinforcement-detail',
-      title: 'Detail pembesian dari desain',
-      description: 'Detail pembesian kolom, balok, sloof, pelat, dan pondasi dari hasil desain calculated; panjang penyaluran, kait, lewatan, dan panjang potong ditampilkan bila tersedia.',
+      title: 'Detail pembesian',
+      description: 'Detail yang hanya menampilkan ukuran dan tulangan yang sudah dihitung. Bagian yang belum memiliki nilai tidak ditulis.',
     });
-    if ((state.bridge?.elements?.stairs || []).length) {
+    if ((state.bridge?.elements?.stairs || []).some((item) => item.calculated)) {
       sheets.push({
         id: 'detail-tangga',
         type: 'stair-detail',
-        title: 'Detail tangga dari desain',
-        description: 'Detail pelat miring (flight) dan bordes (landing) tangga beton bertulang dari hasil desain rc_stair calculated, termasuk penyaluran/kait/lewatan/panjang potong bila tersedia.',
+        title: 'Detail tangga',
+        description: 'Detail pelat miring dan bordes tangga beton bertulang dari hasil desain, termasuk penyaluran, kait, lewatan, dan panjang potong.',
       });
     }
   }
-  sheets.push({
-    id: 'validasi',
-    type: 'validation',
-    title: 'Validasi model & konsistensi',
-    description: 'Daftar error, peringatan, dan informasi ketidaklengkapan model/struktur.',
-  });
-  sheets.push({
-    id: 'catatan',
-    type: 'notes',
-    title: 'Catatan & asumsi',
-    description: 'Batas penggunaan gambar, asumsi perhitungan, dan status dokumen.',
-  });
   return sheets.map((sheet, index) => ({ ...sheet, sheet_no: `A-${String(index + 1).padStart(2, '0')}`, floors: meta.floors }));
 }
 
@@ -3705,6 +3543,7 @@ export function buildDrawingSheets(input) {
   const engineeringRecord = model.validation?.engineering_record?.present
     ? model.validation.engineering_record
     : null;
+  const state = recordState(model);
   return {
     project_id: model.project?.id ?? null,
     project_name: model.project?.name || null,
@@ -3763,6 +3602,7 @@ export function buildDrawingSheets(input) {
       document_status: model.validation.document_status,
     },
     validation: model.validation,
+    schedules: state.bridge?.schedules || null,
     sheets: sheetMetadata(model),
   };
 }
@@ -3772,8 +3612,11 @@ function buildPageDescriptors(model) {
   const state = recordState(model);
   const applied = state.state === 'applied';
   const stale = state.state === 'stale';
+  const bridge = state.bridge;
+  const hasSlabOnFloor = (floor) => (bridge
+    ? (bridge.elements?.slabs || []).some((item) => item.floor_index === floor.floor_index)
+    : floor.floor_index > 1);
   const descriptors = [];
-  descriptors.push({ kind: 'cover', title: 'Daftar gambar & informasi proyek', subtitle: 'Cover', scale: '—' });
   floors.forEach((floor) => {
     descriptors.push({
       kind: 'plan',
@@ -3797,47 +3640,80 @@ function buildPageDescriptors(model) {
     descriptors.push({ kind: 'roof', title: 'Rencana atap', subtitle: 'Bentuk atap dari model bangunan', scale: null });
     descriptors.push({
       kind: 'foundation',
-      title: 'Rencana pondasi & sloof',
-      subtitle: applied ? `Berbasis desain · revisi ${state.record.revision ?? '—'}` : (stale ? 'Record stale — skematik' : 'Skematik · dimensi belum dihitung'),
+      part: 'foundation',
+      title: 'Rencana pondasi',
+      subtitle: applied ? `Dimensi dari record revisi ${state.record.revision ?? '—'}` : (stale ? 'Record stale — skematik' : 'Skematik · dimensi belum dihitung'),
+      scale: null,
+    });
+    descriptors.push({
+      kind: 'foundation',
+      part: 'sloof',
+      title: 'Rencana sloof',
+      subtitle: applied ? `Dimensi dari record revisi ${state.record.revision ?? '—'}` : (stale ? 'Record stale — skematik' : 'Skematik · dimensi belum dihitung'),
       scale: null,
     });
     floors.forEach((floor) => {
       descriptors.push({
         kind: 'structure',
+        part: 'columns',
         floor,
-        title: `Rencana struktur lantai ${floor.floor_index}`,
-        subtitle: applied ? 'Kolom, balok & pelat dari record engineering' : (stale ? 'Record stale — skematik' : 'Kolom, balok & pelat skematik · belum tervalidasi'),
+        title: `Rencana kolom lantai ${floor.floor_index}`,
+        subtitle: applied ? 'Penampang kolom dari record perhitungan' : (stale ? 'Record stale — skematik' : 'Skematik · belum dihitung'),
+        scale: null,
+      });
+    });
+    floors.forEach((floor) => {
+      descriptors.push({
+        kind: 'structure',
+        part: 'beams',
+        floor,
+        title: `Rencana balok lantai ${floor.floor_index}`,
+        subtitle: applied ? 'Penampang balok dari record perhitungan' : (stale ? 'Record stale — skematik' : 'Skematik · belum dihitung'),
+        scale: null,
+      });
+    });
+    floors.filter(hasSlabOnFloor).forEach((floor) => {
+      descriptors.push({
+        kind: 'structure',
+        part: 'slabs',
+        floor,
+        title: `Rencana pelat lantai ${floor.floor_index}`,
+        subtitle: applied ? 'Tebal dan tulangan pelat dari record perhitungan' : (stale ? 'Record stale — skematik' : 'Skematik · belum dihitung'),
         scale: null,
       });
     });
     descriptors.push({
       kind: 'roof-frame',
       title: 'Rencana rangka atap',
-      subtitle: applied ? 'Balok LR dari record; rangka skematik' : (stale ? 'Record stale — skematik' : 'Skematik · belum tervalidasi'),
+      subtitle: applied ? 'Balok atap dari record; rangka skematik' : (stale ? 'Record stale — skematik' : 'Skematik · belum dihitung'),
       scale: null,
     });
     descriptors.push({
       kind: 'detail',
-      title: applied ? 'Detail konstruksi berbasis desain' : 'Detail konstruksi skematik',
-      subtitle: applied ? 'Nilai dari record · penyaluran/kait DATA BELUM TERSEDIA' : (stale ? 'Record stale — tidak diterapkan' : 'Dimensi & tulangan belum dihitung'),
+      title: applied ? 'Detail konstruksi' : 'Detail konstruksi skematik',
+      subtitle: applied ? 'Detail tipikal dari hasil desain' : (stale ? 'Record stale — tidak diterapkan' : 'Dimensi & tulangan belum dihitung'),
       scale: null,
     });
   }
-  if (model.validation?.engineering_record?.present) {
-    descriptors.push({ kind: 'schedule', title: 'Jadwal elemen struktur', subtitle: 'Dari record engineering · mark & rujukan detail', scale: '—' });
-    descriptors.push({ kind: 'reinforcement-detail', title: 'Detail pembesian dari desain', subtitle: 'Hanya nilai desain calculated · penyaluran/kait/panjang potong bila tersedia', scale: '—' });
-    if ((state.bridge?.elements?.stairs || []).length) {
-      descriptors.push({ kind: 'stair-detail', title: 'Detail tangga dari desain', subtitle: 'Flight & landing dari desain calculated · nilai kosong DATA BELUM TERSEDIA', scale: '—' });
+  if (
+    model.validation?.engineering_record?.present
+    && Boolean(state.bridge?.elements && Object.values(state.bridge.elements).some((items) => Array.isArray(items) && items.some((item) => item?.calculated)))
+  ) {
+    descriptors.push({ kind: 'reinforcement-detail', title: 'Detail pembesian', subtitle: 'Penampang, tulangan, penyaluran, kait, dan panjang potong', scale: '—' });
+    if ((state.bridge?.elements?.stairs || []).some((item) => item.calculated)) {
+      descriptors.push({ kind: 'stair-detail', title: 'Detail tangga', subtitle: 'Pelat miring dan bordes dari hasil desain', scale: '—' });
     }
   }
-  descriptors.push({ kind: 'validation', title: 'Validasi model & konsistensi', subtitle: 'Error / peringatan / informasi', scale: '—' });
-  descriptors.push({ kind: 'notes', title: 'Catatan & asumsi', subtitle: 'Batas penggunaan gambar', scale: '—' });
   return descriptors;
 }
 
 /** Render gambar kerja langsung sebagai berkas PDF vektor (tanpa HTML). */
 export function renderDrawingsPdf(input) {
   const model = computeModel(input);
+  if (input?.example) {
+    model.meta.example = true;
+    model.meta.note = 'CONTOH UJI — BUKAN DATA PROYEK. Angka contoh hanya untuk menilai format gambar, tidak disimpan sebagai record proyek.';
+  }
   const descriptors = buildPageDescriptors(model);
   const pageCount = descriptors.length;
   model.meta.sheet_count = pageCount;
@@ -3863,9 +3739,7 @@ export function renderDrawingsPdf(input) {
         subtitle: desc.subtitle,
         scale: desc.scale || '—',
       };
-      if (desc.kind === 'cover') {
-        drawCover(ctx, frame, model, descriptors);
-      } else if (desc.kind === 'plan') {
+      if (desc.kind === 'plan') {
         drawFloorPlan(ctx, frame, model, desc.floor, index);
       } else if (desc.kind === 'elevation') {
         drawElevation(ctx, frame, model, model.floors, desc.view);
@@ -3874,23 +3748,19 @@ export function renderDrawingsPdf(input) {
       } else if (desc.kind === 'roof') {
         drawRoofPlan(ctx, frame, model, model.floors);
       } else if (desc.kind === 'foundation') {
-        drawFoundationPlan(ctx, frame, model);
+        drawFoundationPlan(ctx, frame, model, desc.part || 'foundation');
       } else if (desc.kind === 'structure') {
-        drawFloorStructure(ctx, frame, model, desc.floor);
+        drawFloorStructure(ctx, frame, model, desc.floor, desc.part || 'all');
       } else if (desc.kind === 'roof-frame') {
         drawRoofFramePlan(ctx, frame, model);
       } else if (desc.kind === 'detail') {
         drawDetailSheet(ctx, frame, model);
-      } else if (desc.kind === 'schedule') {
-        drawSchedulePage(ctx, frame, model);
       } else if (desc.kind === 'reinforcement-detail') {
         drawReinforcementDetailPage(ctx, frame, model);
       } else if (desc.kind === 'stair-detail') {
         drawStairDetailPage(ctx, frame, model);
-      } else if (desc.kind === 'validation') {
-        drawValidationPage(ctx, frame, model);
       } else {
-        drawNotesPage(ctx, frame, model);
+        throw new Error(`Jenis lembar gambar tidak dikenal: ${desc.kind}`);
       }
     });
   });

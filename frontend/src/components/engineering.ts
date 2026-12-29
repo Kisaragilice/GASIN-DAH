@@ -17,12 +17,12 @@ import { onRouteCleanup } from '../lifecycle.js';
  */
 
 const STAGE_LABEL: Record<string, string> = {
-  building_model: 'Building Model',
-  coordination: 'Koordinasi',
-  analysis: 'Analisis struktur',
-  design: 'Desain elemen',
+  building_model: 'Ukuran bangunan',
+  coordination: 'Hubungan ruang',
+  analysis: 'Hitung kekuatan',
+  design: 'Ukuran beton & tulangan',
   drawings: 'Gambar kerja',
-  cost: 'RAB',
+  cost: 'Biaya',
 };
 
 const PIPELINE_STATUS: Record<string, { tone: string; label: string }> = {
@@ -286,37 +286,60 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
       <section class="card panel span-2" data-anim>
         <div class="panel-head">
           <div>
-            <h2>Pemeriksaan rekayasa struktur</h2>
-            <p>Menjalankan Building Model → koordinasi arsitektur-struktur-MEP → analisis OpenSeesPy (bila data lengkap) → desain SNI deterministik → sinkronisasi gambar kerja & RAB. Tidak ada angka yang dikarang dan tidak ada klaim aman/SNI tanpa tinjauan engineer.</p>
+            <h2>Rekayasa beton bertulang</h2>
+            <p>Tiga langkah: lengkapi data → hitung → lihat gambar kerja.</p>
           </div>
-          <button class="btn btn-primary" type="button" data-eng-run>${icon('i-play')} Jalankan pipeline</button>
         </div>
-        <div data-eng-model>${skeleton(1)}</div>
+        <div class="stepper" aria-label="Langkah rekayasa">
+          <span class="pill tone-warning">1 · Lengkapi data</span>
+          <span class="pill tone-neutral">2 · Hitung struktur</span>
+          <span class="pill tone-neutral">3 · Lihat gambar kerja</span>
+        </div>
       </section>
 
       <section class="card panel span-2" data-anim>
         <div class="panel-head">
           <div>
-            <h2>Input data rekayasa proyek</h2>
-            <p>Isi eksplisit: material, penampang, assignment, tumpuan, beban, rangka, dan parameter desain (satuan SI: m, kN, kPa, m², m⁴). Draft di bawah hanya memuat geometri proyek; nilai rekayasa tidak pernah dikarang.</p>
+            <h2>1. Lengkapi data struktur</h2>
+            <p>Isi nilai yang benar-benar diketahui engineer: mutu beton & baja, ukuran penampang, tumpuan, beban, dan daya dukung tanah. Jangan menebak data yang belum tersedia.</p>
           </div>
           <div class="row-actions">
-            <button class="btn btn-secondary" type="button" data-eng-skeleton>Isi kerangka</button>
-            <button class="btn btn-secondary" type="button" data-eng-save>${icon('i-check')} Simpan input</button>
+            <button class="btn btn-secondary" type="button" data-eng-skeleton>Siapkan kerangka</button>
+            <button class="btn btn-secondary" type="button" data-eng-save>${icon('i-check')} Simpan data</button>
           </div>
         </div>
         <div data-eng-draft>${skeleton(1)}</div>
-        <label class="field">
-          <span>Input engineering proyek (JSON)</span>
-          <textarea name="engineering_json" rows="10" spellcheck="false" placeholder='{"frame":{"axis":"x","line":"1"},"engineering":{"materials":[],"sections":[],"assignments":{},"supports":[],"load_cases":{},"design_parameters":{}}}'></textarea>
-        </label>
-        <p class="muted small">Alur: isi/simpan input ini, lalu klik <strong>Jalankan pipeline</strong>. Perubahan pada input tersimpan membuat record lama berstatus stale. Contoh field ada pada tabel kebutuhan di atas dan dokumentasi <code>docs/ENGINEERING_ENGINE.md</code>.</p>
-        <label class="check"><input type="checkbox" name="engineering_narrate"> <span>Minta penjelasan AI (opsional; tidak menjadi sumber angka)</span></label>
+        <details>
+          <summary>Pengaturan teknis lanjutan (opsional)</summary>
+          <div data-eng-model>${skeleton(1)}</div>
+          <label class="field">
+            <span>Data teknis JSON</span>
+            <textarea name="engineering_json" rows="10" spellcheck="false" placeholder='{"frame":{"axis":"x","line":"1"},"engineering":{"materials":[],"sections":[],"assignments":{},"supports":[],"load_cases":{},"design_parameters":{}}}'></textarea>
+          </label>
+        </details>
+        <label class="check"><input type="checkbox" name="engineering_narrate"> <span>Tambahkan penjelasan ringkas (tidak menjadi sumber angka)</span></label>
       </section>
 
       <section class="card panel span-2" data-anim>
-        <div class="panel-head"><div><h2>Engineering Record terbaru</h2><p>Tersimpan di server lintas refresh; record stale/tanpa elemen terhitung tidak dipakai gambar.</p></div></div>
+        <div class="panel-head">
+          <div>
+            <h2>2. Hitung struktur</h2>
+            <p>Sistem membaca data tersimpan, menghitung, dan menandai bagian yang belum memiliki data.</p>
+          </div>
+          <button class="btn btn-primary" type="button" data-eng-run>${icon('i-play')} Hitung & buat gambar</button>
+        </div>
+      </section>
+
+      <section class="card panel span-2" data-anim>
+        <div class="panel-head">
+          <div>
+            <h2>3. Lihat & unduh gambar kerja</h2>
+            <p>Hasil hanya skematik sampai data dihitung dan ditinjau engineer.</p>
+          </div>
+        </div>
         <div data-eng-record>${skeleton(1)}</div>
+        <button class="btn btn-secondary" type="button" data-eng-download-example disabled aria-disabled="true">${icon('i-download')} Lihat/unduh contoh uji berlabel</button>
+        <p class="muted small" data-eng-example-help>Contoh baru dapat dibuka setelah data disimpan dan perhitungan dijalankan.</p>
       </section>
 
       <div class="span-2" data-eng-result></div>
@@ -329,6 +352,8 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
   const draftBox = qs<HTMLElement>('[data-eng-draft]', host)!;
   const recordBox = qs<HTMLElement>('[data-eng-record]', host)!;
   const resultBox = qs<HTMLElement>('[data-eng-result]', host)!;
+  const exampleButton = qs<HTMLButtonElement>('[data-eng-download-example]', host)!;
+  const exampleHelp = qs<HTMLElement>('[data-eng-example-help]', host)!;
   const textarea = qs<HTMLTextAreaElement>('textarea[name="engineering_json"]', host)!;
   const narrateInput = qs<HTMLInputElement>('input[name="engineering_narrate"]', host)!;
   let currentDraft: EngineeringInputDraft | null = null;
@@ -365,6 +390,12 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
     if (disposed) return;
     recordBox.innerHTML = renderRecord(record);
     bindDownload(recordBox, projectId);
+    const ready = Boolean(record.present && !record.stale && (record.counts?.total || 0) > 0);
+    exampleButton.disabled = !ready;
+    exampleButton.setAttribute('aria-disabled', ready ? 'false' : 'true');
+    exampleHelp.textContent = ready
+      ? 'Contoh uji dapat dibuka. Contoh ini terpisah dan tidak masuk ke project atau perhitungan ini.'
+      : 'Contoh baru dapat dibuka setelah data disimpan dan perhitungan dijalankan.';
   }).catch((error) => {
     if (disposed) return;
     recordBox.innerHTML = errorState(error instanceof Error ? error.message : 'Gagal memuat record engineering.');
@@ -373,6 +404,26 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
   void loadModel();
   void loadDraft(true);
   void loadRecord();
+
+  exampleButton.addEventListener('click', async () => {
+    setBusy(exampleButton, true, 'Menyiapkan contoh…');
+    try {
+      const blob = await api.engineeringExampleDrawing();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'CONTOH-UJI-Gambar-Kerja.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast('Contoh uji berlabel telah diunduh.', 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Gagal mengunduh contoh gambar.', 'error');
+    } finally {
+      setBusy(exampleButton, false);
+    }
+  });
 
   function parseTextarea(): Record<string, unknown> | null {
     const raw = textarea.value.trim();
@@ -467,6 +518,16 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
       if (disposed) return;
       resultBox.innerHTML = renderResult(result);
       bindDownload(resultBox, projectId);
+      const readyAfterRun = Boolean(
+        result.engineering_record?.saved
+        && !result.engineering_record?.stale
+        && (result.engineering_record?.counts?.total || 0) > 0
+      );
+      exampleButton.disabled = !readyAfterRun;
+      exampleButton.setAttribute('aria-disabled', readyAfterRun ? 'false' : 'true');
+      exampleHelp.textContent = readyAfterRun
+        ? 'Contoh uji dapat dibuka. Contoh ini terpisah dan tidak masuk ke project atau perhitungan ini.'
+        : 'Contoh baru dapat dibuka setelah data disimpan dan perhitungan dijalankan.';
       await Promise.all([loadDraft(false), loadRecord(), loadModel()]);
     } catch (error) {
       if (disposed) return;
