@@ -138,13 +138,12 @@ test('engineering record mengembalikan hasil pipeline untuk dipulihkan setelah r
   assert.equal(legacy.body.data.result.engineering_record.revision, 2);
 });
 
-test('endpoint contoh uji mengunduh PDF nyata', async () => {
-  const res = await request('/api/engineering/example/drawings/export');
+test('unduhan engineering tetap berasal dari proyek', async () => {
+  const project = await makeProject('Unduhan Gambar Proyek');
+  const res = await request(`/api/projects/${project.id}/drawings/export`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'application/pdf');
-  assert.match(res.headers.get('content-disposition') || '', /CONTOH-UJI-Gambar-Kerja\.pdf/);
   assert.equal(res.buffer.subarray(0, 5).toString('latin1'), '%PDF-');
-  assert.ok(res.buffer.length > 10000);
 });
 
 /* ----------------------- konsultasi anggaran AI ----------------------- */
@@ -210,4 +209,28 @@ test('orchestrator menilai anggaran besar sebagai cukup dan mempertahankan nomin
   assert.ok(followUp.body.data.budget_consultation);
   assert.equal(followUp.body.data.budget_consultation.budget.nominal, 10_000_000_000);
   assert.equal(followUp.body.data.budget_consultation.status, 'sufficient');
+});
+
+test('pertanyaan penghematan tanpa nominal dijawab dengan bahasa pengguna dan angka RAB', async () => {
+  const project = await makeProject('Hemat Anggaran');
+  const res = await request(`/api/orchestrator/${project.id}`, {
+    method: 'POST',
+    body: { message: 'anggaran masih bisa dihemat?' },
+  });
+  assert.equal(res.status, 200);
+  const data = res.body.data;
+  assert.deepEqual(data.stages_run, ['house_planning', 'cost_estimation', 'budget_optimization']);
+  const optimization = data.results.budget_optimization;
+  assert.equal(optimization.result.total_savings_computed, null);
+  assert.ok(optimization.result.top_contributors.length > 0);
+  assert.ok(optimization.result.baseline.total > 0);
+
+  // Respons tidak boleh berupa instruksi teknis mentah atau narasi baseline kosong.
+  assert.match(data.summary, /penghematan belum dapat dipastikan/i);
+  assert.match(data.summary, /biaya terbesar/i);
+  assert.doesNotMatch(data.summary, /Belum ada skenario optimasi|deterministic tools/i);
+  assert.ok(data.next_actions.length > 0);
+  assert.ok(data.next_actions.every((item) => !/scenarios|wbs_code|reason/i.test(item)));
+  assert.doesNotMatch(optimization.summary, /Belum ada skenario/i);
+  assert.match(optimization.summary, /biaya terbesar/i);
 });

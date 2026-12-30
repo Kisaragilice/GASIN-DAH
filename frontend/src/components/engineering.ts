@@ -518,8 +518,6 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
           </div>
         </div>
         <div data-eng-record>${skeleton(1)}</div>
-        <button class="btn btn-secondary" type="button" data-eng-download-example disabled aria-disabled="true">${icon('i-download')} Lihat/unduh contoh uji berlabel</button>
-        <p class="muted small" data-eng-example-help>Contoh baru dapat dibuka setelah data disimpan dan perhitungan dijalankan.</p>
       </section>
 
       <div class="span-2" data-eng-result></div>
@@ -531,8 +529,6 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
   const draftBox = qs<HTMLElement>('[data-eng-draft]', host)!;
   const recordBox = qs<HTMLElement>('[data-eng-record]', host)!;
   const resultBox = qs<HTMLElement>('[data-eng-result]', host)!;
-  const exampleButton = qs<HTMLButtonElement>('[data-eng-download-example]', host)!;
-  const exampleHelp = qs<HTMLElement>('[data-eng-example-help]', host)!;
   const formRoot = qs<HTMLElement>('[data-eng-form]', host)!;
   const narrateInput = qs<HTMLInputElement>('input[name="engineering_narrate"]', host)!;
 
@@ -564,12 +560,6 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
     } else {
       resultBox.innerHTML = '';
     }
-    const ready = Boolean(record.present && !record.stale && (record.counts?.calculated || 0) > 0);
-    exampleButton.disabled = !ready;
-    exampleButton.setAttribute('aria-disabled', ready ? 'false' : 'true');
-    exampleHelp.textContent = ready
-      ? 'Contoh uji dapat dibuka. Contoh ini terpisah dan tidak masuk ke project atau perhitungan ini.'
-      : 'Contoh baru dapat dibuka setelah data disimpan dan perhitungan dijalankan.';
   }).catch((error) => {
     if (disposed) return;
     recordBox.innerHTML = errorState(error instanceof Error ? error.message : 'Gagal memuat riwayat perhitungan.');
@@ -578,28 +568,6 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
   void loadModel();
   void loadDraft(true);
   void loadRecord();
-
-  exampleButton.addEventListener('click', async () => {
-    setBusy(exampleButton, true, 'Menyiapkan contoh…');
-    try {
-      const blob = await api.engineeringExampleDrawing();
-      downloadBlob(blob, 'CONTOH-UJI-Gambar-Kerja.pdf');
-      toast('Contoh uji berlabel telah diunduh.', 'success');
-    } catch (error) {
-      toast(error instanceof Error ? error.message : 'Gagal mengunduh contoh gambar.', 'error');
-    } finally {
-      if (!disposed) setBusy(exampleButton, false);
-      // setBusy(false) mengaktifkan kembali tombol; pulihkan gate sesuai record.
-      if (!disposed) {
-        api.engineeringRecord(projectId).then((record) => {
-          if (disposed) return;
-          const ready = Boolean(record.present && !record.stale && (record.counts?.calculated || 0) > 0);
-          exampleButton.disabled = !ready;
-          exampleButton.setAttribute('aria-disabled', ready ? 'false' : 'true');
-        }).catch(() => {});
-      }
-    }
-  });
 
   async function saveForm(silent = false): Promise<boolean> {
     let body: Record<string, unknown>;
@@ -659,16 +627,6 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
       if (disposed) return;
       resultBox.innerHTML = renderResult(result);
       bindDownload(resultBox, projectId);
-      const readyAfterRun = Boolean(
-        result.engineering_record?.saved
-        && !result.engineering_record?.stale
-        && (result.engineering_record?.counts?.calculated || 0) > 0
-      );
-      exampleButton.disabled = !readyAfterRun;
-      exampleButton.setAttribute('aria-disabled', readyAfterRun ? 'false' : 'true');
-      exampleHelp.textContent = readyAfterRun
-        ? 'Contoh uji dapat dibuka. Contoh ini terpisah dan tidak masuk ke project atau perhitungan ini.'
-        : 'Contoh baru dapat dibuka setelah data disimpan dan perhitungan dijalankan.';
       await Promise.all([loadDraft(false), loadRecord(), loadModel()]);
     } catch (error) {
       if (disposed) return;

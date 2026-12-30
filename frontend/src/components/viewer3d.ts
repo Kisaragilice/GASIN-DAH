@@ -10,6 +10,11 @@
  * - Ruang digambar sebagai pelat lantai berwarna + dinding partisi 3D
  *   (dinding luar lebih tebal, dinding antar-ruang lebih tipis) setinggi
  *   plafon lantai, tanpa plafon agar interior terlihat dari atas.
+ * - Bangunan dan pelat tapak dipusatkan di titik nol sehingga komposisi
+ *   selalu di tengah kanvas.
+ * - Tekstur prosedural (lantai, dinding, beton, tapak) tanpa aset eksternal,
+ *   plus pintu dan jendela dari bukaan Building Model deterministik yang
+ *   sama dengan gambar kerja.
  * - Kamera orbit manual: drag kiri = putar, roda/pinch = zoom, drag kanan
  *   atau Shift+drag = geser (pan) sesuai skala layar.
  *
@@ -18,7 +23,7 @@
  * - `dispose()` melepas geometri, material, renderer, dan listener.
  */
 
-import type { FloorPlan, FloorRoom, RoomCategory } from '../types.js';
+import type { FloorOpening, FloorPlan, FloorRoom, RoomCategory } from '../types.js';
 import { escapeHtml, formatNumber } from '../utils.js';
 
 const CATEGORY_COLOR: Record<RoomCategory, number> = {
@@ -45,8 +50,12 @@ const CATEGORY_NAME: Record<RoomCategory, string> = {
 const WALL_COLOR = 0xf4f0e4;
 const WALL_EXTERIOR_COLOR = 0xe6e1d2;
 const SLAB_COLOR = 0xcfcabb;
-const GROUND_COLOR = 0xdedcd2;
+const GROUND_COLOR = 0xd7dccb;
 const EDGE_COLOR = 0x2b2b2b;
+const DOOR_COLOR = 0x9a6338;
+const DOOR_FRAME_COLOR = 0x5c4630;
+const WINDOW_FRAME_COLOR = 0x4f5559;
+const WINDOW_GLASS_COLOR = 0x8ec5df;
 const MIN_DISTANCE = 3;
 const MAX_DISTANCE = 90;
 
@@ -181,16 +190,28 @@ export class ThreeViewer {
     fill.position.set(-16, 12, -12);
     this.scene.add(hemi, dir, fill);
 
-    // Pelat tanah di sekitar tapak (konteks, tidak menutupi ruang).
+    // Pelat tanah di sekitar tapak, tepat di tengah (titik nol) bersama
+    // bangunan sehingga komposisi tidak berat ke satu sisi.
+    const groundRadius = Math.max(this.active.width_m, this.active.depth_m) * 1.35;
+    const groundTexture = makeGroundTexture(THREE, Math.max(2, Math.round(groundRadius / 1.2)));
     const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(Math.max(this.active.width_m, this.active.depth_m) * 1.35, 48),
-      new THREE.MeshLambertMaterial({ color: GROUND_COLOR }),
+      new THREE.CircleGeometry(groundRadius, 56),
+      new THREE.MeshLambertMaterial({ color: GROUND_COLOR, map: groundTexture }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.24;
     this.scene.add(ground);
 
-    this.buildFloor(THREE);
+    // Grup bangunan digeser setengah lebar/kedalaman agar pusat denah berada
+    // di (0, 0); kamera, pan, dan pelat tanah memakai titik nol yang sama.
+    const root = new THREE.Group();
+    root.position.set(
+      -(Number(this.active.width_m) || 10) / 2,
+      0,
+      -(Number(this.active.depth_m) || 8) / 2,
+    );
+    this.scene.add(root);
+    this.buildFloor(THREE, root);
     this.frameModel();
     this.applyCamera();
     this.bindInteraction(canvas);
@@ -207,23 +228,25 @@ export class ThreeViewer {
     const diagonal = Math.hypot(this.active.width_m, this.active.depth_m);
     this.distance = Math.max(8, diagonal * 1.25);
     this.polar = 0.92;
+    this.target = { x: 0, z: 0 };
   }
 
   /**
-   * Bangun lantai aktif saja: pelat lantai, pelat warna tiap ruang, dan
-   * dinding partisi 3D dari batas ruang (dinding luar & antar-ruang).
+   * Bangun lantai aktif saja: pelat lantai, pelat warna tiap ruang, dinding
+   * partisi 3D, pintu, dan jendela dari bukaan Building Model.
+   * Semua geometri ditambahkan ke `root` yang sudah dipusatkan di (0, 0).
    */
-  private buildFloor(THREE: typeof import('three')): void {
-    if (!this.scene) return;
+  private buildFloor(THREE: typeof import('three'), root: import('three').Group): void {
     const width = Number(this.active.width_m) || 10;
     const depth = Number(this.active.depth_m) || 8;
     const slabThickness = 0.22;
     const floorTile = 0.04;
     const wallHeight = this.wallHeight;
 
-    // Pelat lantai.
+    // Pelat lantai dengan tekstur beton halus.
     const slabMat = new THREE.MeshStandardMaterial({
       color: SLAB_COLOR,
+      map: makeConcreteTexture(THREE, Math.max(1, width / 1.6), Math.max(1, depth / 1.6)),
       roughness: 0.92,
       metalness: 0,
     });
@@ -231,10 +254,10 @@ export class ThreeViewer {
     const slab = new THREE.Mesh(slabGeometry, slabMat);
     const slabPosition = new THREE.Vector3(width / 2, -slabThickness / 2, depth / 2);
     slab.position.copy(slabPosition);
-    this.scene.add(slab);
-    addEdges(THREE, this.scene, slabGeometry, slabPosition, 0.35);
+    root.add(slab);
+    addEdges(THREE, root, slabGeometry, slabPosition, 0.35);
 
-    // Ruang: pelat lantai berwarna + target raycast.
+    // Ruang: pelat lantai berwarna + tekstur keramik + target raycast.
     const validRooms: FloorRoom[] = [];
     for (const room of this.active.rooms) {
       if (room.x < -0.01 || room.y < -0.01) continue;
@@ -245,7 +268,13 @@ export class ThreeViewer {
       const baseColor = CATEGORY_COLOR[room.category || 'other'];
       const boxMat = new THREE.MeshStandardMaterial({
         color: baseColor,
-        roughness: 0.86,
+        map: makeTileTexture(
+          THREE,
+          Math.max(1, room.width / 0.6),
+          Math.max(1, room.depth / 0.6),
+          room.category === 'bathroom',
+        ),
+        roughness: 0.78,
         metalness: 0,
       });
       const boxGeometry = new THREE.BoxGeometry(
@@ -260,13 +289,13 @@ export class ThreeViewer {
         room.y + room.depth / 2,
       );
       box.position.copy(boxPosition);
-      this.scene.add(box);
+      root.add(box);
       this.roomMeshes.push({ mesh: box, material: boxMat, baseColor, room });
 
       if (room.label && room.width >= 2.4 && room.depth >= 2.0) {
         const sprite = makeLabel(THREE, room.label);
         sprite.position.set(room.x + room.width / 2, wallHeight + 0.35, room.y + room.depth / 2);
-        this.scene.add(sprite);
+        root.add(sprite);
       }
     }
 
@@ -275,16 +304,6 @@ export class ThreeViewer {
     const walls = collectWallSegments(validRooms, width, depth);
     const exteriorT = 0.17;
     const interiorT = 0.1;
-    const extMat = new THREE.MeshStandardMaterial({
-      color: WALL_EXTERIOR_COLOR,
-      roughness: 0.85,
-      metalness: 0,
-    });
-    const intMat = new THREE.MeshStandardMaterial({
-      color: WALL_COLOR,
-      roughness: 0.88,
-      metalness: 0,
-    });
 
     for (const wall of walls) {
       const t = wall.exterior ? exteriorT : interiorT;
@@ -292,20 +311,36 @@ export class ThreeViewer {
       const geometry = wall.orient === 'h'
         ? new THREE.BoxGeometry(length, wallHeight, t)
         : new THREE.BoxGeometry(t, wallHeight, length);
-      const mesh = new THREE.Mesh(geometry, wall.exterior ? extMat : intMat);
+      const material = new THREE.MeshStandardMaterial({
+        color: wall.exterior ? WALL_EXTERIOR_COLOR : WALL_COLOR,
+        map: makeWallTexture(THREE, wall.exterior, length, wallHeight),
+        roughness: wall.exterior ? 0.86 : 0.9,
+        metalness: 0,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
       const position = wall.orient === 'h'
         ? new THREE.Vector3((wall.a + wall.b) / 2, wallHeight / 2, wall.coord)
         : new THREE.Vector3(wall.coord, wallHeight / 2, (wall.a + wall.b) / 2);
       mesh.position.copy(position);
-      this.scene.add(mesh);
-      addEdges(THREE, this.scene, geometry, position, 0.42);
+      root.add(mesh);
+      addEdges(THREE, root, geometry, position, 0.42);
+    }
+
+    // Pintu & jendela: panel tipis di bidang dinding, memakai bukaan yang
+    // diturunkan backend dari geometri ruang (sama dengan gambar kerja).
+    const openings = this.active.openings;
+    for (const door of openings?.doors || []) {
+      addOpeningPanel(THREE, root, door, door.exterior ? exteriorT : interiorT, wallHeight);
+    }
+    for (const window of openings?.windows || []) {
+      addOpeningPanel(THREE, root, window, window.exterior ? exteriorT : interiorT, wallHeight);
     }
   }
 
   private addOverlay(): void {
     const overlay = document.createElement('div');
     overlay.className = 'fp-3d-help';
-    const floorLabel = `Lantai ${this.active.floor_index} · dinding ruang 3D`;
+    const floorLabel = `Lantai ${this.active.floor_index} · dinding, pintu & jendela 3D`;
     const total = this.floors.length;
     const scope = total > 1 ? `hanya lantai ini (dari ${total})` : 'satu lantai';
     overlay.innerHTML =
@@ -316,8 +351,9 @@ export class ThreeViewer {
 
   private applyCamera(): void {
     if (!this.camera) return;
-    const lookX = this.active.width_m / 2 + this.target.x;
-    const lookZ = this.active.depth_m / 2 + this.target.z;
+    // Bangunan sudah dipusatkan di titik nol; target pan langsung koordinat dunia.
+    const lookX = this.target.x;
+    const lookZ = this.target.z;
     const lookY = Math.min(this.wallHeight * 0.42, 1.4);
     const sinP = Math.sin(this.polar);
     this.camera.position.set(
@@ -442,8 +478,9 @@ export class ThreeViewer {
     // Tarik konten mengikuti kursor: kamera bergerak berlawanan arah.
     const moveX = (-dx * rightX + dy * forwardX) * worldPerPixel;
     const moveZ = (-dx * rightZ + dy * forwardZ) * worldPerPixel;
-    this.target.x = clamp(this.target.x + moveX, -this.active.width_m, this.active.width_m);
-    this.target.z = clamp(this.target.z + moveZ, -this.active.depth_m, this.active.depth_m);
+    // Batasi pan agar bangunan tidak hilang jauh dari layar.
+    this.target.x = clamp(this.target.x + moveX, -this.active.width_m * 0.55, this.active.width_m * 0.55);
+    this.target.z = clamp(this.target.z + moveZ, -this.active.depth_m * 0.55, this.active.depth_m * 0.55);
   }
 
   private zoomBy(factor: number): void {
@@ -587,11 +624,21 @@ export class ThreeViewer {
     this.resizeObserver?.disconnect();
     if (this.scene) {
       this.scene.traverse((object) => {
-        const mesh = object as import('three').Mesh;
-        if (mesh.geometry) mesh.geometry.dispose();
-        const material = mesh.material;
-        if (Array.isArray(material)) material.forEach((entry) => entry.dispose());
-        else material?.dispose();
+        const item = object as import('three').Object3D & {
+          geometry?: import('three').BufferGeometry;
+          material?: import('three').Material | import('three').Material[];
+        };
+        item.geometry?.dispose();
+        const materials = Array.isArray(item.material)
+          ? item.material
+          : (item.material ? [item.material] : []);
+        for (const material of materials) {
+          const mapped = material as import('three').Material & {
+            map?: import('three').Texture | null;
+          };
+          mapped.map?.dispose();
+          material.dispose();
+        }
       });
     }
     this.renderer?.dispose();
@@ -664,7 +711,7 @@ function makeWall(
  */
 function addEdges(
   THREE: typeof import('three'),
-  scene: import('three').Scene,
+  parent: import('three').Object3D,
   geometry: import('three').BufferGeometry,
   position: import('three').Vector3,
   opacity = 0.5,
@@ -674,7 +721,232 @@ function addEdges(
     new THREE.LineBasicMaterial({ color: EDGE_COLOR, transparent: true, opacity }),
   );
   lines.position.set(position.x, position.y, position.z);
-  scene.add(lines);
+  parent.add(lines);
+}
+
+/* --------------------- Tekstur prosedural (tanpa aset) ------------------- */
+
+function createCanvasTexture(
+  THREE: typeof import('three'),
+  draw: (context: CanvasRenderingContext2D, size: number) => void,
+  size = 96,
+): import('three').CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (context) draw(context, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** Keramik/ubin lantai: warna dasar material dikalikan pola abu terang. */
+function makeTileTexture(
+  THREE: typeof import('three'),
+  repeatX: number,
+  repeatY: number,
+  bathroom: boolean,
+): import('three').CanvasTexture {
+  const texture = createCanvasTexture(THREE, (context, size) => {
+    context.fillStyle = bathroom ? '#e9eef0' : '#f3f2ef';
+    context.fillRect(0, 0, size, size);
+    const cell = size / 2;
+    for (let row = 0; row < 2; row += 1) {
+      for (let col = 0; col < 2; col += 1) {
+        const shade = (row + col) % 2 === 0 ? '#fafafa' : '#ececec';
+        context.fillStyle = shade;
+        context.fillRect(col * cell + 2, row * cell + 2, cell - 4, cell - 4);
+      }
+    }
+    context.strokeStyle = bathroom ? '#c3ced2' : '#cfcac0';
+    context.lineWidth = 3;
+    for (let i = 0; i <= 2; i += 1) {
+      const p = i * cell;
+      context.beginPath();
+      context.moveTo(p, 0);
+      context.lineTo(p, size);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(0, p);
+      context.lineTo(size, p);
+      context.stroke();
+    }
+  });
+  texture.repeat.set(Math.max(1, repeatX), Math.max(1, repeatY));
+  return texture;
+}
+
+/** Dinding: plester halus di dalam, susunan bata tipis di luar. */
+function makeWallTexture(
+  THREE: typeof import('three'),
+  exterior: boolean,
+  length: number,
+  height: number,
+): import('three').CanvasTexture {
+  const texture = createCanvasTexture(THREE, (context, size) => {
+    context.fillStyle = '#faf9f5';
+    context.fillRect(0, 0, size, size);
+    if (exterior) {
+      const rows = 4;
+      const rowH = size / rows;
+      context.strokeStyle = '#d5d0c6';
+      context.lineWidth = 2;
+      for (let row = 0; row < rows; row += 1) {
+        const y = row * rowH;
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(size, y);
+        context.stroke();
+        const offset = row % 2 === 0 ? 0 : size / 4;
+        for (let x = offset; x <= size; x += size / 2) {
+          context.beginPath();
+          context.moveTo(x, y);
+          context.lineTo(x, y + rowH);
+          context.stroke();
+        }
+      }
+    } else {
+      context.strokeStyle = '#e6e2d9';
+      context.lineWidth = 1;
+      for (let i = 0; i < 8; i += 1) {
+        const y = (i * 13) % size;
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(size, y + ((i % 3) - 1) * 2);
+        context.stroke();
+      }
+    }
+  }, 64);
+  texture.repeat.set(Math.max(1, length / 1.3), Math.max(1, height / 1.3));
+  return texture;
+}
+
+function makeConcreteTexture(
+  THREE: typeof import('three'),
+  repeatX: number,
+  repeatY: number,
+): import('three').CanvasTexture {
+  const texture = createCanvasTexture(THREE, (context, size) => {
+    context.fillStyle = '#f1f0ec';
+    context.fillRect(0, 0, size, size);
+    for (let i = 0; i < 90; i += 1) {
+      const x = (i * 37) % size;
+      const y = (i * 61) % size;
+      const shade = 214 + ((i * 17) % 28);
+      context.fillStyle = `rgb(${shade},${shade},${shade - 4})`;
+      context.fillRect(x, y, 2, 2);
+    }
+  }, 64);
+  texture.repeat.set(Math.max(1, repeatX), Math.max(1, repeatY));
+  return texture;
+}
+
+/** Tapak: rumput/kerikil halus dengan variasi terang-gelap deterministik. */
+function makeGroundTexture(THREE: typeof import('three'), repeat: number): import('three').CanvasTexture {
+  const texture = createCanvasTexture(THREE, (context, size) => {
+    context.fillStyle = '#f3f4ec';
+    context.fillRect(0, 0, size, size);
+    for (let i = 0; i < 140; i += 1) {
+      const x = (i * 29) % size;
+      const y = (i * 47) % size;
+      const tone = i % 3 === 0 ? '#e1e7d6' : (i % 3 === 1 ? '#eaece1' : '#f7f7ef');
+      context.fillStyle = tone;
+      context.beginPath();
+      context.arc(x, y, 2 + (i % 3), 0, Math.PI * 2);
+      context.fill();
+    }
+  }, 96);
+  texture.repeat.set(Math.max(1, repeat), Math.max(1, repeat));
+  return texture;
+}
+
+/* ------------------------ Pintu & jendela 3D ----------------------------- */
+
+/**
+ * Panel pintu/jendela tipis di bidang dinding. Bingkai dan panel sedikit lebih
+ * tebal dari dinding agar terbaca dari dalam maupun luar tanpa memotong mesh
+ * dinding. Dimensi mengikuti lebar bukaan dari Building Model; tinggi
+ * pintu/jendela adalah tampilan skematik, bukan detail kusen DED.
+ */
+function addOpeningPanel(
+  THREE: typeof import('three'),
+  root: import('three').Object3D,
+  opening: FloorOpening,
+  wallThickness: number,
+  wallHeight: number,
+): void {
+  const isDoor = opening.kind === 'door';
+  const center = Number(opening.center) || 0;
+  const coord = Number(opening.coord) || 0;
+  const width = Math.max(0.5, Number(opening.width) || 0.8);
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: isDoor ? DOOR_FRAME_COLOR : WINDOW_FRAME_COLOR,
+    roughness: 0.68,
+    metalness: isDoor ? 0 : 0.3,
+  });
+  const panelMat = new THREE.MeshStandardMaterial({
+    color: isDoor ? DOOR_COLOR : WINDOW_GLASS_COLOR,
+    roughness: isDoor ? 0.72 : 0.22,
+    metalness: isDoor ? 0 : 0.15,
+  });
+
+  const addBox = (
+    alongCenter: number,
+    yCenter: number,
+    alongLength: number,
+    height: number,
+    thickness: number,
+    material: import('three').Material,
+  ): import('three').Mesh => {
+    const geometry = opening.orient === 'h'
+      ? new THREE.BoxGeometry(alongLength, height, thickness)
+      : new THREE.BoxGeometry(thickness, height, alongLength);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(
+      opening.orient === 'h' ? alongCenter : coord,
+      yCenter,
+      opening.orient === 'h' ? coord : alongCenter,
+    );
+    root.add(mesh);
+    return mesh;
+  };
+
+  if (isDoor) {
+    const doorHeight = Math.min(2.1, Math.max(1.8, wallHeight - 0.25));
+    const frameHeight = doorHeight + 0.06;
+    addBox(center, frameHeight / 2, width + 0.06, frameHeight, wallThickness + 0.045, frameMat);
+    const panelHeight = Math.max(1.5, doorHeight - 0.08);
+    addBox(center, panelHeight / 2 + 0.02, Math.max(0.42, width - 0.12), panelHeight, wallThickness + 0.075, panelMat);
+
+    // Pegangan pintu kecil di kedua sisi agar terbaca sebagai pintu.
+    const knobMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.35, metalness: 0.65 });
+    const knobGeometry = new THREE.SphereGeometry(0.035, 10, 8);
+    const along = center + Math.max(0.12, width * 0.3);
+    for (const side of [-1, 1]) {
+      const offset = side * (wallThickness / 2 + 0.07);
+      const knob = new THREE.Mesh(knobGeometry, knobMat);
+      knob.position.set(
+        opening.orient === 'h' ? along : coord + offset,
+        1.02,
+        opening.orient === 'h' ? coord + offset : along,
+      );
+      root.add(knob);
+    }
+    return;
+  }
+
+  const windowHeight = Math.min(1.25, Math.max(0.75, wallHeight * 0.42));
+  const sill = Math.min(0.95, Math.max(0.55, wallHeight - windowHeight - 0.35));
+  const centerY = sill + windowHeight / 2;
+  addBox(center, centerY, width + 0.06, windowHeight + 0.12, wallThickness + 0.045, frameMat);
+  addBox(center, centerY, Math.max(0.35, width - 0.12), Math.max(0.5, windowHeight - 0.12), wallThickness + 0.075, panelMat);
+  // Kusen tengah (mullion) vertikal & horizontal.
+  addBox(center, centerY, 0.055, Math.max(0.5, windowHeight - 0.1), wallThickness + 0.095, frameMat);
+  addBox(center, centerY, Math.max(0.35, width - 0.1), 0.055, wallThickness + 0.095, frameMat);
 }
 
 /** Mencampur dua warna hex dengan rasio t (0 = a, 1 = b). */

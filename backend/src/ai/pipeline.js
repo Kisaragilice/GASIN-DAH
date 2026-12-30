@@ -394,16 +394,29 @@ export function summarizePipeline({ results, failures, skipped } = {}) {
     }
     const optimization = results.budget_optimization;
     if (optimization) {
-      parts.push(typeof optimization.result.total_savings_computed === 'number'
-        ? `Selisih skenario Rp${optimization.result.total_savings_computed} (belum tervalidasi teknis).`
-        : 'Belum ada skenario optimasi yang dihitung.');
+      const scenarios = Array.isArray(optimization.result.scenarios) ? optimization.result.scenarios : [];
+      if (scenarios.length > 0 && typeof optimization.result.total_savings_computed === 'number') {
+        parts.push(`Selisih skenario Rp${optimization.result.total_savings_computed.toLocaleString('id-ID')} (belum tervalidasi teknis).`);
+      } else {
+        const top = (Array.isArray(optimization.result.top_contributors) ? optimization.result.top_contributors : [])
+          .filter((item) => item?.name)
+          .slice(0, 3)
+          .map((item) => (
+            typeof item.share_pct === 'number'
+              ? `${item.name} (${String(item.share_pct).replace('.', ',')}% biaya)`
+              : item.name
+          ));
+        parts.push(
+          `Belum ada perubahan pekerjaan yang dipilih, jadi penghematan belum dapat dipastikan${top.length ? `; biaya terbesar ada pada ${top.join(', ')}` : ''}.`,
+        );
+      }
     }
     const qa = results.quality_assurance;
     if (qa) {
       const counts = qa.result.findings_by_severity || {};
       parts.push(`QA: ${counts.Critical || 0} Critical, ${counts.High || 0} High dari ${qa.result.checked_rows} baris.`);
     }
-    parts.push('Angka berasal dari deterministic tools; narasi tidak mengubahnya.');
+    parts.push('Semua angka dihitung dari data proyek dan tidak diubah oleh penjelasan AI.');
   }
 
   const missing = [...new Set(done.flatMap(([, envelope]) => envelope.missing_information || []))];

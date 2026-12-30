@@ -319,7 +319,12 @@ test('budget optimization: tanpa skenario tidak mengarang angka', async () => {
   const result = await runBudgetOptimization({ input: {}, narrate: false, db });
   assert.equal(result.result.total_savings_computed, null);
   assert.equal(result.result.scenarios.length, 0);
-  assert.ok(result.next_actions.some((item) => /scenarios/i.test(item)));
+  assert.ok(result.next_actions.length > 0);
+  assert.ok(result.next_actions.every((item) => !/scenarios|wbs_code|reason/i.test(item)),
+    'langkah berikutnya harus berbahasa pengguna, bukan instruksi teknis skema');
+  assert.ok(result.result.top_contributors.length > 0);
+  assert.match(result.summary, /biaya terbesar/i);
+  assert.doesNotMatch(result.summary, /Belum ada skenario/i);
 });
 
 /* ------------------------------------------------------------------ */

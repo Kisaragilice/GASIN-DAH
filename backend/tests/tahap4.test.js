@@ -297,6 +297,15 @@ test('API denah: generate otomatis, kustomisasi, regenerate, dan otorisasi', asy
     assert.ok(room.x + room.width <= first.body.data.floors[0].width_m + 0.05);
     assert.ok(room.y + room.depth <= first.body.data.floors[0].depth_m + 0.05);
   }
+  // Bukaan (pintu/jendela) dari Building Model ikut agar 3D sama dengan gambar kerja.
+  for (const floor of first.body.data.floors) {
+    assert.ok(Array.isArray(floor.openings?.doors) && floor.openings.doors.length > 0);
+    assert.ok(Array.isArray(floor.openings?.windows));
+    for (const opening of [...floor.openings.doors, ...floor.openings.windows]) {
+      assert.ok(opening.orient === 'h' || opening.orient === 'v');
+      assert.ok(opening.width > 0);
+    }
+  }
   // Persisten: GET kedua tidak generate ulang.
   const second = await request(`/api/projects/${projectId}/floors`, { token });
   assert.equal(second.body.data.floors[0].id, first.body.data.floors[0].id);

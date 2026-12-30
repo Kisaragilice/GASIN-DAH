@@ -325,5 +325,4 @@ Error antrean/kuota: `429 AI_QUOTA_EXCEEDED`, `503 AI_QUEUE_FULL`,
 | PUT | `/api/engineering/projects/:id/engineering-input` | Simpan input engineering eksplisit (`frame`, `engineering`, `design_parameters`, `members`, `design_elements`, `mep`, `specifications`) |
 | DELETE | `/api/engineering/projects/:id/engineering-input` | Hapus input tersimpan |
 | GET | `/api/engineering/projects/:id/engineering-record` | Record terbaru + `stale`/`stale_reasons` (geometri/input) + `result` terpulihkan dari snapshot (fallback ringkas untuk record lama) + riwayat |
-| GET | `/api/engineering/example/drawings/export` | Unduh PDF contoh uji berlabel `CONTOH UJI` (butuh JWT; tidak menyimpan proyek/record) |
 | POST | `/api/engineering/projects/:id/pipeline` | Jalankan pipeline deterministik (memakai input tersimpan bila ada; `requires_data` bila 0 elemen `calculated`) |

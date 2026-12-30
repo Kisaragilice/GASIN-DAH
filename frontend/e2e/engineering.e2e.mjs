@@ -5,7 +5,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8235';
@@ -103,17 +102,6 @@ test('tab Rekayasa menjalankan pipeline dan menampilkan hasil deterministik', as
       const restoredText = await page.textContent('[data-eng-result]');
       assert.match(restoredText, /SL-E2E/);
       assert.match(restoredText, /Hasil perhitungan/);
-      assert.equal(await page.isDisabled('[data-eng-download-example]'), false);
-
-      // Tombol contoh uji harus benar-benar mengunduh PDF berlabel CONTOH UJI.
-      const [download] = await Promise.all([
-        page.waitForEvent('download', { timeout: 30000 }),
-        page.click('[data-eng-download-example]'),
-      ]);
-      assert.equal(download.suggestedFilename(), 'CONTOH-UJI-Gambar-Kerja.pdf');
-      const downloadPath = await download.path();
-      const pdfHead = (await readFile(downloadPath)).subarray(0, 5).toString('latin1');
-      assert.equal(pdfHead, '%PDF-');
 
       const saved = await api(`/engineering/projects/${project.id}/engineering-input`, { token });
       const savedEngineering = saved.input.engineering;

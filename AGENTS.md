@@ -1143,11 +1143,10 @@ tidak memanggil LLM asli.
      tampil tanpa hitung ulang.
   2. Unduhan blob memakai helper bersama `downloadBlob()` di
      `frontend/src/utils.ts` (anchor terpasang di DOM, `revokeObjectURL`
-     ditunda) untuk contoh uji, gambar kerja, export RAB, dan dokumen; router
+     ditunda) untuk gambar kerja, export RAB, dan dokumen; router
      (`frontend/src/router.ts`) mengabaikan anchor ber-`download` dan URL non
-     http(s) agar unduhan blob tidak diintersep menjadi navigasi; tombol contoh
-     tetap digate `present && !stale && calculated > 0` dan contoh tidak
-     menyimpan data ke proyek.
+     http(s) agar unduhan blob tidak diintersep menjadi navigasi. (Fitur contoh
+     uji terpisah sudah dihapus pada iterasi 30 Des 2026.)
   3. Konsultasi anggaran deterministik (`backend/src/ai/budget-consult.js`)
      dipicu nominal Rupiah di pesan orchestrator (mis. "100 juta",
      "Rp 150 jt", "1,2 miliar"): nominal menjadi `budget_limit` percakapan,

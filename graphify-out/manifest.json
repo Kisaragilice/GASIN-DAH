@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "backend/src/docs/openapi.js": {
-    "mtime": 1798652237.1549554,
-    "seen": 1798652293.4550748,
-    "ast_hash": "2b71e1d78d2418f626cfbac77578c4ad",
+    "mtime": 1798655666.8937151,
+    "seen": 1798655801.068696,
+    "ast_hash": "e41726ff90657443b2aa0aeb0de2212b",
     "semantic_hash": ""
   },
   "backend/src/http.js": {
@@ -134,15 +134,15 @@
     "ast_empty": true
   },
   "AGENTS.md": {
-    "mtime": 1798652777.118704,
-    "seen": 1798652783.2301743,
-    "ast_hash": "4e2eb5781f122517189136311c01efbd",
+    "mtime": 1798655666.8937151,
+    "seen": 1798655801.0690653,
+    "ast_hash": "93241bc91c17b5d6debd7c4568eb0a13",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798652777.118704,
-    "seen": 1798652783.2301822,
-    "ast_hash": "b6e3ed62c562d8333961e1f48f6234d4",
+    "mtime": 1798655742.8620217,
+    "seen": 1798655801.069073,
+    "ast_hash": "e1db30397de3a05db24a408167c51d8f",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -158,9 +158,9 @@
     "semantic_hash": "93694813d0379c15ea4dfc8d4ef276ee"
   },
   "docs/API_REFERENCE.md": {
-    "mtime": 1798652237.131955,
-    "seen": 1798652293.4554749,
-    "ast_hash": "822cb76cd5d5cd412f4d7e4d72005af2",
+    "mtime": 1798655637.6812122,
+    "seen": 1798655801.0690832,
+    "ast_hash": "d85d382419870270efc71e683df8e7c9",
     "semantic_hash": ""
   },
   "docs/COMPETITION.md": {
@@ -266,9 +266,9 @@
     "semantic_hash": ""
   },
   "frontend/src/api.ts": {
-    "mtime": 1798651641.5879896,
-    "seen": 1798652293.4553177,
-    "ast_hash": "86ab880da6a61fa64e8aae7e5bbb26ba",
+    "mtime": 1798655404.7091928,
+    "seen": 1798655801.0689273,
+    "ast_hash": "531aaf91a0db334e69ab4d934bf050e4",
     "semantic_hash": ""
   },
   "frontend/src/components/ui.ts": {
@@ -404,9 +404,9 @@
     "semantic_hash": ""
   },
   "frontend/src/types.ts": {
-    "mtime": 1798651966.5465355,
-    "seen": 1798652293.4554126,
-    "ast_hash": "e39262cd4e2cd8b77d68ed4adb855a76",
+    "mtime": 1798655482.5685382,
+    "seen": 1798655801.069021,
+    "ast_hash": "7dca1511a4deb139b78f455f35d47c58",
     "semantic_hash": ""
   },
   "frontend/src/utils.ts": {
@@ -752,9 +752,9 @@
     "semantic_hash": ""
   },
   "backend/src/ai/specialists/budget-optimization.js": {
-    "mtime": 1797963496.1073725,
-    "seen": 1798001786.7380095,
-    "ast_hash": "922bcf50d9f217f61944bd2f18523e57",
+    "mtime": 1798655450.1179779,
+    "seen": 1798655801.0686321,
+    "ast_hash": "c04b2639b35bc1d79b13440b02246194",
     "semantic_hash": ""
   },
   "backend/src/ai/specialists/cost-estimation.js": {
@@ -806,21 +806,21 @@
     "semantic_hash": ""
   },
   "backend/tests/specialists.test.js": {
-    "mtime": 1797365674.5747912,
-    "seen": 1797427011.7013748,
-    "ast_hash": "2d0da923a6b6c4b27ceee11e6fd9e17e",
+    "mtime": 1798655456.6970913,
+    "seen": 1798655801.0688791,
+    "ast_hash": "c11bf9b38e3f03d6d8378e8ea5967df0",
     "semantic_hash": ""
   },
   "docs/SPECIALISTS.md": {
-    "mtime": 1797317507.5502813,
-    "seen": 1797317621.1607163,
-    "ast_hash": "a0e71184341c7348d269b9f916d16f8d",
+    "mtime": 1798655637.6812122,
+    "seen": 1798655801.069116,
+    "ast_hash": "a2fcca6f9ba6d7d42cef4e97a41d9776",
     "semantic_hash": ""
   },
   "backend/src/ai/pipeline.js": {
-    "mtime": 1798651913.022623,
-    "seen": 1798652293.4550061,
-    "ast_hash": "ed04e4c1e4d8e6d6dc953988550461c3",
+    "mtime": 1798655456.6970913,
+    "seen": 1798655801.0686226,
+    "ast_hash": "78d5a437a32a160a402e5d4c65495f69",
     "semantic_hash": ""
   },
   "backend/src/routes/orchestrator.js": {
@@ -854,9 +854,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/orchestrator.ts": {
-    "mtime": 1798651976.9757133,
-    "seen": 1798652293.4553385,
-    "ast_hash": "d4641e36600871add41f558f93379711",
+    "mtime": 1798655473.232377,
+    "seen": 1798655801.0689476,
+    "ast_hash": "a02bcaf5f1dee37a7d4296fbe911d2ef",
     "semantic_hash": ""
   },
   "docs/FRONTEND_INTEGRATION.md": {
@@ -932,9 +932,9 @@
     "semantic_hash": ""
   },
   "backend/src/routes/floors.js": {
-    "mtime": 1798435950.2373857,
-    "seen": 1798652293.4551923,
-    "ast_hash": "f714f3bd797f8fadd5f01e20aeca1886",
+    "mtime": 1798655482.6015387,
+    "seen": 1798655801.068817,
+    "ast_hash": "3ee290f51b50d008dec72928e77c86a9",
     "semantic_hash": ""
   },
   "backend/src/routes/planning.js": {
@@ -962,9 +962,9 @@
     "semantic_hash": ""
   },
   "backend/tests/tahap4.test.js": {
-    "mtime": 1798269009.939187,
-    "seen": 1798270074.1956117,
-    "ast_hash": "1baf6beafc4cb7d2b1f4616e66b0c7d8",
+    "mtime": 1798655605.836664,
+    "seen": 1798655801.0688868,
+    "ast_hash": "0ee8f323c3e6b791e1f6085f04a999e9",
     "semantic_hash": ""
   },
   "frontend/e2e/planning.e2e.mjs": {
@@ -986,9 +986,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/viewer3d.ts": {
-    "mtime": 1798265538.6031456,
-    "seen": 1798270074.1956697,
-    "ast_hash": "fd9b4ffda303a50fb78c47f7a50db0a0",
+    "mtime": 1798655570.6410575,
+    "seen": 1798655801.0689523,
+    "ast_hash": "72693c0124e1c2a9dd31460a6793d8a2",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin.ts": {
@@ -1022,9 +1022,9 @@
     "semantic_hash": ""
   },
   "docs/TAHAP4.md": {
-    "mtime": 1798269168.8448353,
-    "seen": 1798270074.1958592,
-    "ast_hash": "55d68e116b321627cc300bf6ec58e83e",
+    "mtime": 1798655637.6972125,
+    "seen": 1798655801.0691214,
+    "ast_hash": "7408884f216685d824e76c00586c9a2d",
     "semantic_hash": ""
   },
   "frontend/e2e/README.md": {
@@ -1034,9 +1034,9 @@
     "semantic_hash": ""
   },
   "backend/src/construction/drawings.js": {
-    "mtime": 1798651641.5859895,
-    "seen": 1798652293.4550474,
-    "ast_hash": "b620bb890ce843fe4cff39f9dc27ff67",
+    "mtime": 1798655346.7601898,
+    "seen": 1798655801.0686674,
+    "ast_hash": "5c213362b5ab43123e7c7f1672a1b92a",
     "semantic_hash": ""
   },
   "backend/src/construction/issue-guide.js": {
@@ -1190,9 +1190,9 @@
     "semantic_hash": ""
   },
   "backend/src/routes/engineering.js": {
-    "mtime": 1798651913.0336232,
-    "seen": 1798652293.4551876,
-    "ast_hash": "9988475bab599203f9693bb33ef3b07e",
+    "mtime": 1798655346.7501895,
+    "seen": 1798655801.0688121,
+    "ast_hash": "e36e9dfc323d8786e287a26c51cad6a9",
     "semantic_hash": ""
   },
   "backend/tests/engineering.test.js": {
@@ -1226,9 +1226,9 @@
     "semantic_hash": ""
   },
   "docs/ENGINEERING_ENGINE.md": {
-    "mtime": 1798652237.145955,
-    "seen": 1798652293.4554875,
-    "ast_hash": "1a1fc99ff2edc9120069efeedcf2f59e",
+    "mtime": 1798655746.5890858,
+    "seen": 1798655801.0690958,
+    "ast_hash": "4bf0b2ac1757f5e9612950d8ad533ad3",
     "semantic_hash": ""
   },
   "engineering/requirements.txt": {
@@ -1298,15 +1298,15 @@
     "semantic_hash": ""
   },
   "frontend/e2e/engineering.e2e.mjs": {
-    "mtime": 1798652416.7008278,
-    "seen": 1798652783.2300115,
-    "ast_hash": "d7bfdd6199f8beba67698372ae913dd6",
+    "mtime": 1798655788.5678072,
+    "seen": 1798655801.0689023,
+    "ast_hash": "5bfee8b4c1267f4d2d3c8427c9c4dab8",
     "semantic_hash": ""
   },
   "frontend/src/components/engineering.ts": {
-    "mtime": 1798651956.1963592,
-    "seen": 1798652293.4553306,
-    "ast_hash": "68b12dd5c7960dd7bec3a084fa1afa3d",
+    "mtime": 1798655404.7461934,
+    "seen": 1798655801.0689397,
+    "ast_hash": "4db3f3b49ff0915cfa8d29230df2b23b",
     "semantic_hash": ""
   },
   "backend/src/ai/budget-consult.js": {
@@ -1358,9 +1358,9 @@
     "semantic_hash": ""
   },
   "backend/tests/iterasi30.test.js": {
-    "mtime": 1798652127.4412272,
-    "seen": 1798652293.455239,
-    "ast_hash": "e78be68b2f1e87eb6a54a995a93f988c",
+    "mtime": 1798655759.1193013,
+    "seen": 1798655801.068864,
+    "ast_hash": "2320aa7285e6b1a7376404054af98ca1",
     "semantic_hash": ""
   },
   "backend/tests/professional-drawings.test.js": {

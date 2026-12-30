@@ -159,6 +159,13 @@ selalu skematik dan tidak mengklaim DED tervalidasi.
   setinggi 4 cm plus **dinding partisi 3D** setinggi plafon lantai (dinding
   luar lebih tebal 17 cm, dinding antar-ruang 10 cm, tanpa plafon agar
   interior terlihat). Ruang yang keluar tapak dilewati.
+- Bangunan dan pelat tapak dipusatkan di titik nol sehingga komposisi selalu
+  berada di tengah kanvas. Tekstur prosedural (ubin lantai, plester/bata
+  dinding, beton, tapak) dibuat dengan canvas tanpa aset eksternal.
+- Pintu dan jendela 3D memakai `openings` (doors/windows) yang diturunkan
+  backend dari geometri ruang lewat Building Model yang sama dengan gambar
+  kerja, sehingga posisi bukaan konsisten dengan PDF; tampilannya panel
+  skematik (bukan detail kusen DED).
 - Konstruktor menerima semua lantai + indeks aktif
   (`new ThreeViewer(host, floors, activeIndex)`), tetapi hanya lantai aktif
   yang dibangun.
@@ -189,6 +196,6 @@ menghasilkan denah; 3D menggambar ruang apa pun yang ada di data.
 - **Kustomisasi denah belum mengubah RAB.** Angka RAB tetap dari take-off
   deterministik; menyambungkan geometri ke volume pekerjaan butuh aturan baru
   yang belum ada.
-- 3D adalah sketsa massa & partisi ruang lantai terpilih, bukan render
-  arsitektural (tanpa material PBR, bayangan real-time, tekstur, atau bukaan
-  pintu/jendela 3D).
+- 3D adalah sketsa massa, partisi, pintu/jendela, dan tekstur prosedural
+  lantai terpilih, bukan render arsitektural (tanpa material PBR, bayangan
+  real-time, atau detail kusen DED).

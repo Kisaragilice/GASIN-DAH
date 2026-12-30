@@ -153,7 +153,9 @@ unit?, alternative_work_code?, reason, risk_note?}`, `budget_limit`, `top_n`.
   material di Knowledge Engine, sehingga penghematan hanya "terhitung", belum
   tervalidasi.
 - `reason` wajib (≥5 karakter) agar setiap perubahan spesifikasi dapat diaudit.
-- Tanpa `scenarios`, `total_savings_computed: null` — bukan nol.
+- Tanpa `scenarios`, `total_savings_computed: null` — bukan nol. Ringkasan
+  menyebut kontributor biaya terbesar dan langkah berikutnya berbahasa
+  pengguna (tanpa instruksi skema teknis).
 - Skenario yang menaikkan biaya dilaporkan apa adanya (tidak dibalik).
 
 ## 7. Quality Assurance Agent

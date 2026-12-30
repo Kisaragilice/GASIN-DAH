@@ -30,7 +30,6 @@ import {
   deleteEngineeringRecords,
   summarizeRecord,
 } from '../engineering/record.js';
-import { renderDrawingsPdf } from '../construction/drawings.js';
 import {
   buildEngineeringInputDraft,
   summarizeEngineeringInput,
@@ -584,44 +583,6 @@ router.delete('/projects/:id/engineering-record', authRequired, wrap(async (req,
 }));
 
 router.post('/projects/:id/pipeline', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res)));
-router.get('/example/drawings/export', authRequired, wrap(async (req, res) => {
-  const project = {
-    id: 0,
-    name: '[CONTOH UJI] Gedung Beton Bertulang',
-    location: 'Lokasi contoh — bukan data lokasi proyek',
-    land_info: { length: 12, width: 10, area: 120 },
-    building_requirements: { floors: 2, rooms: [] },
-  };
-  const floors = [
-    {
-      floor_index: 1,
-      width_m: 8,
-      depth_m: 6,
-      ceiling_height_m: 3,
-      rooms: [
-        { key: 'ruang-a', label: 'Ruang A', category: 'living', x: 0, y: 0, width: 4, depth: 6, area: 24, area_source: 'derived' },
-        { key: 'ruang-b', label: 'Ruang B', category: 'bedroom', x: 4, y: 0, width: 4, depth: 6, area: 24, area_source: 'derived' },
-      ],
-    },
-    {
-      floor_index: 2,
-      width_m: 8,
-      depth_m: 6,
-      ceiling_height_m: 3,
-      rooms: [
-        { key: 'ruang-c', label: 'Ruang C', category: 'bedroom', x: 0, y: 0, width: 4, depth: 6, area: 24, area_source: 'derived' },
-        { key: 'ruang-d', label: 'Ruang D', category: 'bedroom', x: 4, y: 0, width: 4, depth: 6, area: 24, area_source: 'derived' },
-      ],
-    },
-  ];
-  const pdf = renderDrawingsPdf({ project, floors, example: true });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Length', String(pdf.length));
-  res.setHeader('Content-Disposition', 'attachment; filename="CONTOH-UJI-Gambar-Kerja.pdf"');
-  res.setHeader('Cache-Control', 'no-store');
-  return res.end(pdf);
-}));
-
 router.post('/projects/:id/full', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res)));
 router.post('/projects/:id/design', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res, { designOnly: true })));
 

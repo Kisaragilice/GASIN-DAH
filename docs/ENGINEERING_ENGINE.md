@@ -94,7 +94,6 @@ Base: `/api/engineering` (OpenAPI di `/api/docs`).
 | PUT | `/projects/:id/engineering-input` | JWT | simpan input eksplisit proyek (material, penampang, tumpuan, beban, parameter desain) |
 | DELETE | `/projects/:id/engineering-input` | JWT | hapus input tersimpan |
 | GET | `/projects/:id/engineering-record` | JWT | record terbaru + status stale (geometri/input) + `result` terpulihkan + riwayat |
-| GET | `/example/drawings/export` | JWT | PDF contoh uji berlabel `CONTOH UJI` (tidak menyentuh proyek/record) |
 | POST | `/projects/:id/pipeline` | JWT | pipeline lengkap |
 | POST | `/projects/:id/full` | JWT | alias pipeline |
 | POST | `/projects/:id/design` | JWT | pipeline mode desain saja (tanpa gambar/RAB) |
@@ -159,10 +158,9 @@ rekonstruksi ringkas (`restored_from_legacy_record: true`, koordinasi/biaya
 ditandai `not_run`/`not_recorded`). Snapshot tidak mengubah angka desain,
 gambar, atau RAB; record tetap menjadi sumber kebenaran revisi.
 
-Tombol **Contoh uji** di tab Rekayasa hanya aktif bila record ada, tidak stale,
-dan memiliki elemen `calculated`. Unduhan memakai helper blob bersama
-(`downloadBlob` di `frontend/src/utils.ts`) sehingga PDF benar-benar diunduh
-dan contoh tidak disimpan ke proyek.
+Gambar kerja di tab Rekayasa diunduh dari record proyek yang sudah dihitung
+lewat helper blob bersama (`downloadBlob` di `frontend/src/utils.ts`). PDF
+selalu berasal dari data proyek yang bersangkutan.
 
 ## Detailing beton bertulang
 

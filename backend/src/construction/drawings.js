@@ -262,12 +262,9 @@ function drawSheet(ctx, {
   const state = model ? recordState(model) : { state: 'schematic' };
   const applied = state.state === 'applied';
   const stale = state.state === 'stale';
-  const example = Boolean(model?.meta?.example) || /^\[CONTOH/i.test(String(project?.name || ''));
-  const sheetClass = example
-    ? 'CONTOH UJI — BUKAN DATA PROYEK'
-    : (applied
-      ? 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER'
-      : (stale ? 'RECORD STALE — SKEMATIK · BUKAN DED' : 'SKEMATIK — BUKAN DED TERVALIDASI'));
+  const sheetClass = applied
+    ? 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER'
+    : (stale ? 'RECORD STALE — SKEMATIK · BUKAN DED' : 'SKEMATIK — BUKAN DED TERVALIDASI');
 
   // 1. Header
   ctx.text('GAMBAR KERJA', x0 + TB.w / 2, 48, { size: 14.5, font: 'bold', align: 'center' });
@@ -3710,10 +3707,6 @@ function buildPageDescriptors(model) {
 /** Render gambar kerja langsung sebagai berkas PDF vektor (tanpa HTML). */
 export function renderDrawingsPdf(input) {
   const model = computeModel(input);
-  if (input?.example) {
-    model.meta.example = true;
-    model.meta.note = 'CONTOH UJI — BUKAN DATA PROYEK. Angka contoh hanya untuk menilai format gambar, tidak disimpan sebagai record proyek.';
-  }
   const descriptors = buildPageDescriptors(model);
   const pageCount = descriptors.length;
   model.meta.sheet_count = pageCount;

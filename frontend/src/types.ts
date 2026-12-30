@@ -905,6 +905,21 @@ export interface FloorRoom {
   depth: number;
 }
 
+export interface FloorOpening {
+  kind: 'door' | 'window';
+  role?: string;
+  orient: 'h' | 'v';
+  coord: number;
+  center: number;
+  width: number;
+  a: number;
+  b: number;
+  exterior?: boolean;
+  from?: string | null;
+  to?: string | null;
+  room?: string | null;
+}
+
 export interface FloorPlan {
   id: number;
   project_id: number;
@@ -913,6 +928,8 @@ export interface FloorPlan {
   depth_m: number;
   ceiling_height_m: number;
   rooms: FloorRoom[];
+  openings?: { doors: FloorOpening[]; windows: FloorOpening[] };
+  entry_room?: string | null;
   is_custom: boolean;
   updated_at: string;
 }

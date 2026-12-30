@@ -134,15 +134,15 @@
     "ast_empty": true
   },
   "AGENTS.md": {
-    "mtime": 1798652280.3726423,
-    "seen": 1798652293.4554572,
-    "ast_hash": "b844f981f3a29943e445ffea14e93534",
+    "mtime": 1798652777.118704,
+    "seen": 1798652783.2301743,
+    "ast_hash": "4e2eb5781f122517189136311c01efbd",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798651641.5839894,
-    "seen": 1798652293.4554646,
-    "ast_hash": "9bb627fea41f2d6669efb04f13d2d161",
+    "mtime": 1798652777.118704,
+    "seen": 1798652783.2301822,
+    "ast_hash": "b6e3ed62c562d8333961e1f48f6234d4",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -362,9 +362,9 @@
     "semantic_hash": ""
   },
   "frontend/src/router.ts": {
-    "mtime": 1797909554.1103213,
-    "seen": 1798001786.7383556,
-    "ast_hash": "b8a8495746fc3a15214a766e4f8346e8",
+    "mtime": 1798652713.4636586,
+    "seen": 1798652783.2301064,
+    "ast_hash": "97ab16404512ca5de20bed4a1e69986b",
     "semantic_hash": ""
   },
   "frontend/src/styles/base.css": {
@@ -1298,9 +1298,9 @@
     "semantic_hash": ""
   },
   "frontend/e2e/engineering.e2e.mjs": {
-    "mtime": 1798652257.8362837,
-    "seen": 1798652293.4552917,
-    "ast_hash": "af18de297fa31246e598a5b5917f86b4",
+    "mtime": 1798652416.7008278,
+    "seen": 1798652783.2300115,
+    "ast_hash": "d7bfdd6199f8beba67698372ae913dd6",
     "semantic_hash": ""
   },
   "frontend/src/components/engineering.ts": {

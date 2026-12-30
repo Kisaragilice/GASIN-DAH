@@ -1,7 +1,7 @@
 # Graph Report - GASIN-DAH  (2026-12-30)
 
 ## Corpus Check
-- 190 files · ~371,732 words
+- 190 files · ~371,826 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 16 file(s) not represented in the graph (top: (none) 8, .jsonl 3, .example 2)
 
@@ -250,7 +250,7 @@
 7. `Nr` - 67 edges
 8. `Kr` - 65 edges
 9. `As` - 60 edges
-10. `formatNumber()` - 54 edges
+10. `cs` - 54 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Rumah Tumbuh AI Favicon (House Mark)` --semantically_similar_to--> `Agentic Era: Human-AI Collaboration in the Digital Economy`  [INFERRED] [semantically similar]
@@ -805,16 +805,16 @@ Nodes (3): am(), rm, sm()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Ui` connect `Ui` to `.constructor`, `three.module.min.js`, `.parse`, `s`, `.constructor`, `wh`, `jl`, `ti`, `Nh`, `rp`, `Nr`, `As`, `Oi`, `vs`, `Oa`, `.constructor`, `gh`, `ml`, `nl`, `cp`, `up`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **What connects `SRGBColorSpace`, `ACESFilmicToneMapping`, `BackSide` to the rest of the system?**
   _38 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `main.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.13911290322580644 - nodes in this community are weakly interconnected._
-- **Why does `ei` connect `ei` to `.updateMatrix`, `.getNormalMatrix`, `three.module.min.js`, `.premultiply`, `ti`, `.divideScalar`, `la`, `.copy`, `bi`, `Nr`, `As`, `up`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+- **Why does `ti` connect `ti` to `.constructor`, `three.module.min.js`, `s`, `.constructor`, `Dh`, `$h`, `Nh`, `rp`, `Kr`, `As`, `cs`, `vs`, `ts`, `Oa`, `.constructor`, `eu`, `.copy`, `bi`, `kd`, `nl`, `xd`, `ld`, `bt`, `up`?**
+  _High betweenness centrality (0.015) - this node is a cross-community bridge._
 - **Should `types.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.029306930693069305 - nodes in this community are weakly interconnected._
 - **Why does `Aa()` connect `GSAP Vendor Internals F` to `GSAP Vendor Internals E`, `Competition Program Brief`, `Oa`?**
-  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+  _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `GSAP Core Runtime` be split into smaller, more focused modules?**
   _Cohesion score 0.07777777777777778 - nodes in this community are weakly interconnected._

@@ -5,6 +5,7 @@ import { ApiError, ok, safeJson, validate, wrap } from '../http.js';
 import { authRequired } from '../middleware/auth.js';
 import { getLatestAnalysis, parseProject } from '../ai/orchestrator.js';
 import { buildFloorPlans, ROOM_CATEGORIES } from '../construction/floors.js';
+import { buildBuildingModel } from '../construction/building-model.js';
 import { getLatestEngineeringRecord } from '../engineering/record.js';
 import {
   buildDrawingSheets, drawingsExportFilename, renderDrawingsPdf,
@@ -71,6 +72,26 @@ function serializeFloor(row) {
 function loadFloors(projectId) {
   return getDb().prepare('SELECT * FROM project_floors WHERE project_id = ? ORDER BY floor_index').all(projectId)
     .map(serializeFloor);
+}
+
+/**
+ * Lengkapi denah dengan bukaan (pintu/jendela) hasil Building Model
+ * deterministik agar 3D memakai geometri yang sama dengan gambar kerja.
+ * Bukaan tidak disimpan di `project_floors` (tetap diturunkan dari ruang).
+ */
+function attachOpenings(project, floors) {
+  if (!floors.length) return floors;
+  const model = buildBuildingModel({ project, floors });
+  const derived = new Map(model.floors.map((floor) => [floor.floor_index, floor]));
+  return floors.map((floor) => {
+    const source = derived.get(floor.floor_index);
+    if (!source) return floor;
+    return {
+      ...floor,
+      openings: source.openings ?? { doors: [], windows: [] },
+      entry_room: source.entry_room ?? null,
+    };
+  });
 }
 
 /**
@@ -159,7 +180,7 @@ router.get('/:id/floors', wrap(async (req, res) => {
       area: project.land_info?.area ?? null,
       kdb: Number.isFinite(Number(project.land_info?.kdb)) ? Number(project.land_info.kdb) : null,
     },
-    floors,
+    floors: attachOpenings(project, floors),
   }, 'Denah proyek');
 }));
 
@@ -208,7 +229,7 @@ router.put('/:id/floors/:index', wrap(async (req, res) => {
   const floor = serializeFloor(getDb().prepare(
     'SELECT * FROM project_floors WHERE project_id = ? AND floor_index = ?'
   ).get(project.id, index));
-  return ok(res, floor, `Denah lantai ${index} disimpan`);
+  return ok(res, attachOpenings(project, [floor])[0], `Denah lantai ${index} disimpan`);
 }));
 
 router.post('/:id/floors/regenerate', wrap(async (req, res) => {
@@ -224,7 +245,7 @@ router.post('/:id/floors/regenerate', wrap(async (req, res) => {
     db.prepare('DELETE FROM project_floors WHERE project_id = ?').run(project.id);
     for (const floor of generated) upsertFloor(project.id, floor);
   });
-  return ok(res, loadFloors(project.id), 'Denah digenerate ulang dari data proyek');
+  return ok(res, attachOpenings(project, loadFloors(project.id)), 'Denah digenerate ulang dari data proyek');
 }));
 
 /**

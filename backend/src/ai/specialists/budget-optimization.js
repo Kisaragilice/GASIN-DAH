@@ -74,6 +74,20 @@ function buildItems(catalog, wbsCodes) {
   return { items, missingCodes };
 }
 
+const formatIDR = (value) => `Rp${Number(value || 0).toLocaleString('id-ID')}`;
+
+function summarizeTopContributors(contributors, limit = 3) {
+  return contributors
+    .slice(0, limit)
+    .filter((item) => item.name)
+    .map((item) => (
+      typeof item.share_pct === 'number'
+        ? `${item.name} (${String(item.share_pct).replace('.', ',')}%)`
+        : item.name
+    ))
+    .join(', ');
+}
+
 function topContributors(lines, topN) {
   return lines
     .filter((line) => line.total !== null)
@@ -314,16 +328,18 @@ export async function computeBudgetOptimization(input = {}, { db } = {}) {
     };
     if (budget.over_budget) {
       nextActions.push(
-        `Baseline melebihi anggaran sebesar Rp${Math.abs(budget.remaining)}; `
-        + 'pilih skenario penghematan atau kurangi lingkup pekerjaan.',
+        `RAB saat ini melebihi anggaran sebesar ${formatIDR(Math.abs(budget.remaining))}; `
+        + 'pertimbangkan pengurangan lingkup atau tambahan anggaran.',
       );
     }
   }
 
+  const topSummary = summarizeTopContributors(contributors);
   if ((input.scenarios || []).length === 0) {
     nextActions.push(
-      'Belum ada skenario. Kirim `scenarios` berisi `wbs_code` dan `reason` '
-      + '(opsional `volume`, `alternative_work_code`) agar penghematan dapat dihitung.',
+      topSummary
+        ? `Biaya terbesar saat ini ada pada ${topSummary}. Sebutkan pekerjaan atau ruang yang ingin dihemat agar penghematan dihitung ulang dengan kalkulator RAB yang sama.`
+        : 'Sebutkan pekerjaan atau ruang yang ingin dihemat agar penghematan dihitung ulang dengan kalkulator RAB yang sama.',
     );
   }
 
@@ -346,15 +362,15 @@ export async function computeBudgetOptimization(input = {}, { db } = {}) {
     ...scenarioResults.map((item) => item.status),
   ]);
 
-  const summaryParts = [
-    baselineTotal !== null
-      ? `Baseline ${baselineLines.length} baris senilai Rp${baselineTotal}.`
-      : 'Baseline belum dapat dihitung.',
-    totalSavings !== null
-      ? `Selisih terhitung dari ${scenarioResults.length} skenario: Rp${totalSavings}.`
-      : 'Belum ada skenario yang dapat dihitung.',
-    savingScenarios.length > 0 ? 'Penghematan masih perlu validasi teknis.' : null,
-  ];
+  const summaryParts = baselineTotal !== null
+    ? [
+      `RAB proyek saat ini ${formatIDR(baselineTotal)} dari ${baselineLines.length} baris pekerjaan.`,
+      scenarioResults.length > 0 && totalSavings !== null
+        ? `Selisih terhitung dari ${scenarioResults.length} skenario: ${formatIDR(totalSavings)}.`
+        : `Belum ada penghematan terukur karena belum ada perubahan pekerjaan yang dipilih${topSummary ? `; biaya terbesar ada di ${topSummary}` : ''}.`,
+      savingScenarios.length > 0 ? 'Penghematan masih perlu validasi teknis.' : null,
+    ]
+    : ['RAB proyek belum dapat dihitung, sehingga peluang penghematan belum bisa dinilai.'];
 
   return createEnvelope({
     agent: 'budget_optimization',
@@ -373,7 +389,9 @@ export async function computeBudgetOptimization(input = {}, { db } = {}) {
       scenarios: scenarioResults,
       total_savings_computed: totalSavings,
       savings_validated: false,
-      savings_validation_note: 'Angka penghematan terhitung, tetapi kesetaraan teknis belum tervalidasi.',
+      savings_validation_note: scenarioResults.length > 0
+        ? 'Angka penghematan terhitung, tetapi kesetaraan teknis belum tervalidasi.'
+        : 'Belum ada angka penghematan yang dihitung; tidak ada penghematan yang dikarang.',
       budget,
     },
     assumptions,

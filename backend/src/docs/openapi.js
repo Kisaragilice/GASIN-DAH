@@ -145,7 +145,9 @@ export const openapi = {
       get: {
         tags: ['Floors'], summary: 'Denah semua lantai',
         description: 'Mengembalikan denah per lantai. Bila belum ada, denah awal digenerate '
-          + 'deterministik dari data proyek (land_info + building_requirements.rooms).',
+          + 'deterministik dari data proyek (land_info + building_requirements.rooms). '
+          + 'Tiap lantai menyertakan openings (doors/windows) hasil Building Model yang sama '
+          + 'dengan gambar kerja untuk dipakai visualisasi 3D.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: '{ project_id, building_type, land, floors[] }' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
