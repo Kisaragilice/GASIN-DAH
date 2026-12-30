@@ -201,6 +201,26 @@ export function saveEngineeringRecord({
   return serializeRow(row, { floors });
 }
 
+/**
+ * Perbarui metadata record tanpa menimpa revision/geometry. Dipakai pipeline
+ * untuk menyimpan snapshot hasil lengkap setelah semua tahap (termasuk narasi)
+ * selesai, sehingga UI dapat memulihkan hasil setelah refresh.
+ */
+export function updateEngineeringRecordMetadata(projectId, revision, patch = {}) {
+  if (!projectId || !revision) return null;
+  const row = getDb().prepare(
+    'SELECT metadata FROM project_engineering_records WHERE project_id = ? AND revision = ?'
+  ).get(projectId, revision);
+  if (!row) return null;
+  const current = parseJson(row.metadata, {});
+  const base = current && typeof current === 'object' && !Array.isArray(current) ? current : {};
+  const next = { ...base, ...(patch && typeof patch === 'object' ? patch : {}) };
+  getDb().prepare(
+    'UPDATE project_engineering_records SET metadata = ? WHERE project_id = ? AND revision = ?'
+  ).run(JSON.stringify(next), projectId, revision);
+  return next;
+}
+
 export function getLatestEngineeringRecord(projectId, { floors = null, summaryOnly = false } = {}) {
   const row = getDb().prepare(
     'SELECT * FROM project_engineering_records WHERE project_id = ? ORDER BY revision DESC LIMIT 1'

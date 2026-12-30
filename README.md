@@ -136,6 +136,11 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
 - **Form 3 langkah** — lahan & jenis (termasuk **luas lahan** yang bisa diisi
   langsung dari sertifikat/denah), kebutuhan ruang, kualitas & prioritas;
   membuat proyek nyata lewat `POST /api/projects` lalu memicu analisis.
+- **Konsultasi anggaran di Asisten AI** — sebut nominal seperti "100 juta" atau
+  "Rp 150 jt"; sistem menilai kecukupan terhadap RAB deterministik dan data
+  lahan, lalu menyarankan rumah tumbuh/penyesuaian luas yang dihitung ulang
+  lewat calculator RAB yang sama. Bukan jaminan biaya: harga acuan belum
+  mencantumkan tahun berlaku dan batas KDB/KLB wilayah tidak dikarang.
 - **Export RAB + gambar kerja** — tombol **Export Excel** menghasilkan satu
   workbook berisi Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan
   (kode + arti + solusi + bukti terbaca), Validasi & Riwayat, **Timeline**, dan

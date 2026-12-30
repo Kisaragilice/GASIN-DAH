@@ -202,7 +202,7 @@ Lihat [`KNOWLEDGE_ENGINE.md`](KNOWLEDGE_ENGINE.md) untuk arsitektur dan dataset.
 | POST | `/api/tools/calculations/:name/summary` | Hasil kalkulasi + ringkasan teks untuk LLM |
 | GET | `/api/specialists` | Publik: daftar empat specialist Fase 4 |
 | GET | `/api/orchestrator` | Publik: info pipeline Fase 5 |
-| POST | `/api/orchestrator/:projectId` | Jalankan orchestrator (pilih & koordinasikan specialist) — angka dari tools |
+| POST | `/api/orchestrator/:projectId` | Jalankan orchestrator (pilih & koordinasikan specialist) — angka dari tools; nominal anggaran di pesan memicu `budget_consultation` deterministik |
 | GET | `/api/orchestrator/:projectId/history` | Riwayat percakapan orchestrator |
 | POST | `/api/specialists/:name` | Jalankan satu specialist (`house_planning`, `cost_estimation`, `budget_optimization`, `quality_assurance`) — angka dari tools, LLM hanya narasi |
 
@@ -324,5 +324,6 @@ Error antrean/kuota: `429 AI_QUOTA_EXCEEDED`, `503 AI_QUEUE_FULL`,
 | GET | `/api/engineering/projects/:id/engineering-input` | Draft geometri + checklist kekurangan input + input tersimpan + `input_signature` |
 | PUT | `/api/engineering/projects/:id/engineering-input` | Simpan input engineering eksplisit (`frame`, `engineering`, `design_parameters`, `members`, `design_elements`, `mep`, `specifications`) |
 | DELETE | `/api/engineering/projects/:id/engineering-input` | Hapus input tersimpan |
-| GET | `/api/engineering/projects/:id/engineering-record` | Record terbaru + `stale`/`stale_reasons` (geometri/input) + riwayat |
+| GET | `/api/engineering/projects/:id/engineering-record` | Record terbaru + `stale`/`stale_reasons` (geometri/input) + `result` terpulihkan dari snapshot (fallback ringkas untuk record lama) + riwayat |
+| GET | `/api/engineering/example/drawings/export` | Unduh PDF contoh uji berlabel `CONTOH UJI` (butuh JWT; tidak menyimpan proyek/record) |
 | POST | `/api/engineering/projects/:id/pipeline` | Jalankan pipeline deterministik (memakai input tersimpan bila ada; `requires_data` bila 0 elemen `calculated`) |

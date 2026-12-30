@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { ApiError } from '../api.js';
 import type {
-  OrchestratorResult, OrchestratorRunSummary, OrchestratorSummary, SpecialistOutput,
+  BudgetConsultation, OrchestratorResult, OrchestratorRunSummary, OrchestratorSummary, SpecialistOutput,
   SpecialistStage,
 } from '../types.js';
 import {
@@ -38,6 +38,10 @@ const STAGE_ORDER: SpecialistStage[] = [
 const QUICK_PROMPTS = [
   { label: 'Rencanakan ruang', message: 'Tolong susun program ruang dan kebutuhan luas untuk rumah ini.' },
   { label: 'Hitung RAB', message: 'Berapa perkiraan RAB untuk rencana rumah ini?' },
+  {
+    label: 'Cek anggaran 100 juta',
+    message: 'Saya punya anggaran 100 juta. Apakah cukup untuk lahan dan rencana rumah ini? Sarankan penyesuaian ruang atau rumah tumbuh, lalu hitung perkiraan RAB-nya.',
+  },
   { label: 'Optimasi anggaran', message: 'Tolong optimasi anggaran agar lebih efisien.' },
   { label: 'Periksa kualitas', message: 'Periksa konsistensi data dan kelengkapan perhitungannya.' },
 ];
@@ -104,7 +108,7 @@ export function mountOrchestrator(
         <label class="field">
           <span>Permintaan</span>
           <textarea name="message" rows="2" maxlength="2000"
-            placeholder="Contoh: berapa RAB rumah ini dan periksa konsistensinya?"></textarea>
+            placeholder="Contoh: anggaran saya 100 juta, apakah cukup? Atau: berapa RAB rumah ini dan periksa konsistensinya?"></textarea>
         </label>
         <div class="field-row">
           <label class="field">
@@ -271,6 +275,55 @@ export function mountOrchestrator(
     </li>`;
   }
 
+  function budgetStatusPill(status: string | undefined): string {
+    if (status === 'sufficient') return '<span class="pill tone-success">Anggaran cukup</span>';
+    if (status === 'insufficient') return '<span class="pill tone-warning">Anggaran belum cukup</span>';
+    if (status === 'error') return '<span class="pill tone-danger">Konsultasi gagal</span>';
+    return '<span class="pill tone-neutral">Belum dapat dinilai</span>';
+  }
+
+  function renderBudgetConsultation(consult: BudgetConsultation | null | undefined): string {
+    if (!consult) return '';
+    const assessment = consult.assessment || {};
+    const land = consult.land || {};
+    const budget = consult.budget || {};
+    const suggestions = consult.suggestions || [];
+    const warnings = consult.warnings || [];
+    const assumptions = consult.assumptions || [];
+    return `<section class="orch-budget" data-budget-consult>
+      <div class="orch-budget-head">
+        <div>
+          <strong>${icon('i-wallet')} Konsultasi anggaran</strong>
+          <p>${escapeHtml(consult.summary || '')}</p>
+        </div>
+        ${budgetStatusPill(consult.status)}
+      </div>
+      <div class="detail-facts">
+        <div class="fact"><span>Anggaran disebut</span><strong>${money(budget.nominal)}</strong></div>
+        ${typeof assessment.estimate === 'number' ? `<div class="fact"><span>Estimasi RAB</span><strong>${money(assessment.estimate)}</strong></div>` : ''}
+        ${typeof assessment.remaining === 'number' ? `<div class="fact"><span>${assessment.remaining >= 0 ? 'Sisa anggaran' : 'Kekurangan'}</span><strong>${money(Math.abs(assessment.remaining))}</strong></div>` : ''}
+        ${typeof assessment.utilization_pct === 'number' ? `<div class="fact"><span>Pemakaian anggaran</span><strong>${formatNumber(assessment.utilization_pct, 1)}%</strong></div>` : ''}
+        ${typeof assessment.building_area_m2 === 'number' ? `<div class="fact"><span>Luas bangunan</span><strong>${formatNumber(assessment.building_area_m2, 1)} m²${assessment.floors ? ` · ${formatNumber(assessment.floors)} lantai` : ''}</strong></div>` : ''}
+        ${typeof land.area_m2 === 'number' ? `<div class="fact"><span>Luas lahan</span><strong>${formatNumber(land.area_m2, 1)} m²</strong></div>` : ''}
+        ${typeof land.footprint_m2 === 'number' ? `<div class="fact"><span>Perkiraan tapak</span><strong>${formatNumber(land.footprint_m2, 1)} m²${typeof land.footprint_to_land_ratio === 'number' ? ` (${formatNumber(land.footprint_to_land_ratio * 100, 1)}% lahan)` : ''}</strong></div>` : ''}
+      </div>
+      ${land.note ? `<p class="muted small">${escapeHtml(land.note)}</p>` : ''}
+      ${suggestions.length ? `<div class="orch-budget-list">${suggestions.map((item) => `<article class="orch-budget-item">
+        <div class="orch-budget-item-head">
+          <strong>${escapeHtml(item.title || 'Saran')}</strong>
+          ${typeof item.estimate_total === 'number' ? `<span class="pill tone-${item.within_budget ? 'success' : 'warning'}">${money(item.estimate_total)}${item.within_budget ? ' · masuk anggaran' : ' · di atas anggaran'}</span>` : ''}
+        </div>
+        <p>${escapeHtml(item.description || '')}</p>
+        ${item.scenario?.building_area_m2 ? `<p class="muted small">Skenario: ${formatNumber(item.scenario.building_area_m2, 1)} m² · ${formatNumber(item.scenario.floors || 1)} lantai</p>` : ''}
+        ${item.room_adjustments?.length ? `<ul class="orch-list">${item.room_adjustments.map((adj) => `<li>${escapeHtml(adj.description || `${adj.action || ''} ${adj.room || ''}`)}</li>`).join('')}</ul>` : ''}
+      </article>`).join('')}</div>` : ''}
+      ${warnings.length ? `<ul class="orch-list tone-warning">${warnings.slice(0, 6).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
+      ${assumptions.length ? `<details class="orch-details"><summary>Asumsi konsultasi (${assumptions.length})</summary>
+        <ul class="orch-list">${assumptions.slice(0, 8).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></details>` : ''}
+      <p class="muted small">Penilaian memakai RAB deterministik; harga acuan belum mencantumkan tahun berlaku, jadi anggap sebagai estimasi awal.</p>
+    </section>`;
+  }
+
   function renderResult(result: OrchestratorResult): void {
     const failures = result.failures ?? [];
     const failed = failures.length
@@ -292,6 +345,7 @@ export function mountOrchestrator(
         </div>
         ${failed}
         ${metricChips(result)}
+        ${renderBudgetConsultation(result.budget_consultation)}
         <ol class="orch-pipeline">
           ${result.timeline.map((entry) => stageCard(
     entry.stage,

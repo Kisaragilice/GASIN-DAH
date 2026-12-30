@@ -5,6 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE_URL || 'http://localhost:8235';
@@ -41,7 +42,7 @@ test('tab Rekayasa menjalankan pipeline dan menampilkan hasil deterministik', as
   const browser = await chromium.launch();
   try {
     for (const viewport of [{ width: 1440, height: 900, name: 'desktop' }, { width: 390, height: 844, name: 'mobile' }]) {
-      const context = await browser.newContext({ viewport });
+      const context = await browser.newContext({ viewport, acceptDownloads: true });
       const page = await context.newPage();
       const errors = [];
       page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text().slice(0, 200)); });
@@ -55,6 +56,7 @@ test('tab Rekayasa menjalankan pipeline dan menampilkan hasil deterministik', as
 
       await page.goto(`${BASE}/projects/${project.id}?tab=rekayasa`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-eng-run]', { timeout: 20000 });
+      await page.click('summary:has-text("Ringkasan data bangunan")');
       await page.waitForSelector('[data-eng-model] .detail-facts', { timeout: 20000 });
 
       // Form utama: isi nilai struktur yang ramah pengguna.
@@ -74,12 +76,12 @@ test('tab Rekayasa menjalankan pipeline dan menampilkan hasil deterministik', as
       await page.click('.eng-advanced summary');
       await page.fill('textarea[name="engineering_json"]', JSON.stringify({
         design_elements: [{
-          element_id: 'B-E2E',
-          kind: 'rc_beam',
+          element_id: 'SL-E2E',
+          kind: 'rc_sloof',
           inputs: {
-            b_m: 0.3, h_m: 0.5, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.04,
-            bar_diameter_mm: 16, stirrup_diameter_mm: 10, Mu_kN_m: 120, Vu_kN: 80,
-            span_m: 6, service_load_kN_m: 20,
+            b_m: 0.2, h_m: 0.3, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.04,
+            bar_diameter_mm: 12, stirrup_diameter_mm: 8, Mu_kN_m: 25, Vu_kN: 20,
+            span_m: 4,
           },
         }],
       }));
@@ -91,9 +93,27 @@ test('tab Rekayasa menjalankan pipeline dan menampilkan hasil deterministik', as
       assert.match(resultText, /Hitung kekuatan/);
       assert.match(resultText, /terhitung/);
       assert.match(resultText, /Gambar kerja:/);
-      assert.match(resultText, /B-E2E/);
+      assert.match(resultText, /SL-E2E/);
       assert.match(resultText, /bukan pernyataan aman/i);
       assert.doesNotMatch(resultText, /requires_data|calculated/);
+
+      // Hasil tersimpan harus tetap tampil setelah refresh (dipulihkan dari record).
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-eng-result] .detail-facts', { timeout: 30000 });
+      const restoredText = await page.textContent('[data-eng-result]');
+      assert.match(restoredText, /SL-E2E/);
+      assert.match(restoredText, /Hasil perhitungan/);
+      assert.equal(await page.isDisabled('[data-eng-download-example]'), false);
+
+      // Tombol contoh uji harus benar-benar mengunduh PDF berlabel CONTOH UJI.
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 30000 }),
+        page.click('[data-eng-download-example]'),
+      ]);
+      assert.equal(download.suggestedFilename(), 'CONTOH-UJI-Gambar-Kerja.pdf');
+      const downloadPath = await download.path();
+      const pdfHead = (await readFile(downloadPath)).subarray(0, 5).toString('latin1');
+      assert.equal(pdfHead, '%PDF-');
 
       const saved = await api(`/engineering/projects/${project.id}/engineering-input`, { token });
       const savedEngineering = saved.input.engineering;

@@ -116,7 +116,7 @@ export function ensureConversationTable(db) {
 }
 
 /** Konteks yang dibawa antar tahap dan antar percakapan. */
-function buildContext(project, previous) {
+export function buildContext(project, previous) {
   const land = project?.land_info || {};
   const building = project?.building_requirements || {};
   return {
@@ -140,7 +140,7 @@ function buildContext(project, previous) {
  * Tidak ada luas yang dikarang: bila semuanya kosong, `null` dikembalikan
  * dan specialist melaporkan bahwa RAB hanya bisa memakai volume referensi.
  */
-function buildTakeoffProject(context) {
+export function buildTakeoffProject(context) {
   const project = context.project || {};
   const land = project.land_info || {};
   const building = project.building_requirements || {};

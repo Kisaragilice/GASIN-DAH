@@ -118,8 +118,11 @@ export function interceptLinks(root: ParentNode = document): void {
     if (!link) return;
     if (link.target && link.target !== '_self') return;
     if (link.dataset.external === 'true') return;
+    // Unduhan blob/berkas memakai anchor sementara; jangan diintersep router.
+    if (link.hasAttribute('download')) return;
     if (mouse.metaKey || mouse.ctrlKey || mouse.shiftKey || mouse.altKey || mouse.button !== 0) return;
     const url = new URL(link.href, window.location.origin);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (url.origin !== window.location.origin) return;
     if (url.pathname.startsWith('/api/')) return;
     // Logo aplikasi di landing: gulir ke atas, jangan render ulang halaman.

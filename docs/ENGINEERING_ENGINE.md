@@ -93,7 +93,8 @@ Base: `/api/engineering` (OpenAPI di `/api/docs`).
 | GET | `/projects/:id/engineering-input` | JWT | draft geometri + checklist kekurangan input + input tersimpan |
 | PUT | `/projects/:id/engineering-input` | JWT | simpan input eksplisit proyek (material, penampang, tumpuan, beban, parameter desain) |
 | DELETE | `/projects/:id/engineering-input` | JWT | hapus input tersimpan |
-| GET | `/projects/:id/engineering-record` | JWT | record terbaru + status stale (geometri/input) + riwayat |
+| GET | `/projects/:id/engineering-record` | JWT | record terbaru + status stale (geometri/input) + `result` terpulihkan + riwayat |
+| GET | `/example/drawings/export` | JWT | PDF contoh uji berlabel `CONTOH UJI` (tidak menyentuh proyek/record) |
 | POST | `/projects/:id/pipeline` | JWT | pipeline lengkap |
 | POST | `/projects/:id/full` | JWT | alias pipeline |
 | POST | `/projects/:id/design` | JWT | pipeline mode desain saja (tanpa gambar/RAB) |
@@ -147,6 +148,22 @@ Narasi membawa `source_of_truth: false`; angka yang tidak ada di fakta hasil
 ditandai `unverified_numbers` dan tidak dipercaya. Kegagalan LLM tidak
 menggagalkan pipeline.
 
+Setelah pipeline selesai, backend menyimpan snapshot metadata hasil (status
+tahap, Building Model, koordinasi, gambar, biaya sinkronisasi, kegagalan,
+batasan, narasi) ke metadata Engineering Record. `GET
+/api/engineering/projects/:id/engineering-record` (dan endpoint per revisi)
+mengembalikan `result` yang direkonstruksi dari snapshot itu sehingga tab
+Rekayasa dapat menampilkan kembali hasil terakhir setelah refresh tanpa
+menjalankan ulang pipeline. Record lama tanpa snapshot tetap didukung dengan
+rekonstruksi ringkas (`restored_from_legacy_record: true`, koordinasi/biaya
+ditandai `not_run`/`not_recorded`). Snapshot tidak mengubah angka desain,
+gambar, atau RAB; record tetap menjadi sumber kebenaran revisi.
+
+Tombol **Contoh uji** di tab Rekayasa hanya aktif bila record ada, tidak stale,
+dan memiliki elemen `calculated`. Unduhan memakai helper blob bersama
+(`downloadBlob` di `frontend/src/utils.ts`) sehingga PDF benar-benar diunduh
+dan contoh tidak disimpan ke proyek.
+
 ## Detailing beton bertulang
 
 `detailing.js` menurunkan panjang penyaluran tarik/tekan, sambungan lewatan
@@ -172,7 +189,7 @@ yang belum ada dicantumkan di `required_data` (tidak dikarang).
 ## Pengujian
 
 ```bash
-cd backend && npm test        # 249 test (termasuk detailing, input tersimpan, desain, koordinasi, pipeline)
+cd backend && npm test        # termasuk detailing, input tersimpan, desain, koordinasi, pipeline, pemulihan hasil
 cd frontend && npm run check  # typecheck + build
 
 # E2E tab Rekayasa (server harus hidup; lihat frontend/e2e/README.md)

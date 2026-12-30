@@ -5,7 +5,7 @@ import type {
   Analysis, Approval, BuildingRequirements, ProjectDetail, ProjectFile, RabEstimate, RabLine, Timeline,
 } from '../types.js';
 import {
-  DECISION_TYPE_LABEL, emptyState, escapeHtml, formatBytes, formatNumber, icon, money, moneyShort, openDialog,
+  DECISION_TYPE_LABEL, downloadBlob, emptyState, escapeHtml, formatBytes, formatNumber, icon, money, moneyShort, openDialog,
   percent, qs, qsa, setBusy, shortDate, skeleton, statusPill, statusWord, toast,
 } from '../utils.js';
 import { animatePage } from '../animations.js';
@@ -767,12 +767,7 @@ function bindTab(
       setBusy(button, true, 'Menyiapkan…');
       try {
         const blob = await api.downloadRabExport(project.id, analysis?.id);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `RAB-${project.id}-analisis-${analysis?.id || 'terbaru'}.xlsx`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(blob, `RAB-${project.id}-analisis-${analysis?.id || 'terbaru'}.xlsx`);
         toast('RAB berhasil diekspor ke Excel.', 'success');
       } catch (error) {
         toast(error instanceof Error ? error.message : 'Gagal mengekspor RAB.', 'error');
@@ -787,12 +782,7 @@ function bindTab(
       setBusy(button, true, 'Menyiapkan…');
       try {
         const blob = await api.downloadDrawings(project.id);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `Gambar-Kerja-${project.id}.pdf`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(blob, `Gambar-Kerja-${project.id}.pdf`);
         toast('Gambar kerja berhasil diunduh sebagai PDF.', 'success');
       } catch (error) {
         toast(error instanceof Error ? error.message : 'Gagal membuat gambar kerja.', 'error');
@@ -897,12 +887,7 @@ function bindDocuments(panel: HTMLElement, project: ProjectDetail, files: Projec
       const fileId = Number(button.dataset.download);
       try {
         const blob = await api.downloadFile(project.id, fileId);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = files.find((file) => file.id === fileId)?.file_name || 'dokumen';
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(blob, files.find((file) => file.id === fileId)?.file_name || 'dokumen');
       } catch (error) {
         toast(error instanceof Error ? error.message : 'Gagal mengunduh file.', 'error');
       }

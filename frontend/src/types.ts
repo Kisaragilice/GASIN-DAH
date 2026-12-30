@@ -1004,10 +1004,63 @@ export interface OrchestratorSummary {
   specialists: Record<string, { status: SpecialistStatus; summary: string; llm?: SpecialistLlm; calculations: number }>;
 }
 
+export interface BudgetSuggestion {
+  kind?: string;
+  title?: string;
+  description?: string;
+  estimate_total?: number | null;
+  within_budget?: boolean;
+  remaining?: number | null;
+  utilization_pct?: number | null;
+  gap_amount?: number | null;
+  required_budget?: number | null;
+  scenario?: { floors?: number | null; building_area_m2?: number | null };
+  room_adjustments?: Array<{
+    action?: string;
+    room?: string;
+    area_m2?: number | null;
+    description?: string;
+  }>;
+}
+
+export interface BudgetConsultation {
+  engine?: string;
+  status?: 'sufficient' | 'insufficient' | 'unavailable' | 'error' | string;
+  summary?: string;
+  budget?: { nominal?: number; source?: string; formatted?: string };
+  assessment?: {
+    status?: string;
+    estimate?: number | null;
+    remaining?: number | null;
+    over_budget?: boolean | null;
+    utilization_pct?: number | null;
+    building_area_m2?: number | null;
+    floors?: number | null;
+    cost_per_m2?: number | null;
+    volume_source?: string;
+  };
+  land?: {
+    area_m2?: number | null;
+    length_m?: number | null;
+    width_m?: number | null;
+    footprint_m2?: number | null;
+    footprint_to_land_ratio?: number | null;
+    within_land?: boolean | null;
+    kdb_limit?: null;
+    note?: string;
+  };
+  suggestions?: BudgetSuggestion[];
+  assumptions?: string[];
+  warnings?: string[];
+  limitations?: string[];
+  error?: string;
+}
+
 export interface OrchestratorResult extends OrchestratorSummary {
   conversation_id: number;
   timeline: OrchestratorTimelineEntry[];
   results: Partial<Record<SpecialistStage, SpecialistOutput>>;
+  budget_consultation?: BudgetConsultation | null;
 }
 
 export interface OrchestratorRunSummary {
@@ -1106,6 +1159,7 @@ export interface EngineeringInputDraft {
 
 export interface EngineeringRecordSummary {
   present?: boolean;
+  result?: EngineeringPipelineResult | null;
   revision?: number | null;
   status?: string | null;
   stale?: boolean | null;

@@ -6,9 +6,12 @@ import { getKnowledgeEngine } from '../knowledge/retrieve.js';
 import { getDb } from '../db.js';
 import {
   PIPELINE, detectStages, orchestratorInputSchema, runPipeline, summarizePipeline, ensureConversationTable,
+  buildContext,
 } from '../ai/pipeline.js';
 import { getProjectDocuments } from '../ai/documents.js';
 import { runQueuedAi } from '../ai/queue.js';
+import { parseProject } from '../ai/orchestrator.js';
+import { parseBudgetNominal, consultBudget } from '../ai/budget-consult.js';
 
 /**
  * Fase 5 — endpoint AI Orchestrator.
@@ -70,7 +73,7 @@ router.post('/:projectId', authRequired, wrap(async (req, res) => {
   const appDb = getDb();
   ensureConversationTable(appDb);
 
-  const project = loadProject(appDb, req.user.id, Number(req.params.projectId));
+  const project = parseProject(loadProject(appDb, req.user.id, Number(req.params.projectId)));
   const engine = await engineOrThrow();
 
   // Konteks dari percakapan sebelumnya pada proyek yang sama.
@@ -83,7 +86,25 @@ router.post('/:projectId', authRequired, wrap(async (req, res) => {
     previousContext = parseJson(prior.context, {});
   }
 
-  const stages = detectStages(body);
+  // Anggaran dari pesan ("100 juta") menggantikan batas anggaran proyek untuk
+  // percakapan ini; nominal juga dipakai konsultasi anggaran deterministik.
+  const message = body.message || '';
+  const parsedNominal = parseBudgetNominal(message);
+  const mentionsBudget = /\b(anggaran|budget|dana|biaya|cukup|rumah tumbuh)\b/i.test(message);
+  const projectBudget = Number(project.budget_limit) || null;
+  const priorBudget = Number(previousContext?.project?.budget_limit) || null;
+  const explicitBudget = parsedNominal?.amount || (mentionsBudget ? (projectBudget || priorBudget) : null);
+  const contextBudget = explicitBudget || projectBudget || priorBudget || null;
+  const wantsConsultation = Boolean(parsedNominal) || Boolean(mentionsBudget && contextBudget);
+  if (contextBudget) {
+    project.budget_limit = contextBudget;
+  }
+
+  let stages = detectStages(body);
+  if (explicitBudget) {
+    const needed = new Set([...stages, 'house_planning', 'cost_estimation']);
+    stages = PIPELINE.filter((stage) => needed.has(stage));
+  }
   if (stages.length === 0) {
     throw new ApiError(422, 'NO_STAGES', 'Tidak ada tahap yang dipilih', { pipeline: [...PIPELINE] });
   }
@@ -106,6 +127,10 @@ router.post('/:projectId', authRequired, wrap(async (req, res) => {
   }
 
   const documents = getProjectDocuments(appDb, project.id);
+  const pipelineContext = buildContext(project, previousContext);
+  if (contextBudget) {
+    pipelineContext.project = { ...(pipelineContext.project || {}), budget_limit: contextBudget };
+  }
   // Antrean + kuota harian + prioritas peran (Tahap 3).
   let run;
   try {
@@ -117,7 +142,7 @@ router.post('/:projectId', authRequired, wrap(async (req, res) => {
       meta: { stages, conversation_id: runId, narrate: body.narrate === true },
       run: () => runPipeline({
         stages,
-        context: { ...previousContext, ...(documents.length ? { documents } : {}) },
+        context: { ...pipelineContext, ...(documents.length ? { documents } : {}) },
         overrides,
         db: engine.db,
         narrate: body.narrate === true,
@@ -134,6 +159,45 @@ router.post('/:projectId', authRequired, wrap(async (req, res) => {
 
   const summary = summarizePipeline(run);
 
+  let budgetConsultation = null;
+  if (wantsConsultation && contextBudget) {
+    try {
+      budgetConsultation = await consultBudget({
+        project,
+        planning: run.context.planning || run.results.house_planning?.result || null,
+        cost: run.context.cost || run.results.cost_estimation?.result || null,
+        nominal: parsedNominal?.amount || contextBudget,
+        nominalSource: parsedNominal
+          ? `pesan: "${parsedNominal.raw}"`
+          : (projectBudget ? 'batas anggaran proyek' : 'pesan sebelumnya'),
+        db: engine.db,
+      });
+    } catch (error) {
+      budgetConsultation = {
+        engine: 'budget-consultation',
+        status: 'error',
+        summary: `Konsultasi anggaran gagal dihitung: ${error.message}`,
+        budget: {
+          nominal: parsedNominal?.amount || contextBudget,
+          source: parsedNominal ? `pesan: "${parsedNominal.raw}"` : 'konteks percakapan',
+          formatted: `Rp${Number(parsedNominal?.amount || contextBudget || 0).toLocaleString('id-ID')}`,
+        },
+        assessment: {
+          status: 'error',
+          estimate: null,
+          remaining: null,
+          over_budget: null,
+          utilization_pct: null,
+        },
+        land: {},
+        error: error.message,
+        suggestions: [],
+        warnings: [],
+        assumptions: [],
+      };
+    }
+  }
+
   appDb.prepare(
     `UPDATE orchestrator_runs SET status = ?, context = ?, specialists = ?, error = ?,
        completed_at = datetime('now') WHERE id = ?`
@@ -148,8 +212,12 @@ router.post('/:projectId', authRequired, wrap(async (req, res) => {
   return ok(res, {
     conversation_id: runId,
     ...summary,
+    summary: budgetConsultation?.summary
+      ? `${summary.summary} ${budgetConsultation.summary}`.trim()
+      : summary.summary,
     timeline: run.timeline,
     results: run.results,
+    budget_consultation: budgetConsultation,
   }, 'Hasil AI Orchestrator');
 }));
 

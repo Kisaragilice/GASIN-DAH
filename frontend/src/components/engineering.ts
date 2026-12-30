@@ -4,7 +4,7 @@ import type {
   EngineeringPipelineResult, EngineeringRecordSummary,
 } from '../types.js';
 import {
-  emptyState, errorState, escapeHtml, formatNumber, icon, money, qs, setBusy, skeleton, toast,
+  downloadBlob, emptyState, errorState, escapeHtml, formatNumber, icon, money, qs, setBusy, skeleton, toast,
 } from '../utils.js';
 import { onRouteCleanup } from '../lifecycle.js';
 import {
@@ -449,12 +449,7 @@ function bindDownload(root: HTMLElement, projectId: number): void {
       setBusy(button, true, 'Menyiapkan…');
       try {
         const blob = await api.downloadDrawings(projectId);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `Gambar-Kerja-${projectId}.pdf`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(blob, `Gambar-Kerja-${projectId}.pdf`);
         toast('Gambar kerja berhasil diunduh sebagai PDF.', 'success');
       } catch (error) {
         toast(error instanceof Error ? error.message : 'Gagal membuat gambar kerja.', 'error');
@@ -563,6 +558,12 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
     if (disposed) return;
     recordBox.innerHTML = renderRecord(record);
     bindDownload(recordBox, projectId);
+    if (record.result) {
+      resultBox.innerHTML = renderResult(record.result);
+      bindDownload(resultBox, projectId);
+    } else {
+      resultBox.innerHTML = '';
+    }
     const ready = Boolean(record.present && !record.stale && (record.counts?.calculated || 0) > 0);
     exampleButton.disabled = !ready;
     exampleButton.setAttribute('aria-disabled', ready ? 'false' : 'true');
@@ -582,19 +583,21 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
     setBusy(exampleButton, true, 'Menyiapkan contoh…');
     try {
       const blob = await api.engineeringExampleDrawing();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'CONTOH-UJI-Gambar-Kerja.pdf';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, 'CONTOH-UJI-Gambar-Kerja.pdf');
       toast('Contoh uji berlabel telah diunduh.', 'success');
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Gagal mengunduh contoh gambar.', 'error');
     } finally {
-      setBusy(exampleButton, false);
+      if (!disposed) setBusy(exampleButton, false);
+      // setBusy(false) mengaktifkan kembali tombol; pulihkan gate sesuai record.
+      if (!disposed) {
+        api.engineeringRecord(projectId).then((record) => {
+          if (disposed) return;
+          const ready = Boolean(record.present && !record.stale && (record.counts?.calculated || 0) > 0);
+          exampleButton.disabled = !ready;
+          exampleButton.setAttribute('aria-disabled', ready ? 'false' : 'true');
+        }).catch(() => {});
+      }
     }
   });
 

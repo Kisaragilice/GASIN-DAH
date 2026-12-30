@@ -1132,6 +1132,38 @@ tidak memanggil LLM asli.
      126 kembali ke record rev 1 `requires_data` (0 calculated). Test backend
      **249/249**, frontend `npm run check` lulus.
 
+- **Iterasi 30 Des 2026 — pemulihan hasil Rekayasa, unduhan contoh, konsultasi anggaran**:
+  1. Hasil pipeline Engineering disimpan sebagai snapshot metadata record
+     (`result_snapshot`) setelah semua tahap selesai; `restorePipelineResult()`
+     merekonstruksi `EngineeringPipelineResult` untuk `GET
+     /api/engineering/projects/:id/engineering-record` (dan endpoint per
+     revisi). Record lama tanpa snapshot memakai fallback ringkas
+     (`restored_from_legacy_record: true`). Tab Rekayasa memanggil
+     `renderResult(record.result)` saat refresh sehingga hasil terakhir tetap
+     tampil tanpa hitung ulang.
+  2. Unduhan blob memakai helper bersama `downloadBlob()` di
+     `frontend/src/utils.ts` (anchor terpasang di DOM, `revokeObjectURL`
+     ditunda) untuk contoh uji, gambar kerja, export RAB, dan dokumen; router
+     (`frontend/src/router.ts`) mengabaikan anchor ber-`download` dan URL non
+     http(s) agar unduhan blob tidak diintersep menjadi navigasi; tombol contoh
+     tetap digate `present && !stale && calculated > 0` dan contoh tidak
+     menyimpan data ke proyek.
+  3. Konsultasi anggaran deterministik (`backend/src/ai/budget-consult.js`)
+     dipicu nominal Rupiah di pesan orchestrator (mis. "100 juta",
+     "Rp 150 jt", "1,2 miliar"): nominal menjadi `budget_limit` percakapan,
+     `house_planning` + `cost_estimation` dijalankan, lalu
+     `budget_consultation` menilai kecukupan terhadap RAB/lahan dan menghitung
+     ulang skenario rumah tumbuh (lantai 1) serta penyesuaian luas lewat
+     calculator RAB yang sama. Tidak mengarang KDB/KLB atau tahun harga; UI
+     Asisten AI menampilkan panel konsultasi dan quick prompt "Cek anggaran
+     100 juta". `buildContext()` kini dipakai route orchestrator sehingga
+     konteks proyek tersedia di run pertama.
+  Test backend **254/254** (termasuk `tests/iterasi30.test.js`);
+  frontend `npm run check` lulus; `frontend/e2e/engineering.e2e.mjs` diperluas
+  untuk refresh hasil dan unduhan PDF contoh. Dokumentasi
+  `docs/ORCHESTRATOR.md`, `docs/ENGINEERING_ENGINE.md`, `docs/API_REFERENCE.md`,
+  OpenAPI, dan `AGENTS.md` diperbarui.
+
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:

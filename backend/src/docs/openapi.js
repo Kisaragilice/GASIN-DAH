@@ -336,10 +336,10 @@ export const openapi = {
       post: {
         tags: ['Orchestrator'],
         summary: 'Jalankan orchestrator untuk satu proyek',
-        description: 'Memilih specialist dari pesan/perintah, meneruskan hasil antar tahap, menyimpan konteks percakapan. Angka tetap dari construction tools.',
+        description: 'Memilih specialist dari pesan/perintah, meneruskan hasil antar tahap, menyimpan konteks percakapan. Angka tetap dari construction tools. Bila pesan menyebut nominal Rupiah (mis. "100 juta"), nominal dipakai sebagai budget_limit percakapan, tahap house_planning + cost_estimation dijalankan, dan respons menyertakan budget_consultation deterministik (penilaian kecukupan terhadap RAB/lahan, saran ruang/rumah tumbuh, skenario luas dihitung ulang lewat calculator RAB yang sama; tanpa mengarang KDB/KLB atau tahun harga).',
         parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: {
-          200: { description: 'conversation_id, status, summary, stages_run, timeline, results per specialist' },
+          200: { description: 'conversation_id, status, summary, stages_run, timeline, results per specialist, budget_consultation (atau null)' },
           401: { description: 'Perlu login' },
           404: { description: 'Proyek atau percakapan tidak ditemukan' },
           422: { description: 'Input tidak valid / tidak ada tahap' },
@@ -618,14 +618,14 @@ export const openapi = {
       get: {
         tags: ['Engineering'],
         summary: 'Engineering Record terbaru proyek + riwayat revisi',
-        description: 'Mengembalikan record engineering terbaru (input lengkap, model, analysis, design, bridge, metadata, revision, generated_at, geometry_signature, input_signature) beserta status stale terhadap perubahan geometri denah dan perubahan parameter input (stale_reasons), ringkasan input, dan riwayat revisi. Record stale tidak dihapus dan tidak diterapkan ke gambar sampai pipeline dijalankan ulang.',
+        description: 'Mengembalikan record engineering terbaru (input lengkap, model, analysis, design, bridge, metadata, revision, generated_at, geometry_signature, input_signature) beserta status stale terhadap perubahan geometri denah dan perubahan parameter input (stale_reasons), ringkasan input, riwayat revisi, dan result: EngineeringPipelineResult yang dipulihkan dari snapshot metadata hasil pipeline (sehingga UI menampilkan hasil setelah refresh tanpa hitung ulang). Record lama tanpa snapshot dikembalikan dengan rekonstruksi ringkas (restored_from_legacy_record: true). Record stale tidak dihapus dan tidak diterapkan ke gambar sampai pipeline dijalankan ulang.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
-        responses: { 200: { description: '{ present, revision, status, stale, drawing_basis, counts, record, history[] }' }, 401: { description: 'Perlu login' }, 403: { description: 'Bukan pemilik proyek' }, 404: { description: 'Proyek tidak ditemukan' } },
+        responses: { 200: { description: '{ present, revision, status, stale, drawing_basis, counts, record, result, history[] }' }, 401: { description: 'Perlu login' }, 403: { description: 'Bukan pemilik proyek' }, 404: { description: 'Proyek tidak ditemukan' } },
       },
       put: {
         tags: ['Engineering'],
         summary: 'Simpan revision Engineering Record manual',
-        description: 'Menyimpan record baru (revision bertambah). Bila bridge/design tidak dikirim, bridge dibangun murni dari data desain. Status gambar tetap dihitung dari data aktual; tidak pernah mengklaim DED tervalidasi.',
+        description: 'Menyimpan record baru (revision bertambah). Bila bridge/design tidak dikirim, bridge dibangun murni dari data desain. Status gambar tetap dihitung dari data aktual; tidak pernah mengklaim DED tervalidasi. Record tanpa snapshot hasil pipeline tetap dapat dipulihkan dengan rekonstruksi ringkas.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         requestBody: { required: false, content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string' }, source: { type: 'string' }, input: { type: 'object' }, specifications: { type: 'array' }, model: { type: 'object' }, analysis: { type: 'object', nullable: true }, design: { type: 'object' }, bridge: { type: 'object' }, metadata: { type: 'object' } } } } } },
         responses: { 200: { description: 'Record tersimpan beserta revision baru' }, 401: { description: 'Perlu login' }, 403: { description: 'Bukan pemilik proyek' }, 422: { description: 'Body tidak valid' } },
@@ -642,7 +642,7 @@ export const openapi = {
         tags: ['Engineering'],
         summary: 'Engineering Record berdasarkan revision',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }, { name: 'revision', in: 'path', required: true, schema: { type: 'integer' } }],
-        responses: { 200: { description: '{ present, revision, status, stale, record }' }, 401: { description: 'Perlu login' }, 404: { description: 'Record tidak ditemukan' } },
+        responses: { 200: { description: '{ present, revision, status, stale, record, result }' }, 401: { description: 'Perlu login' }, 404: { description: 'Record tidak ditemukan' } },
       },
     },
     '/api/tools': {

@@ -13,7 +13,9 @@ import { designFrameMembers, requestDesign, buildDesignRecord } from './design.j
 import { analyzeCoordination } from './coordination.js';
 import { buildAutoDesignMembers } from './mapping.js';
 import { buildDrawingBridge } from './drawing-bridge.js';
-import { saveEngineeringRecord, summarizeRecord } from './record.js';
+import {
+  saveEngineeringRecord, summarizeRecord, updateEngineeringRecordMetadata,
+} from './record.js';
 import { buildDrawingSheets } from '../construction/drawings.js';
 import { computeCostEstimate } from '../ai/specialists/legacy.js';
 import { explainEngineeringPipeline } from './narration.js';
@@ -300,5 +302,155 @@ export async function runEngineeringPipeline({
       note: 'Narasi AI opsional (aktifkan dengan narrate:true); angka tetap dari perhitungan deterministik.',
     };
   }
+  // Simpan snapshot hasil ke metadata record agar hasil lengkap dapat
+  // dipulihkan setelah refresh tanpa menjalankan ulang pipeline.
+  if (engineeringRecord?.revision && project?.id) {
+    try {
+      updateEngineeringRecordMetadata(project.id, engineeringRecord.revision, {
+        pipeline_status: result.status,
+        result_snapshot: {
+          status: result.status,
+          has_calculated_elements: result.has_calculated_elements,
+          input_source: result.input_source,
+          started_at: result.started_at,
+          completed_at: result.completed_at,
+          stage_status: result.stage_status,
+          building_model: result.building_model,
+          coordination: result.coordination,
+          drawings: result.drawings,
+          cost: result.cost,
+          synchronization: result.synchronization,
+          failures: result.failures,
+          required_data: result.required_data,
+          safety_verified: result.safety_verified,
+          standard_compliance: result.standard_compliance,
+          limitations: result.limitations,
+          narration: result.narration,
+        },
+      });
+    } catch {
+      // Kegagalan menyimpan snapshot tidak boleh membatalkan hasil hitung.
+    }
+  }
   return result;
+}
+
+/**
+ * Pulihkan bentuk `EngineeringPipelineResult` dari record tersimpan.
+ * Record baru memakai snapshot metadata lengkap; record lama tanpa snapshot
+ * direkonstruksi dari model/analysis/design/bridge apa adanya (tanpa
+ * mengarang koordinasi/biaya yang tidak tersimpan).
+ */
+export function restorePipelineResult(record) {
+  if (!record) return null;
+  const metadata = record.metadata && typeof record.metadata === 'object' ? record.metadata : {};
+  const snapshot = metadata.result_snapshot && typeof metadata.result_snapshot === 'object'
+    ? metadata.result_snapshot
+    : null;
+  const model = record.model || {};
+  const analysis = record.analysis ?? null;
+  const design = record.design || {};
+  const bridge = record.bridge || {};
+  const counts = bridge.counts || {};
+  const hasCalculated = Number(counts.calculated) > 0;
+  const engineeringRecord = {
+    ...summarizeRecord(record),
+    saved: true,
+    id: record.id ?? null,
+    revision: record.revision ?? null,
+    geometry_signature: record.geometry_signature ?? null,
+  };
+
+  if (snapshot) {
+    return {
+      engine: 'engineering-pipeline',
+      status: snapshot.status || metadata.pipeline_status || record.status || 'requires_data',
+      has_calculated_elements: snapshot.has_calculated_elements ?? metadata.has_calculated_elements ?? hasCalculated,
+      input_source: snapshot.input_source || metadata.input_source || record.input?.input_source || 'saved',
+      started_at: snapshot.started_at || null,
+      completed_at: snapshot.completed_at || record.generated_at || null,
+      stage_status: snapshot.stage_status || {},
+      building_model: snapshot.building_model || {
+        schema: model.schema || null,
+        status: model.status || null,
+        summary: model.summary || {},
+        required_data: model.required_data || [],
+        validation: model.validation || {},
+      },
+      coordination: snapshot.coordination || null,
+      analysis,
+      design,
+      engineering_record: engineeringRecord,
+      bridge,
+      drawings: snapshot.drawings || null,
+      cost: snapshot.cost || null,
+      synchronization: snapshot.synchronization || null,
+      failures: snapshot.failures || [],
+      required_data: snapshot.required_data || [],
+      safety_verified: snapshot.safety_verified ?? false,
+      standard_compliance: snapshot.standard_compliance || 'not_certified',
+      limitations: snapshot.limitations || [],
+      narration: snapshot.narration || null,
+      restored: true,
+    };
+  }
+
+  const stageStatus = {
+    building_model: model.status || 'recorded',
+    coordination: 'not_recorded',
+    analysis: analysis?.status || 'not_run',
+    design: design.status || (hasCalculated ? 'calculated' : 'requires_data'),
+    drawings: record.stale ? 'stale' : (hasCalculated ? 'synchronized' : 'not_run'),
+    cost: 'not_run',
+  };
+  return {
+    engine: 'engineering-pipeline',
+    status: record.status || (hasCalculated ? 'completed_with_review_flags' : 'requires_data'),
+    has_calculated_elements: hasCalculated,
+    input_source: record.input?.input_source || 'saved',
+    started_at: null,
+    completed_at: record.generated_at || null,
+    stage_status: stageStatus,
+    building_model: {
+      schema: model.schema || null,
+      status: model.status || 'recorded',
+      summary: model.summary || {},
+      required_data: model.required_data || [],
+      validation: model.validation || {},
+    },
+    coordination: {
+      engine: 'coordination',
+      status: 'not_recorded',
+      counts: { total: 0, error: 0, warning: 0 },
+      conflicts: [],
+      required_data: [],
+    },
+    analysis,
+    design,
+    engineering_record: engineeringRecord,
+    bridge,
+    drawings: {
+      status: record.stale ? 'stale' : (hasCalculated ? 'synchronized' : 'not_run'),
+      sheet_count: null,
+      drawing_basis: null,
+      restored_from_legacy_record: true,
+    },
+    cost: null,
+    synchronization: null,
+    failures: [],
+    required_data: model.required_data || [],
+    safety_verified: false,
+    standard_compliance: 'not_certified',
+    limitations: [
+      'Dipulihkan dari record lama tanpa snapshot hasil lengkap; jalankan ulang bila butuh rincian koordinasi/biaya.',
+    ],
+    narration: {
+      status: 'not_requested',
+      narration: null,
+      source_of_truth: false,
+      note: 'Riwayat lama tidak menyimpan narasi.',
+    },
+    restored: true,
+    restored_from_legacy_record: true,
+  };
 }

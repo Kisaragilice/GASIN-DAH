@@ -19,6 +19,7 @@ import {
   designFrameMembers,
   analyzeCoordination,
   runEngineeringPipeline,
+  restorePipelineResult,
   buildDrawingBridge,
 } from '../engineering/index.js';
 import {
@@ -523,6 +524,7 @@ router.get('/projects/:id/engineering-record', authRequired, wrap(async (req, re
   return ok(res, {
     ...summary,
     record,
+    result: restorePipelineResult(record),
     input_summary: summarizeEngineeringInput(savedInput?.input || {}),
     input_signature: savedInput ? computeInputSignature(savedInput.input) : null,
     history: listEngineeringRecords(project.id, { floors, limit: 20 }),
@@ -538,7 +540,9 @@ router.get('/projects/:id/engineering-record/:revision', authRequired, wrap(asyn
   const floors = loadOrGenerateFloors(project);
   const record = getEngineeringRecordByRevision(project.id, revision, { floors });
   if (!record) throw new ApiError(404, 'RECORD_NOT_FOUND', `Record engineering revisi ${revision} tidak ditemukan`);
-  return ok(res, { ...summarizeRecord(record), record }, `Record engineering revisi ${revision}`);
+  return ok(res, {
+    ...summarizeRecord(record), record, result: restorePipelineResult(record),
+  }, `Record engineering revisi ${revision}`);
 }));
 
 router.put('/projects/:id/engineering-record', authRequired, wrap(async (req, res) => {

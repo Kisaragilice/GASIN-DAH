@@ -36,6 +36,24 @@ export const moneyShort = (value: unknown): string => {
 
 export const percent = (value: unknown, decimals = 0): string => `${formatNumber(Number(value) || 0, decimals)}%`;
 
+/**
+ * Picu unduhan blob: anchor harus terpasang di DOM agar klik diproses
+ * browser, dan URL objek baru dicabut setelah unduhan dimulai (bukan langsung
+ * setelah click, yang membuat unduhan gagal / kosong di sebagian browser).
+ */
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 export const icon = (name: string, cls = 'icon'): string =>
   `<svg class="${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
 
