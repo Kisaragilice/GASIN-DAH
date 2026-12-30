@@ -1088,6 +1088,8 @@ export interface EngineeringInputDraft {
       level_ids?: string[];
       column_count?: number;
       beam_count?: number;
+      column_ids?: string[];
+      beam_ids?: string[];
       spans_m?: number[];
       heights_m?: number[];
     }>;
