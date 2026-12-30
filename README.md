@@ -37,9 +37,10 @@ menjalankan solver bersama web, backend, dan AI.
 - **Tab Rekayasa** memakai alur sederhana 1) lengkapi data struktur, 2) jalankan
   perhitungan, 3) lihat & unduh gambar kerja. Istilah teknis detail disembunyikan
   di bagian lanjutan agar pengguna dapat mengikuti urutan penggunaan.
-- Tombol **Contoh uji** hanya aktif setelah perhitungan project menghasilkan
-  record valid. Contoh berlabel tidak tersimpan sebagai data project dan tidak
-  dicampur ke perhitungan/project 126.
+- Tombol **Contoh uji** hanya aktif setelah perhitungan project menyimpan record
+  valid dengan minimal satu elemen berhasil dihitung (`counts.calculated > 0`).
+  Contoh berlabel tidak tersimpan sebagai data project dan tidak dicampur ke
+  perhitungan/project 126.
 - Semua hasil membawa `safety_verified: false`; bukan pernyataan aman atau
   sertifikasi SNI dan wajib ditinjau engineer.
 - Contoh: `engineering/examples/simple_frame.json`; API:

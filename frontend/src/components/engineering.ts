@@ -390,7 +390,7 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
     if (disposed) return;
     recordBox.innerHTML = renderRecord(record);
     bindDownload(recordBox, projectId);
-    const ready = Boolean(record.present && !record.stale && (record.counts?.total || 0) > 0);
+    const ready = Boolean(record.present && !record.stale && (record.counts?.calculated || 0) > 0);
     exampleButton.disabled = !ready;
     exampleButton.setAttribute('aria-disabled', ready ? 'false' : 'true');
     exampleHelp.textContent = ready
@@ -521,7 +521,7 @@ export function mountEngineeringPanel(host: HTMLElement, projectId: number): voi
       const readyAfterRun = Boolean(
         result.engineering_record?.saved
         && !result.engineering_record?.stale
-        && (result.engineering_record?.counts?.total || 0) > 0
+        && (result.engineering_record?.counts?.calculated || 0) > 0
       );
       exampleButton.disabled = !readyAfterRun;
       exampleButton.setAttribute('aria-disabled', readyAfterRun ? 'false' : 'true');
