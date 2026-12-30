@@ -912,7 +912,10 @@
 .fp-scale-note { margin-top: 8px; font-size: .7rem; color: var(--muted-2); }
 .fp-disclaimer { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card-muted); color: var(--muted); font-size: .7rem; line-height: 1.35; }
 .fp-disclaimer span { color: var(--cat-yellow-strong); font-weight: 800; }
-.fp-svg .fp-stairs line, .fp-svg .fp-stairs path { fill: none; stroke: #5d5a50; stroke-width: .045; stroke-linecap: round; stroke-linejoin: round; }
+.fp-svg .fp-stairs rect { fill: rgba(255, 196, 0, .12); stroke: #7a704e; stroke-width: .055; }
+.fp-svg .fp-stairs line { stroke: #665f4c; stroke-width: .045; stroke-linecap: round; }
+.fp-svg .fp-stairs .fp-stair-arrow { fill: none; stroke: #111; stroke-width: .07; stroke-linecap: round; stroke-linejoin: round; }
+.fp-svg .fp-stairs .fp-stair-label { fill: #111; font-size: .34px; font-weight: 800; letter-spacing: .02px; pointer-events: none; }
 
 .fp-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .fp-legend { font-size: .76rem; color: var(--muted); }

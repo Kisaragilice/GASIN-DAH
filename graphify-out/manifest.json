@@ -386,9 +386,9 @@
     "semantic_hash": ""
   },
   "frontend/src/styles/pages.css": {
-    "mtime": 1798660404.025115,
-    "seen": 1798660474.621585,
-    "ast_hash": "3b17633b026ab0e1470839942201bf5b",
+    "mtime": 1798662175.2895947,
+    "seen": 1798662285.5252717,
+    "ast_hash": "a8028364301a426c000c81834259133a",
     "semantic_hash": ""
   },
   "frontend/src/styles/responsive.css": {
@@ -974,21 +974,21 @@
     "semantic_hash": ""
   },
   "frontend/e2e/tahap4.e2e.mjs": {
-    "mtime": 1798660437.8746676,
-    "seen": 1798660474.621487,
-    "ast_hash": "a846a910692771e526a18a13396a9ba5",
+    "mtime": 1798662252.1748834,
+    "seen": 1798662285.5251834,
+    "ast_hash": "ac0bd0bcb93f541085b1e94ae7f62286",
     "semantic_hash": ""
   },
   "frontend/src/components/floorplan.ts": {
-    "mtime": 1798660362.4674382,
-    "seen": 1798660474.6215143,
-    "ast_hash": "33ec0b6bade69d742c2074339c92440b",
+    "mtime": 1798662170.1535087,
+    "seen": 1798662285.5252056,
+    "ast_hash": "4f2968a831d3d4b88f44f916c219e1a9",
     "semantic_hash": ""
   },
   "frontend/src/components/viewer3d.ts": {
-    "mtime": 1798660414.690289,
-    "seen": 1798660474.621525,
-    "ast_hash": "04f5b197a7e4cf1046c72e24a7d430c9",
+    "mtime": 1798662239.5416715,
+    "seen": 1798662285.5252144,
+    "ast_hash": "281e0ab8d8db497d89cf25c3f8d6c9a3",
     "semantic_hash": ""
   },
   "frontend/src/pages/admin.ts": {
@@ -998,9 +998,9 @@
     "semantic_hash": ""
   },
   "frontend/src/three.d.ts": {
-    "mtime": 1798265611.3335128,
-    "seen": 1798270074.1957524,
-    "ast_hash": "4245eefb4872d9d4abab0204c874bfe5",
+    "mtime": 1798662226.865459,
+    "seen": 1798662285.525294,
+    "ast_hash": "9f65d84ac9dae5e80210c4adc5546303",
     "semantic_hash": ""
   },
   "frontend/vendor/three.module.min.js": {
@@ -1022,9 +1022,9 @@
     "semantic_hash": ""
   },
   "docs/TAHAP4.md": {
-    "mtime": 1798660449.0178497,
-    "seen": 1798660474.6216967,
-    "ast_hash": "c8724f4c2bc15ac3c17e0c23e87ed596",
+    "mtime": 1798662278.1383185,
+    "seen": 1798662285.525393,
+    "ast_hash": "14f80ea12da8b2b797fdd9aa45ba63d0",
     "semantic_hash": ""
   },
   "frontend/e2e/README.md": {
@@ -1088,9 +1088,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/landing-scene.ts": {
-    "mtime": 1797683170.5297399,
-    "seen": 1798001786.7382774,
-    "ast_hash": "8ca2db21e12c54e0f945c17147db1123",
+    "mtime": 1798662186.5617836,
+    "seen": 1798662285.5252078,
+    "ast_hash": "bb824ed4d982f0c06ca0c53e7a1876e6",
     "semantic_hash": ""
   },
   "inference/docker-compose.cpu.yml": {

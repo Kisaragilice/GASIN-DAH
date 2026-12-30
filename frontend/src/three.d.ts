@@ -49,6 +49,7 @@ declare module 'three' {
 
   export class BufferGeometry {
     dispose(): void;
+    setFromPoints(points: Vector3[]): this;
   }
 
   export class BoxGeometry extends BufferGeometry {
@@ -144,6 +145,12 @@ declare module 'three' {
 
   export class LineSegments extends Object3D {
     constructor(geometry?: BufferGeometry, material?: Material | Material[]);
+    material: Material | Material[];
+  }
+
+  export class Line extends Object3D {
+    constructor(geometry?: BufferGeometry, material?: Material | Material[]);
+    geometry: BufferGeometry;
     material: Material | Material[];
   }
 

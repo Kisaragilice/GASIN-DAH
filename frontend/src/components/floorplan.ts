@@ -212,23 +212,25 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
     if (vertical) {
       const step = depth / count;
       return `<g class="fp-stairs" aria-label="Siluet tangga" pointer-events="none">
+        <rect x="${x}" y="${y}" width="${width}" height="${depth}" rx="0.04"/>
         ${Array.from({ length: count }, (_, index) => {
-          const yy = y + step * index;
-          return `<line x1="${x}" y1="${yy}" x2="${x + width}" y2="${yy}"/>`;
+          const yy = y + step * (index + 1);
+          return `<line x1="${x + width * 0.08}" y1="${yy}" x2="${x + width * 0.92}" y2="${yy}"/>`;
         }).join('')}
-        <path d="M ${x + width * 0.18} ${y + depth - 0.18} v -${depth - 0.36}"/>
-        <path d="M ${x + width * 0.18} ${y + 0.18} l ${width * 0.12} ${-width * 0.12} m ${-width * 0.12} ${width * 0.12} l ${-width * 0.12} ${-width * 0.12}"/>
+        <path class="fp-stair-arrow" d="M ${x + width * 0.5} ${y + depth * 0.84} v -${depth * 0.68} l ${-width * 0.10} ${width * 0.10} m ${width * 0.10} ${-width * 0.10} l ${width * 0.10} ${width * 0.10}"/>
+        <text x="${x + width * 0.5}" y="${y + depth * 0.94}" text-anchor="middle" class="fp-stair-label">NAIK</text>
       </g>`;
     }
 
     const step = width / count;
     return `<g class="fp-stairs" aria-label="Siluet tangga" pointer-events="none">
+      <rect x="${x}" y="${y}" width="${width}" height="${depth}" rx="0.04"/>
       ${Array.from({ length: count }, (_, index) => {
-        const xx = x + step * index;
-        return `<line x1="${xx}" y1="${y}" x2="${xx}" y2="${y + depth}"/>`;
+        const xx = x + step * (index + 1);
+        return `<line x1="${xx}" y1="${y + depth * 0.08}" x2="${xx}" y2="${y + depth * 0.92}"/>`;
       }).join('')}
-      <path d="M ${x + 0.18} ${y + depth * 0.18} h ${width - 0.36}"/>
-      <path d="M ${x + width - 0.18} ${y + depth * 0.18} l ${-width * 0.12} ${-depth * 0.12} m ${width * 0.12} ${depth * 0.12} l ${-width * 0.12} ${depth * 0.12}"/>
+      <path class="fp-stair-arrow" d="M ${x + width * 0.16} ${y + depth * 0.5} h ${width * 0.68} l ${-width * 0.10} ${-depth * 0.10} m ${width * 0.10} ${depth * 0.10} l ${-width * 0.10} ${depth * 0.10}"/>
+      <text x="${x + width * 0.5}" y="${y + depth * 0.82}" text-anchor="middle" class="fp-stair-label">NAIK</text>
     </g>`;
   }
 

@@ -50,7 +50,6 @@ const CATEGORY_NAME: Record<RoomCategory, string> = {
 const WALL_COLOR = 0xf4f0e4;
 const WALL_EXTERIOR_COLOR = 0xe6e1d2;
 const SLAB_COLOR = 0xcfcabb;
-const GROUND_COLOR = 0xd7dccb;
 const EDGE_COLOR = 0x2b2b2b;
 const DOOR_COLOR = 0x9a6338;
 const DOOR_FRAME_COLOR = 0x5c4630;
@@ -109,6 +108,9 @@ export class ThreeViewer {
   private pointers = new Map<number, { x: number; y: number }>();
 
   private pinchDistance = 0;
+
+  /** Faktor zoom terakhir agar gesture pinch Android tidak tumbuh eksponensial. */
+  private pinchZoom = 1;
 
   private mode: 'orbit' | 'pan' = 'orbit';
 
@@ -190,17 +192,46 @@ export class ThreeViewer {
     fill.position.set(-16, 12, -12);
     this.scene.add(hemi, dir, fill);
 
-    // Pelat tanah di sekitar tapak, tepat di tengah (titik nol) bersama
-    // bangunan sehingga komposisi tidak berat ke satu sisi.
-    const groundRadius = Math.max(this.active.width_m, this.active.depth_m) * 1.35;
-    const groundTexture = makeGroundTexture(THREE, Math.max(2, Math.round(groundRadius / 1.2)));
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(groundRadius, 56),
-      new THREE.MeshLambertMaterial({ color: GROUND_COLOR, map: groundTexture }),
+    // Alas diganti grid teknis satu-meter agar tidak terasa seperti tanah/lahan.
+    // Bidang dan garis berada di titik pusat yang sama dengan bangunan.
+    const gridPlotWidth = Number(this.active.width_m) || 10;
+    const gridPlotDepth = Number(this.active.depth_m) || 8;
+    const margin = 2;
+    const gridWidth = gridPlotWidth + margin * 2;
+    const gridDepth = gridPlotDepth + margin * 2;
+    const gridBase = new THREE.Mesh(
+      new THREE.PlaneGeometry(gridWidth, gridDepth),
+      new THREE.MeshLambertMaterial({ color: 0xf8f7f2 }),
     );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.24;
-    this.scene.add(ground);
+    gridBase.rotation.x = -Math.PI / 2;
+    gridBase.position.set(0, -0.24, 0);
+    this.scene.add(gridBase);
+
+    const gridGroup = new THREE.Group();
+    gridGroup.position.set(0, -0.225, 0);
+    const minor = new THREE.LineBasicMaterial({ color: 0xd4d0c5, transparent: true, opacity: 0.75 });
+    const major = new THREE.LineBasicMaterial({ color: 0x99958a, transparent: true, opacity: 0.9 });
+    const startX = -gridWidth / 2;
+    const endX = gridWidth / 2;
+    const startZ = -gridDepth / 2;
+    const endZ = gridDepth / 2;
+    for (let x = startX; x <= endX + 0.001; x += 1) {
+      const majorLine = Math.abs(Math.round(x) - x) < 0.001 && Math.round(x) % 5 === 0;
+      const geometry = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(x, 0, startZ),
+        new THREE.Vector3(x, 0, endZ),
+      ]);
+      gridGroup.add(new THREE.Line(geometry, majorLine ? major : minor));
+    }
+    for (let z = startZ; z <= endZ + 0.001; z += 1) {
+      const majorLine = Math.abs(Math.round(z) - z) < 0.001 && Math.round(z) % 5 === 0;
+      const geometry = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(startX, 0, z),
+        new THREE.Vector3(endX, 0, z),
+      ]);
+      gridGroup.add(new THREE.Line(geometry, majorLine ? major : minor));
+    }
+    this.scene.add(gridGroup);
 
     // Grup bangunan digeser setengah lebar/kedalaman agar pusat denah berada
     // di (0, 0); kamera, pan, dan pelat tanah memakai titik nol yang sama.
@@ -387,6 +418,7 @@ export class ThreeViewer {
         this.dragDistance = 0;
       } else if (this.pointers.size === 2) {
         this.pinchDistance = this.pinchGap();
+        this.pinchZoom = 1;
         this.dragDistance = 999;
       }
     };
@@ -405,9 +437,15 @@ export class ThreeViewer {
       if (this.pointers.size === 2) {
         const gap = this.pinchGap();
         if (this.pinchDistance > 0 && gap > 0) {
-          this.zoomBy(this.pinchDistance / gap);
+          const raw = this.pinchDistance / gap;
+          const softened = 1 + (raw - 1) * 0.42;
+          this.pinchZoom *= softened;
+          this.pinchZoom = clamp(this.pinchZoom, 0.55, 1.8);
+          this.zoomBy(softened);
         }
         this.pinchDistance = gap;
+        this.applyCamera();
+        this.scheduleRender();
         return;
       }
       if (!dx && !dy) return;
@@ -423,7 +461,10 @@ export class ThreeViewer {
     const release = (event: PointerEvent): void => {
       const had = this.pointers.delete(event.pointerId);
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-      if (this.pointers.size < 2) this.pinchDistance = 0;
+      if (this.pointers.size < 2) {
+        this.pinchDistance = 0;
+        this.pinchZoom = 1;
+      }
       // Tap singkat = klik pilih ruang; drag = hanya mengubah kamera.
       if (had && event.type === 'pointerup' && this.dragDistance < 6) {
         this.handlePick(event);
@@ -854,25 +895,6 @@ function makeConcreteTexture(
   return texture;
 }
 
-/** Tapak: rumput/kerikil halus dengan variasi terang-gelap deterministik. */
-function makeGroundTexture(THREE: typeof import('three'), repeat: number): import('three').CanvasTexture {
-  const texture = createCanvasTexture(THREE, (context, size) => {
-    context.fillStyle = '#f3f4ec';
-    context.fillRect(0, 0, size, size);
-    for (let i = 0; i < 140; i += 1) {
-      const x = (i * 29) % size;
-      const y = (i * 47) % size;
-      const tone = i % 3 === 0 ? '#e1e7d6' : (i % 3 === 1 ? '#eaece1' : '#f7f7ef');
-      context.fillStyle = tone;
-      context.beginPath();
-      context.arc(x, y, 2 + (i % 3), 0, Math.PI * 2);
-      context.fill();
-    }
-  }, 96);
-  texture.repeat.set(Math.max(1, repeat), Math.max(1, repeat));
-  return texture;
-}
-
 /* ------------------------------ Tangga 3D ------------------------------- */
 
 /** Anak tangga skematik dalam ruang tangga, mengikuti lebar × kedalaman denah. */
@@ -911,23 +933,8 @@ function addStaircase(
     addEdges(THREE, root, geometry, step.position, 0.38);
   }
 
-  // Bordes sederhana di ujung tangga agar lantai atas terbaca.
-  const landingWidth = vertical ? width * 0.82 : width;
-  const landingDepth = vertical ? depth : depth * 0.82;
-  const landingHeight = 0.12;
-  const landingGeometry = new THREE.BoxGeometry(
-    landingWidth,
-    landingHeight,
-    landingDepth,
-  );
-  const landing = new THREE.Mesh(landingGeometry, stairMat);
-  landing.position.set(
-    vertical ? x + width / 2 : x + width / 2,
-    Math.max(1.8, Math.min(wallHeight, 3.2)) + landingHeight / 2,
-    vertical ? z + depth - landingDepth / 2 : z + depth / 2,
-  );
-  root.add(landing);
-  addEdges(THREE, root, landingGeometry, landing.position, 0.38);
+  // Tanpa bordes penutup/mesh tambahan: anak tangga tetap terbuka dan terlihat
+  // jelas dari atas maupun isometrik.
 }
 
 /* ------------------------ Pintu & jendela 3D ----------------------------- */

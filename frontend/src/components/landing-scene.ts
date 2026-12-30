@@ -332,7 +332,10 @@ export class LandingScene {
     }
     this.renderer = renderer;
     const compact = window.matchMedia('(max-width: 760px)').matches;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 1.35));
+    // Android: DPR tinggi mudah memicu flush/repaint dan flicker saat scroll.
+    // 1x–1.15x sudah cukup tajam untuk bangunan landing dan jauh lebih stabil.
+    const mobileContext = window.matchMedia('(pointer: coarse)').matches;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? (mobileContext ? 1.05 : 1.15) : 1.35));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -911,6 +914,8 @@ export class LandingScene {
       this.rafId = null;
       if (this.disposed) return;
       if (this.scene && this.camera) {
+        // Batasi pembaruan frame berurutan; satu render per frame cukup untuk
+        // ScrollTrigger dan mengurangi flicker GPU pada Android.
         this.renderer?.render(this.scene, this.camera);
       }
     });

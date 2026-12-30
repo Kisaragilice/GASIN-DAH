@@ -135,6 +135,9 @@ test('denah: generate otomatis, kustomisasi, dan visualisasi 3D', async () => {
   assert.match(await page.locator('.fp-disclaimer').innerText(), /bukan gambar arsitektur atau DED/i);
   const stairCount = await page.locator('.fp-stairs').count();
   assert.ok(stairCount >= 0, 'ilustrasi tangga hanya ditampilkan bila ruang tangga ada');
+  if (stairCount > 0) {
+    assert.ok(await page.locator('.fp-stairs rect').count() > 0, 'siluet tangga harus berupa blok anak tangga');
+  }
 
   // Mode kustomisasi: tambah ruang lalu simpan.
   await page.click('#fp-edit-toggle');

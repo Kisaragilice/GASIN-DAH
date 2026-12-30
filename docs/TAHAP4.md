@@ -196,12 +196,17 @@ menghasilkan denah; 3D menggambar ruang apa pun yang ada di data.
 - **Kustomisasi denah belum mengubah RAB.** Angka RAB tetap dari take-off
   deterministik; menyambungkan geometri ke volume pekerjaan butuh aturan baru
   yang belum ada.
-- 3D adalah sketsa massa, partisi, pintu/jendela, tangga, dan tekstur prosedural
-  lantai terpilih, bukan render arsitektural (tanpa material PBR, bayangan
-  real-time, atau detail kusen DED). Ruang yang berlabel tangga/stairs digambar
-  sebagai anak tangga skematik dan bordes.
+- 3D adalah sketsa massa, partisi, pintu/jendela, dan tangga lantai terpilih,
+  bukan render arsitektural (tanpa material PBR, bayangan real-time, atau detail
+  kusen DED). Ruang yang berlabel tangga/stairs digambar sebagai anak tangga
+  terbuka skematik tanpa bordes penutup.
+- Alas 3D memakai bidang grid satu-meter dengan garis minor dan garis utama,
+  bukan tekstur rumput/tanah. Grid membantu orientasi ukuran dan tetap berada
+  di titik pusat yang sama dengan bangunan.
 - Denah 2D menampilkan siluet tangga yang sama secara ringkas. Disclaimer
   permanen berbunyi **“Denah skematik — bukan gambar arsitektur atau DED.”**
 - Browser tanpa dukungan WebGL mendapatkan pesan kompatibilitas dan tetap dapat
   memakai denah 2D. Kegagalan fetch chunk Three.js dibedakan dari perangkat yang
   tidak mendukung WebGL dan disertai petunjuk muat ulang cache/tampilan.
+- Gesture pinch dua jari pada 3D memakai pembatasan rasio zoom dan smoothing;
+  zoom tidak lagi menumpuk faktor terus-menerus saat jari bergerak.
