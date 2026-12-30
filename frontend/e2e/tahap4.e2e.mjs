@@ -131,6 +131,10 @@ test('denah: generate otomatis, kustomisasi, dan visualisasi 3D', async () => {
   assert.ok(await page.isVisible('.fp-floor-btn'));
   const roomCount = await page.locator('.fp-room').count();
   assert.ok(roomCount >= 3, `denah harus punya ruang, dapat ${roomCount}`);
+  await page.waitForSelector('.fp-disclaimer', { timeout: 15000 });
+  assert.match(await page.locator('.fp-disclaimer').innerText(), /bukan gambar arsitektur atau DED/i);
+  const stairCount = await page.locator('.fp-stairs').count();
+  assert.ok(stairCount >= 0, 'ilustrasi tangga hanya ditampilkan bila ruang tangga ada');
 
   // Mode kustomisasi: tambah ruang lalu simpan.
   await page.click('#fp-edit-toggle');

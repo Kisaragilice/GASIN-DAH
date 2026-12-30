@@ -335,6 +335,14 @@ export class ThreeViewer {
     for (const window of openings?.windows || []) {
       addOpeningPanel(THREE, root, window, window.exterior ? exteriorT : interiorT, wallHeight);
     }
+
+    // Anak tangga 3D hanya dibuat pada ruang berlabel/berkunci tangga.
+    // Ini ilustrasi vertikal skematik, bukan dimensi undakan DED.
+    for (const room of validRooms) {
+      if (/tangga|stair/i.test(`${room.label || ''} ${room.key || ''}`)) {
+        addStaircase(THREE, root, room, wallHeight);
+      }
+    }
   }
 
   private addOverlay(): void {
@@ -345,7 +353,8 @@ export class ThreeViewer {
     const scope = total > 1 ? `hanya lantai ini (dari ${total})` : 'satu lantai';
     overlay.innerHTML =
       `<span>${iconSafe('i-cube')} ${floorLabel}</span>` +
-      `<span>${scope} · Seret kiri: putar · Roda: zoom · Seret kanan / Shift: geser</span>`;
+      `<span>${scope} · Denah skematik — bukan gambar arsitektur atau DED</span>` +
+      `<span>Seret kiri: putar · Roda: zoom · Seret kanan / Shift: geser</span>`;
     this.host.appendChild(overlay);
   }
 
@@ -862,6 +871,63 @@ function makeGroundTexture(THREE: typeof import('three'), repeat: number): impor
   }, 96);
   texture.repeat.set(Math.max(1, repeat), Math.max(1, repeat));
   return texture;
+}
+
+/* ------------------------------ Tangga 3D ------------------------------- */
+
+/** Anak tangga skematik dalam ruang tangga, mengikuti lebar × kedalaman denah. */
+function addStaircase(
+  THREE: typeof import('three'),
+  root: import('three').Object3D,
+  room: FloorRoom,
+  wallHeight: number,
+): void {
+  const x = Number(room.x) || 0;
+  const z = Number(room.y) || 0;
+  const width = Math.max(0.8, Number(room.width) || 1);
+  const depth = Math.max(0.8, Number(room.depth) || 1);
+  const vertical = depth >= width;
+  const steps = clamp(Math.floor((vertical ? depth : width) * 3), 6, 14);
+  const rise = Math.max(1.8, Math.min(wallHeight, 3.2)) / steps;
+  const stairMat = new THREE.MeshStandardMaterial({
+    color: 0xc7c2b4,
+    roughness: 0.82,
+    metalness: 0,
+  });
+
+  for (let index = 0; index < steps; index += 1) {
+    const height = rise * (index + 1);
+    const stepDepth = (vertical ? depth : width) / steps;
+    const geometry = vertical
+      ? new THREE.BoxGeometry(width * 0.82, height, stepDepth * 0.92)
+      : new THREE.BoxGeometry(stepDepth * 0.92, height, depth * 0.82);
+    const step = new THREE.Mesh(geometry, stairMat);
+    if (vertical) {
+      step.position.set(x + width / 2, height / 2 + 0.02, z + stepDepth * (index + 0.5));
+    } else {
+      step.position.set(x + stepDepth * (index + 0.5), height / 2 + 0.02, z + depth / 2);
+    }
+    root.add(step);
+    addEdges(THREE, root, geometry, step.position, 0.38);
+  }
+
+  // Bordes sederhana di ujung tangga agar lantai atas terbaca.
+  const landingWidth = vertical ? width * 0.82 : width;
+  const landingDepth = vertical ? depth : depth * 0.82;
+  const landingHeight = 0.12;
+  const landingGeometry = new THREE.BoxGeometry(
+    landingWidth,
+    landingHeight,
+    landingDepth,
+  );
+  const landing = new THREE.Mesh(landingGeometry, stairMat);
+  landing.position.set(
+    vertical ? x + width / 2 : x + width / 2,
+    Math.max(1.8, Math.min(wallHeight, 3.2)) + landingHeight / 2,
+    vertical ? z + depth - landingDepth / 2 : z + depth / 2,
+  );
+  root.add(landing);
+  addEdges(THREE, root, landingGeometry, landing.position, 0.38);
 }
 
 /* ------------------------ Pintu & jendela 3D ----------------------------- */

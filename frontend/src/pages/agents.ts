@@ -56,13 +56,13 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
     subtitle: 'Lihat riwayat analisis proyek, hasil kerja 4 agen AI, dan keputusan yang menunggu persetujuan Anda.',
     actions: `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`,
   })}
-    <section class="card panel" aria-labelledby="agent-roles-title">
-      <div class="panel-head"><div><h2 id="agent-roles-title">Apa yang dikerjakan 4 agen AI?</h2><p>Setiap agen punya satu tugas. Angka selalu dihitung sistem dari data proyek; AI hanya membantu menjelaskan hasilnya.</p></div></div>
+    <section class="card panel agent-role-panel" aria-labelledby="agent-roles-title">
+      <div class="panel-head"><div><h2 id="agent-roles-title">Empat tugas utama</h2><p>Perhitungan tetap oleh sistem, AI hanya menjelaskan hasil.</p></div></div>
       <div class="agent-role-grid">
         ${SPECIALIST_CARDS.map((card, index) => `
           <article class="agent-role-card">
             <span class="agent-role-num">${index + 1}</span>
-            <div><strong>${card.label}</strong><p>${card.desc}</p></div>
+            <strong>${card.label}</strong>
           </article>`).join('')}
       </div>
     </section>
@@ -78,8 +78,8 @@ export async function renderAgents(container: HTMLElement, route: RouteInfo): Pr
     <section class="card panel" data-specialist-panel>
       <details data-specialist-details>
         <summary class="panel-summary">
-          <h2>Coba satu agen secara manual</h2>
-          <p>Khusus pengujian/tingkat lanjut: jalankan satu agen sendiri dengan parameter teknis. Untuk pemakaian sehari-hari, cukup buat proyek lalu jalankan analisis, atau gunakan tab "Asisten AI" di detail proyek.</p>
+          <h2>Pengujian agen</h2>
+          <p>Opsi tingkat lanjut. Pemakaian harian tersedia di tab Asisten AI pada detail proyek.</p>
         </summary>
         <form class="form-stack" data-specialist-form>
           <div class="specialist-picker" role="radiogroup" aria-label="Pilih agen">

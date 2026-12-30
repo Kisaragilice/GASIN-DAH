@@ -150,10 +150,12 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
       <svg class="fp-svg ${state.editMode ? 'editing' : ''}" viewBox="0 0 ${vbW} ${vbH}" role="img" aria-label="Denah lantai ${floor.floor_index}">
         <rect x="${pad}" y="${pad}" width="${floor.width_m}" height="${floor.depth_m}" fill="#fbfaf6" stroke="#111" stroke-width="0.12"/>
         ${floor.rooms.map((room) => roomSvg(room, floor, pad)).join('')}
+        ${floor.rooms.filter(isStairRoom).map((room) => stairSvg(room, pad)).join('')}
         ${dimensionMarkup(floor, pad)}
         ${state.editMode ? `<g class="fp-grips">${floor.rooms.map((room) => gripSvg(room, pad)).join('')}</g>` : ''}
       </svg>
-      <div class="fp-scale-note">1 kotak grid = 1 m · lebar tapak ${floor.width_m} × ${floor.depth_m} m</div>`;
+      <div class="fp-scale-note">1 kotak grid = 1 m · lebar tapak ${floor.width_m} × ${floor.depth_m} m</div>
+      <div class="fp-disclaimer" role="note"><span aria-hidden="true">ⓘ</span> Denah skematik — bukan gambar arsitektur atau DED.</div>`;
 
     if (state.editMode) bindDrag(wrap, floor, pad);
   }
@@ -193,6 +195,41 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
     const x = pad + room.x + room.width;
     const y = pad + room.y + room.depth;
     return `<circle class="fp-grip" data-grip="${escapeHtml(room.key)}" cx="${x}" cy="${y}" r="0.3"/>`;
+  }
+
+  function isStairRoom(room: FloorRoom): boolean {
+    return /tangga|stair/i.test(`${room.label || ''} ${room.key || ''}`);
+  }
+
+  function stairSvg(room: FloorRoom, pad: number): string {
+    const x = pad + room.x;
+    const y = pad + room.y;
+    const width = Math.max(room.width, 0.5);
+    const depth = Math.max(room.depth, 0.5);
+    const count = clamp(Math.floor(Math.min(width, depth) * 2), 4, 10);
+    const vertical = depth >= width;
+
+    if (vertical) {
+      const step = depth / count;
+      return `<g class="fp-stairs" aria-label="Siluet tangga" pointer-events="none">
+        ${Array.from({ length: count }, (_, index) => {
+          const yy = y + step * index;
+          return `<line x1="${x}" y1="${yy}" x2="${x + width}" y2="${yy}"/>`;
+        }).join('')}
+        <path d="M ${x + width * 0.18} ${y + depth - 0.18} v -${depth - 0.36}"/>
+        <path d="M ${x + width * 0.18} ${y + 0.18} l ${width * 0.12} ${-width * 0.12} m ${-width * 0.12} ${width * 0.12} l ${-width * 0.12} ${-width * 0.12}"/>
+      </g>`;
+    }
+
+    const step = width / count;
+    return `<g class="fp-stairs" aria-label="Siluet tangga" pointer-events="none">
+      ${Array.from({ length: count }, (_, index) => {
+        const xx = x + step * index;
+        return `<line x1="${xx}" y1="${y}" x2="${xx}" y2="${y + depth}"/>`;
+      }).join('')}
+      <path d="M ${x + 0.18} ${y + depth * 0.18} h ${width - 0.36}"/>
+      <path d="M ${x + width - 0.18} ${y + depth * 0.18} l ${-width * 0.12} ${-depth * 0.12} m ${width * 0.12} ${depth * 0.12} l ${-width * 0.12} ${depth * 0.12}"/>
+    </g>`;
   }
 
   /** Pangkas label agar kira-kira muat dalam lebar pita (perkiraan 0,16 m/char). */
@@ -635,6 +672,16 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
     const button = qs<HTMLButtonElement>('#fp-3d', host);
     if (!viewerHost || viewer) return;
 
+    if (!supportsWebGL()) {
+      viewerHost.hidden = false;
+      viewerHost.innerHTML = emptyState(
+        'Perangkat tidak mendukung visualisasi 3D',
+        'WebGL tidak tersedia atau dinonaktifkan browser. Denah 2D tetap dapat digunakan sepenuhnya.',
+      );
+      if (button) setBusy(button, false);
+      return;
+    }
+
     viewerHost.hidden = false;
     viewerHost.innerHTML = `<div class="fp-viewer-status">${skeleton(2)} Menyiapkan visualisasi 3D…</div>`;
     if (button) setBusy(button, true, 'Memuat…');
@@ -645,8 +692,24 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
       viewerOpen = true;
       if (button) { button.innerHTML = `${icon('i-x')} Tutup 3D`; setBusy(button, false); }
     } catch (error) {
-      viewerHost.innerHTML = emptyState('Visualisasi 3D gagal dimuat', errorMessage(error));
+      const message = error instanceof Error ? error.message : '';
+      const assetFailure = /dynamically imported module|import\(|fetch|loading chunk/i.test(message);
+      viewerHost.innerHTML = emptyState(
+        assetFailure ? 'Visualisasi 3D belum dapat dimuat' : 'Visualisasi 3D gagal dimuat',
+        assetFailure
+          ? 'Versi tampilan di perangkat ini mungkin masih cache lama. Muat ulang halaman atau tutup lalu buka tab Denah kembali.'
+          : errorMessage(error),
+      );
       if (button) { button.innerHTML = `${icon('i-cube')} Lihat 3D`; setBusy(button, false); }
+    }
+  }
+
+  function supportsWebGL(): boolean {
+    try {
+      const canvas = document.createElement('canvas');
+      return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl'));
+    } catch {
+      return false;
     }
   }
 
