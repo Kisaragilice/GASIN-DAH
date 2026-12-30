@@ -1111,6 +1111,27 @@ tidak memanggil LLM asli.
      `frontend/e2e/engineering.e2e.mjs` (desktop/mobile). Dokumentasi
      `docs/ENGINEERING_ENGINE.md`, README, OpenAPI, dan AGENTS.md diperbarui.
 
+- **Iterasi 29 Des 2026 — detailing & input engineering (branch `feature/professional-drawings`)**:
+  1. Input engineering eksplisit pengguna dipersistensi di tabel
+     `project_engineering_inputs` (API GET/PUT/DELETE
+     `/api/engineering/projects/:id/engineering-input`) memakai geometri dari
+     Building Model + checklist kebutuhan; material, beban, tanah, dan tulangan
+     tidak pernah dikarang. Perubahan parameter terdeteksi `input_stale` lewat
+     `input_signature` (FNV-1a 64-bit) di samping stale geometri.
+  2. Modul deterministik `backend/src/engineering/detailing.js` menghitung
+     panjang penyaluran tarik/tekan, lewatan, kait, dan panjang potong
+     (pendekatan SNI 2847:2019) untuk balok, sloof, kolom, pelat, tangga, dan
+     fondasi; field kosong tetap `null` + `required_data`.
+  3. Drawing Bridge meneruskan detailing elemen `calculated` dan koleksi
+     tangga eksplisit `rc_stair` ke jadwal + lembar `detail-tangga`. Lembar
+     detail pembesian menampilkan ld, lewatan, kait, dan panjang potong lengkap
+     (dibungkus multi-baris, tidak dipotong elipsis) atau `DATA BELUM TERSEDIA`.
+  4. Uji nyata project 126 (input fixture sementara): 423/423 elemen calculated,
+     stale parameter terdeteksi, PDF 23 halaman `BERBASIS DESAIN — PERLU
+     TINJAUAN ENGINEER`; fixture input/record uji sudah dihapus sehingga project
+     126 kembali ke record rev 1 `requires_data` (0 calculated). Test backend
+     **249/249**, frontend `npm run check` lulus.
+
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:

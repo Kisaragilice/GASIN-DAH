@@ -18,6 +18,13 @@ import {
   r,
   requireFields,
 } from './standards.js';
+import {
+  computeBeamDetailing,
+  computeColumnDetailing,
+  computeSlabDetailing,
+  computeFoundationDetailing,
+  DETAILING_CAPABILITIES,
+} from './detailing.js';
 
 function req(data) {
   return requireFields(data, data.__required || [], data.__context || 'input');
@@ -272,6 +279,27 @@ export function designRcBeam(input = {}, options = {}) {
 
   const deflectionOk = deflection.status !== 'calculated' || deflection.ok;
   const status = shearSectionOk && flexUtil <= 1 && deflectionOk ? 'calculated' : 'design_check_failed';
+  const detailing = computeBeamDetailing({
+    element_kind: element,
+    fc_kPa: input.fc_kPa,
+    fy_kPa: input.fy_kPa,
+    bar_diameter_mm: p.mainDia,
+    stirrup_diameter_mm: p.stirrupDia,
+    cover_m: input.cover_m,
+    b_m: input.b_m,
+    h_m: input.h_m,
+    span_m: input.span_m ?? input.length_m,
+    support_width_m: input.support_width_m ?? input.beam_support_width_m,
+    as_required_mm2: flex.as_req_mm2,
+    as_provided_mm2: bars.as_provided_mm2,
+  });
+  trace.push({
+    step: 'detailing',
+    formula: 'ld, lewatan, kait, dan panjang potong dari diameter selimut/bentang (lihat outputs.detailing)',
+    ld_mm: detailing.development_length_tension_mm,
+    lap_mm: detailing.lap_splice_tension?.selected_mm ?? null,
+    cut_main_m: detailing.cut_length?.main_bar_straight_m ?? null,
+  });
   if (flexUtil > 1) issues.push({ severity: 'error', code: 'FLEXURE_CAPACITY_EXCEEDED', message: 'φMn lebih kecil dari momen desain.' });
   if (shearUtil > 1) issues.push({ severity: 'error', code: 'SHEAR_CAPACITY_EXCEEDED', message: 'φVn lebih kecil dari geser desain.' });
   if (!deflectionOk) issues.push({ severity: 'error', code: 'DEFLECTION_EXCEEDED', message: 'Lendutan layan balok melebihi batas yang diberikan.' });
@@ -312,6 +340,7 @@ export function designRcBeam(input = {}, options = {}) {
         ok: shearSectionOk && shearUtil <= 1,
       },
       deflection,
+      detailing,
     },
     formulas: trace,
     assumptions,
@@ -523,10 +552,24 @@ function finishColumn({ input, p, Ag, PuN, MuBaseNm, VuN, count, ab, rho, rhoOk 
   if (flexUtil > 1 || (slenderness && !slenderness.stable)) issues.push({ severity: 'error', code: 'COLUMN_CAPACITY_EXCEEDED', message: 'Kapasitas P-M atau stabilitas kolom tidak memenuhi demand.' });
   if (shearUtil > 1) issues.push({ severity: 'error', code: 'SHEAR_CAPACITY_EXCEEDED', message: 'Kapasitas geser kolom tidak memenuhi demand.' });
   if (!rhoOk) issues.push({ severity: 'error', code: 'COLUMN_REINFORCEMENT_RATIO_OUT_OF_RANGE', message: 'Rasio tulangan kolom di luar batas 1%–8%.' });
+  const detailing = computeColumnDetailing({
+    element_kind: 'column',
+    fc_kPa: input.fc_kPa,
+    fy_kPa: input.fy_kPa,
+    bar_diameter_mm: p.mainDia,
+    stirrup_diameter_mm: p.stirrupDia,
+    cover_m: input.cover_m,
+    b_m: input.b_m,
+    h_m: input.h_m,
+    length_m: input.Lu_m ?? input.length_m,
+    as_required_mm2: count * ab,
+    as_provided_mm2: count * ab,
+  });
   const trace = [
     { step: 'interaction', formula: 'kurva P-M dari regangan εcu=0.003; interpolasi φMn pada Pu', Pu_kN: r(PuN / 1000, 3), phiMn_kN_m: r(phiMn, 3), utilization: r(flexUtil, 4) },
     ...(slenderness ? [{ step: 'slenderness', formula: 'δns = Cm/(1 - Pu/(0.75 Pc)); EI = 0.4 Ec Ig/(1+βdns)', ...slenderness }] : []),
     { step: 'shear', formula: 'φVc = 0.75·0.17(1+Nu/(14Ag))√fc·b·d; s ≤ min(16db, 48dtie, dimensi terkecil)', phiVc_kN: r(phiVc / 1000, 3), vs_required_kN: r(vsReq / 1000, 3), spacing_adopted_mm: spacingAdopted, max_spacing_mm: r(sMaxTie, 1), phiVn_kN: r(phiVn / 1000, 3), utilization: r(shearUtil, 4) },
+    { step: 'detailing', formula: 'ld, lewatan, kait, dan panjang potong (lihat outputs.detailing)', ld_mm: detailing.development_length_tension_mm, lap_mm: detailing.lap_splice_tension?.selected_mm ?? null, cut_main_m: detailing.cut_length?.main_bar_story_m ?? null },
   ];
   return {
     element: 'rc_column',
@@ -568,6 +611,7 @@ function finishColumn({ input, p, Ag, PuN, MuBaseNm, VuN, count, ab, rho, rhoOk 
         utilization: r(shearUtil, 4),
         ok: shearUtil <= 1,
       },
+      detailing,
     },
     formulas: trace,
     assumptions,
@@ -653,11 +697,23 @@ export function designRcSlab(input = {}, options = {}) {
       inertia,
     };
   }
+  const detailing = computeSlabDetailing({
+    element_kind: element,
+    fc_kPa: input.fc_kPa,
+    fy_kPa: input.fy_kPa,
+    bar_diameter_mm: dia,
+    cover_m: input.cover_m,
+    span_m: L,
+    support_width_m: input.support_width_m ?? input.beam_width_m,
+    width_m: input.width_m ?? input.transverse_span_m,
+    as_required_mm2: asReq,
+    as_provided_mm2: asProvidedPerM,
+  });
   const trace = [
     { step: 'load', formula: 'wu = 1.2D + 1.6L (atau eksplisit)', D_kN_m2: dead, L_kN_m2: live, wu_kN_m2: r(wu, 3), w_service_kN_m2: r(ws, 3) },
     { step: 'moment', formula: `M = koefisien × wu × L² (${input.support_condition})`, coefficient: Math.max(cond.positive, cond.negative), Mu_kN_m: r(Mu, 3) },
     { step: 'flexure', formula: 'Rn = Mu/(φ b d²); As = max(As_flex, 0.0018×420/fy×b×h)', as_required_mm2: r(asReq, 2), as_shrinkage_mm2: r(asShrink, 2) },
-    { step: 'detailing', formula: 's = min(3h, 450 mm) dan s_required = Ab×1000/As', spacing_adopted_mm: spacingAdopted, shrinkage_max_spacing_mm: r(shrinkageSpacingMax, 1), bars },
+    { step: 'detailing', formula: 's = min(3h, 450 mm) dan s_required = Ab×1000/As', spacing_adopted_mm: spacingAdopted, shrinkage_max_spacing_mm: r(shrinkageSpacingMax, 1), bars, ld_mm: detailing.development_length_tension_mm, lap_mm: detailing.lap_splice_tension?.selected_mm ?? null, cut_main_m: detailing.cut_length?.main_bar_m ?? null },
     { step: 'shear', formula: 'φVc = 0.75·0.17√fc·b·d; Vu = wu·L/2 (konservatif)', Vu_kN: r(shearVu, 3), phiVc_kN: r(phiVc, 3), ok: shearOk },
   ];
   if (flexUtil > 1) issues.push({ severity: 'error', code: 'SLAB_FLEXURE_CAPACITY_EXCEEDED', message: 'φMn pelat lebih kecil dari momen desain.' });
@@ -696,6 +752,7 @@ export function designRcSlab(input = {}, options = {}) {
       },
       shear: { Vu_kN_per_m: r(shearVu, 3), Vc_kN_per_m: r(Vc / 1000, 3), phiVc_kN_per_m: r(phiVc, 3), ok: shearOk },
       deflection,
+      detailing,
     },
     formulas: trace,
     assumptions,
@@ -796,6 +853,11 @@ export function designRcStair(input = {}) {
       loads: { self_weight_flight_kN_m2: r(waistDead, 3), finish_kN_m2: finish, dead_total_kN_m2: r(dead, 3), live_kN_m2: live },
       flight,
       landing,
+      detailing: {
+        flight: flight.outputs?.detailing || null,
+        landing: landing.outputs?.detailing || null,
+        note: 'Detail waist/landing diturunkan dari pelat miring dan bordes; tulangan sengkang/anchorage khusus tangga perlu dituangkan dalam gambar kerja.',
+      },
       reinforcement: {
         main_flight: flight.outputs?.flexure || null,
         distribution_flight: { bar_diameter_mm: Number(input.bar_diameter_mm), max_spacing_mm: flight.outputs?.flexure?.max_shrinkage_spacing_mm ?? null },
@@ -887,6 +949,15 @@ export function designRcShallowFoundation(input = {}) {
         cap_plan_area_m2: r(capArea, 3),
         factored_pressure_kPa: r(q / 1000, 3),
         shrinkage_rebar_mm2_per_m: r(As, 2),
+        detailing: hasPlan ? computeFoundationDetailing({
+          element_kind: 'pile_cap',
+          fc_kPa: input.fc_kPa,
+          fy_kPa: input.fy_kPa,
+          bar_diameter_mm: dia,
+          cover_m: input.cover_m,
+          B_m: input.B_m,
+          L_m: input.L_m,
+        }) : null,
         note: 'Desain detail pile cap (geser pons, lentur, penulangan tiang) butuh geometri & data tiang lengkap; hasil ini hanya pemeriksaan jumlah tiang dan penulangan susut awal.',
       },
       formulas: [{ step: 'pile_count', formula: 'n = ceil(P_service / P_allow); rasio = P_service/(n·P_allow)', pile_count_required: pileCountCalc, utilization: r(capacityRatio, 4) }],
@@ -994,6 +1065,25 @@ export function designRcShallowFoundation(input = {}) {
     { step: 'punching', formula: 'b0 = 2(c1+d+c2+d); φVc = 0.75·0.33√fc·b0·d', b0_mm: r(b0, 1), Vu_kN: r(VuPunch, 3), phiVc_kN: r(phiVcPunch, 3), ok: VuPunch <= phiVcPunch },
   );
   const status = issues.length ? 'design_check_failed' : 'calculated';
+  const detailing = computeFoundationDetailing({
+    element_kind: type,
+    fc_kPa: input.fc_kPa,
+    fy_kPa: input.fy_kPa,
+    bar_diameter_mm: dia,
+    cover_m: input.cover_m,
+    B_m: B,
+    L_m: L,
+    as_required_mm2: Number.isFinite(asReq) ? asReq : null,
+    as_provided_mm2: bars?.as_provided_mm2 ?? null,
+  });
+  trace.push({
+    step: 'detailing',
+    formula: 'ld, lewatan, kait, dan panjang potong tulang pondasi (lihat outputs.detailing)',
+    ld_mm: detailing.development_length_tension_mm,
+    lap_mm: detailing.lap_splice_tension?.selected_mm ?? null,
+    cut_x_m: detailing.cut_length?.main_bar_x_straight_m ?? null,
+    cut_y_m: detailing.cut_length?.main_bar_y_straight_m ?? null,
+  });
   return {
     element,
     status,
@@ -1004,6 +1094,7 @@ export function designRcShallowFoundation(input = {}) {
     outputs: {
       foundation_type: type,
       dimensions_m: { B_m: r(B, 3), L_m: r(L, 3), H_m: r(H, 3) },
+      detailing,
       plan_area_m2: r(area, 3),
       required_plan_area_m2: r(areaReqNoSelf, 3),
       self_weight_kN: r(selfWeight, 3),
@@ -1041,5 +1132,6 @@ export const CONCRETE_DESIGN_CAPABILITIES = Object.freeze({
   elements: ['rc_beam', 'rc_sloof', 'rc_column', 'rc_slab', 'rc_stair', 'rc_foundation_shallow', 'rc_pile_cap'],
   standard: DESIGN_CODES.concrete,
   checks: ['lentur', 'geser', 'tulangan minimum/maksimum', 'spasi sengkang', 'lendutan elastis orde pertama', 'interaksi P-M', 'kelangsingan & pembesaran momen', 'daya dukung tanah izin', 'geser satu arah & pons'],
+  detailing: DETAILING_CAPABILITIES,
   note: STANDARD_NOTE,
 });

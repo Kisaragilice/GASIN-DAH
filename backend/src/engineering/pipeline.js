@@ -40,6 +40,8 @@ export async function runEngineeringPipeline({
   includeDrawings = true,
   includeCost = false,
   narrate: shouldNarrate = false,
+  designParameters = null,
+  inputSource = 'request',
   llm = undefined,
   solverDeps = {},
   saveRecord = null,
@@ -47,9 +49,13 @@ export async function runEngineeringPipeline({
   createdBy = null,
 } = {}) {
   const startedAt = new Date().toISOString();
+  const resolvedDesignParameters = engineering?.design_parameters || designParameters || null;
+  const engineeringWithParams = resolvedDesignParameters && !engineering.design_parameters
+    ? { ...engineering, design_parameters: resolvedDesignParameters }
+    : engineering;
   const engineeringModel = project
-    ? buildProjectEngineeringModel({ project, floors, engineering })
-    : buildExplicitEngineeringModel({ ...engineering, ...(engineering.model || {}) });
+    ? buildProjectEngineeringModel({ project, floors, engineering: engineeringWithParams })
+    : buildExplicitEngineeringModel({ ...engineeringWithParams, ...(engineeringWithParams.model || {}) });
 
   const coordination = analyzeCoordination({
     project,
@@ -76,7 +82,7 @@ export async function runEngineeringPipeline({
   const autoMembers = project
     ? buildAutoDesignMembers({
       model: engineeringModel,
-      designParameters: engineering?.design_parameters || null,
+      designParameters: resolvedDesignParameters,
       existingMembers: allMembers,
     })
     : [];
@@ -130,6 +136,15 @@ export async function runEngineeringPipeline({
     floors,
     specifications: Array.isArray(specifications) ? specifications : [],
   });
+  const bridgeCounts = bridge.counts || {};
+  const hasCalculatedElements = Number(bridgeCounts.calculated) > 0;
+  const missing = [
+    ...(coordination.required_data || []),
+    ...(analysis ? [] : ['frame (untuk analisis solver) bila ingin pemeriksaan struktur)']),
+    ...(designMembers.length
+      ? (hasCalculatedElements ? [] : ['hasil desain calculated (semua elemen masih requires_data/check_failed)'])
+      : ['design_elements/members (untuk desain elemen)']),
+  ];
   if (project?.id && saveRecord !== false) {
     try {
       const persist = typeof saveRecord === 'function' ? saveRecord : saveEngineeringRecord;
@@ -139,10 +154,13 @@ export async function runEngineeringPipeline({
         source: recordSource,
         input: {
           frame: frame || null,
-          engineering: engineering || {},
+          engineering: engineeringWithParams || {},
+          design_parameters: resolvedDesignParameters,
           members: Array.isArray(members) ? members : [],
           design_elements: Array.isArray(designElements) ? designElements : [],
           mep: mep || {},
+          specifications: Array.isArray(specifications) ? specifications : [],
+          input_source: inputSource,
         },
         specifications: Array.isArray(specifications) ? specifications : [],
         model: engineeringModel,
@@ -150,12 +168,16 @@ export async function runEngineeringPipeline({
         design,
         bridge,
         metadata: {
-          pipeline_status: null,
+          pipeline_status: (summary.design_check_failed + summary.section_insufficient + (coordination.counts?.error || 0)) > 0
+            ? 'check_failed'
+            : (missing.length || !hasCalculatedElements ? 'requires_data' : 'completed_with_review_flags'),
           stage_status: null,
           bridge_status: bridge.status,
           geometry_source: engineeringModel.source?.architecture_source || 'explicit',
+          has_calculated_elements: hasCalculatedElements,
+          input_source: inputSource,
         },
-        status: bridge.status === 'partial' ? 'partial' : bridge.status,
+        status: bridge.status,
         createdBy,
         generatedAt: new Date().toISOString(),
       });
@@ -211,16 +233,11 @@ export async function runEngineeringPipeline({
   if (coordination.counts.error) {
     failures.push({ stage: 'coordination', detail: `${coordination.counts.error} konflik error` });
   }
-  const missing = [
-    ...(coordination.required_data || []),
-    ...(analysis ? [] : ['frame (untuk analisis solver) bila ingin pemeriksaan struktur)']),
-    ...(designMembers.length ? [] : ['design_elements/members (untuk desain elemen)']),
-  ];
   const stageStatus = {
     building_model: engineeringModel.status,
     coordination: coordination.status,
     analysis: analysis ? analysis.status : 'not_run',
-    design: designMembers.length ? (designMembers.every((item) => item.status === 'calculated') ? 'calculated' : (designMembers.some((item) => item.status === 'design_check_failed' || item.status === 'section_insufficient') ? 'check_failed' : 'requires_data')) : 'not_run',
+    design: designMembers.length ? (designMembers.every((item) => item.status === 'calculated') ? 'calculated' : (designMembers.some((item) => item.status === 'design_check_failed' || item.status === 'section_insufficient') ? 'check_failed' : (hasCalculatedElements ? 'partial' : 'requires_data'))) : 'not_run',
     drawings: drawings?.status || 'not_run',
     cost: cost?.status || 'not_run',
   };
@@ -237,7 +254,9 @@ export async function runEngineeringPipeline({
       : { present: false, saved: false, revision: null, status: 'not_saved', stale: null, drawing_basis: 'schematic' });
   const result = {
     engine: 'engineering-pipeline',
-    status: failures.length ? 'check_failed' : (missing.length ? 'requires_data' : 'completed_with_review_flags'),
+    status: failures.length ? 'check_failed' : (missing.length || !hasCalculatedElements ? 'requires_data' : 'completed_with_review_flags'),
+    has_calculated_elements: hasCalculatedElements,
+    input_source: inputSource,
     started_at: startedAt,
     completed_at: new Date().toISOString(),
     stage_status: stageStatus,

@@ -557,9 +557,9 @@ export const openapi = {
       post: {
         tags: ['Engineering'],
         summary: 'Pipeline otomatis: Building Model → koordinasi → solver → desain → sinkronisasi gambar/RAB',
-        description: 'Menjalankan seluruh alur secara deterministik tanpa LLM menghitung. Body dapat berisi engineering (materials/sections/assignments/supports/loads/load_cases), frame, members, design_elements, mep, specifications, include_drawings, include_cost, narrate. Tahap yang datanya belum lengkap melaporkan requires_data/not_run. narrate:true memanggil LLM hanya untuk menjelaskan hasil; angka narasi diverifikasi terhadap hasil perhitungan dan tidak pernah menjadi sumber angka.',
+        description: 'Menjalankan seluruh alur secara deterministik tanpa LLM menghitung. Body dapat berisi engineering (materials/sections/assignments/supports/loads/load_cases/design_parameters), design_parameters, frame, members, design_elements, mep, specifications, include_drawings, include_cost, narrate. Bila input tersimpan proyek ada dan body tidak memberi override, pipeline memakai input tersimpan (input_source: saved). Status requires_data bila belum ada elemen calculated. Tahap yang datanya belum lengkap melaporkan requires_data/not_run. narrate:true memanggil LLM hanya untuk menjelaskan hasil; angka narasi diverifikasi terhadap hasil perhitungan dan tidak pernah menjadi sumber angka.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
-        requestBody: { required: false, content: { 'application/json': { schema: { type: 'object', properties: { engineering: { type: 'object' }, frame: { type: 'object' }, members: { type: 'array' }, design_elements: { type: 'array' }, mep: { type: 'object' }, specifications: { type: 'array' }, include_drawings: { type: 'boolean' }, include_cost: { type: 'boolean' }, narrate: { type: 'boolean' } } } } } },
+        requestBody: { required: false, content: { 'application/json': { schema: { type: 'object', properties: { engineering: { type: 'object' }, design_parameters: { type: 'object' }, frame: { type: 'object' }, members: { type: 'array' }, design_elements: { type: 'array' }, mep: { type: 'object' }, specifications: { type: 'array' }, include_drawings: { type: 'boolean' }, include_cost: { type: 'boolean' }, narrate: { type: 'boolean' } } } } } },
         responses: {
           200: { description: '{ engine, status, stage_status, building_model, coordination, analysis, design, drawings, cost, synchronization, failures[], required_data[], narration, safety_verified:false, standard_compliance }' },
           401: { description: 'Perlu login' },
@@ -585,11 +585,40 @@ export const openapi = {
         responses: { 200: { description: 'Sama dengan pipeline dengan stage drawings/cost = not_run' }, 401: { description: 'Perlu login' } },
       },
     },
+    '/api/engineering/projects/{id}/engineering-input': {
+      get: {
+        tags: ['Engineering'],
+        summary: 'Draft input engineering proyek + daftar kekurangan data',
+        security: [{ bearerAuth: [] }],
+        description: 'Draft hanya memuat geometri proyek (level, grid, ID elemen, bentang, opsi rangka). Nilai material, penampang, tumpuan, beban, daya dukung tanah, dan parameter desain wajib diisi eksplisit; tidak ada nilai yang dikarang. Menyertakan input tersimpan (bila ada), checklist kebutuhan per kelompok, required_data, dan input_signature.',
+        responses: {
+          200: { description: 'Draft input engineering' },
+          404: { description: 'Proyek tidak ditemukan' },
+        },
+      },
+      put: {
+        tags: ['Engineering'],
+        summary: 'Simpan input engineering eksplisit proyek',
+        security: [{ bearerAuth: [] }],
+        description: 'Menyimpan input eksplisit (frame, engineering/materials/sections/assignments/supports/loads/load_cases/design_parameters, members, design_elements, mep, specifications) untuk dipakai pipeline. Input tervalidasi struktur terhadap Building Model proyek; perubahan input membuat Engineering Record lama stale.',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { frame: { type: 'object' }, engineering: { type: 'object' }, design_parameters: { type: 'object' }, members: { type: 'array' }, design_elements: { type: 'array' }, mep: { type: 'object' }, specifications: { type: 'array' } } } } } },
+        responses: {
+          200: { description: 'Input tersimpan + draft terbaru + input_signature' },
+          422: { description: 'Input tidak valid' },
+        },
+      },
+      delete: {
+        tags: ['Engineering'],
+        summary: 'Hapus input engineering tersimpan proyek',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Input dihapus atau tidak ada' } },
+      },
+    },
     '/api/engineering/projects/{id}/engineering-record': {
       get: {
         tags: ['Engineering'],
         summary: 'Engineering Record terbaru proyek + riwayat revisi',
-        description: 'Mengembalikan record engineering terbaru (input, model, analysis, design, bridge, metadata, revision, generated_at, geometry_signature) beserta status stale terhadap geometri denah saat ini dan ringkasan riwayat revisi. Record stale tidak dihapus dan tidak diterapkan ke gambar sampai pipeline dijalankan ulang.',
+        description: 'Mengembalikan record engineering terbaru (input lengkap, model, analysis, design, bridge, metadata, revision, generated_at, geometry_signature, input_signature) beserta status stale terhadap perubahan geometri denah dan perubahan parameter input (stale_reasons), ringkasan input, dan riwayat revisi. Record stale tidak dihapus dan tidak diterapkan ke gambar sampai pipeline dijalankan ulang.',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: '{ present, revision, status, stale, drawing_basis, counts, record, history[] }' }, 401: { description: 'Perlu login' }, 403: { description: 'Bukan pemilik proyek' }, 404: { description: 'Proyek tidak ditemukan' } },
       },

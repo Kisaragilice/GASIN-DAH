@@ -17,4 +17,7 @@ export * from './analysis.js';
 export { getSolverHealth, analyzeFrameWithSolver } from './solver-client.js';
 export * from './mapping.js';
 export * from './drawing-bridge.js';
+export * from './detailing.js';
+export * from './input.js';
+export * from './input-store.js';
 export * from './record.js';

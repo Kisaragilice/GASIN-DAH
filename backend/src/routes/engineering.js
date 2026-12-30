@@ -29,6 +29,17 @@ import {
   deleteEngineeringRecords,
   summarizeRecord,
 } from '../engineering/record.js';
+import { renderDrawingsPdf } from '../construction/drawings.js';
+import {
+  buildEngineeringInputDraft,
+  summarizeEngineeringInput,
+} from '../engineering/input.js';
+import {
+  getSavedEngineeringInput,
+  saveEngineeringInput,
+  deleteEngineeringInput,
+  computeInputSignature,
+} from '../engineering/input-store.js';
 
 const router = Router();
 
@@ -209,6 +220,16 @@ const engineeringRecordSchema = z.object({
   geometry_signature: z.string().trim().max(128).optional(),
 }).strict();
 
+const projectEngineeringInputSchema = z.object({
+  frame: frameSchema.nullable().optional(),
+  engineering: engineeringSpecSchema.nullable().optional(),
+  design_parameters: z.any().optional(),
+  members: z.array(memberDesignSchema).max(200).nullable().optional(),
+  design_elements: z.array(designElementSchema).max(200).nullable().optional(),
+  mep: z.any().optional(),
+  specifications: z.array(z.any()).max(500).nullable().optional(),
+}).strict();
+
 const coordinationSchema = z.object({
   engineering: engineeringSpecSchema.optional(),
   mep: z.any().optional(),
@@ -266,6 +287,60 @@ function loadOrGenerateFloors(project) {
     ).all(project.id);
   }
   return rows.map(serializeFloor);
+}
+
+function normalizeEngineeringInputPayload(body = {}) {
+  const engineeringRaw = body.engineering && typeof body.engineering === 'object' ? body.engineering : {};
+  const designParameters = body.design_parameters !== undefined
+    ? body.design_parameters
+    : (engineeringRaw.design_parameters !== undefined ? engineeringRaw.design_parameters : null);
+  const engineering = { ...engineeringRaw };
+  if (designParameters !== null && designParameters !== undefined) engineering.design_parameters = designParameters;
+  else delete engineering.design_parameters;
+  return {
+    frame: body.frame || null,
+    engineering,
+    design_parameters: designParameters ?? null,
+    members: Array.isArray(body.members) ? body.members : [],
+    design_elements: Array.isArray(body.design_elements) ? body.design_elements : [],
+    mep: body.mep && typeof body.mep === 'object' ? body.mep : {},
+    specifications: Array.isArray(body.specifications) ? body.specifications : [],
+  };
+}
+
+function hasInputOverrides(body) {
+  return ['frame', 'engineering', 'design_parameters', 'members', 'design_elements', 'mep', 'specifications']
+    .some((key) => body[key] !== undefined);
+}
+
+function resolvePipelineInput(project, body) {
+  const saved = getSavedEngineeringInput(project.id)?.input || null;
+  if (!saved) {
+    const normalized = normalizeEngineeringInputPayload(body);
+    return { ...normalized, input_source: 'request' };
+  }
+  const savedNormalized = normalizeEngineeringInputPayload(saved);
+  if (!hasInputOverrides(body)) {
+    return { ...savedNormalized, input_source: 'saved' };
+  }
+  const overrides = normalizeEngineeringInputPayload(body);
+  const designParameters = overrides.design_parameters ?? savedNormalized.design_parameters ?? null;
+  const engineering = {
+    ...savedNormalized.engineering,
+    ...overrides.engineering,
+  };
+  if (designParameters !== null && designParameters !== undefined) engineering.design_parameters = designParameters;
+  else delete engineering.design_parameters;
+  return {
+    frame: body.frame !== undefined ? overrides.frame : savedNormalized.frame,
+    engineering,
+    design_parameters: designParameters ?? null,
+    members: body.members !== undefined ? overrides.members : savedNormalized.members,
+    design_elements: body.design_elements !== undefined ? overrides.design_elements : savedNormalized.design_elements,
+    mep: body.mep !== undefined ? overrides.mep : savedNormalized.mep,
+    specifications: body.specifications !== undefined ? overrides.specifications : savedNormalized.specifications,
+    input_source: 'saved+request',
+  };
 }
 
 function explicitInput(body) {
@@ -378,24 +453,64 @@ async function handleProjectPipeline(req, res, { designOnly = false } = {}) {
   const project = getOwnedProject(req);
   const body = validate(projectPipelineSchema, req.body || {});
   const floors = loadOrGenerateFloors(project);
+  const resolved = resolvePipelineInput(project, body);
   const result = await runEngineeringPipeline({
     project,
     floors,
-    engineering: { ...(body.engineering || {}), ...(body.design_parameters ? { design_parameters: body.design_parameters } : {}) },
-    frame: body.frame || null,
-    members: body.members || [],
-    designElements: body.design_elements || [],
-    mep: body.mep || {},
-    specifications: body.specifications || null,
+    engineering: resolved.engineering,
+    frame: resolved.frame,
+    members: resolved.members,
+    designElements: resolved.design_elements,
+    mep: resolved.mep,
+    specifications: resolved.specifications,
     includeDrawings: designOnly ? false : body.include_drawings !== false,
     includeCost: designOnly ? false : body.include_cost === true,
     narrate: body.narrate === true,
     recordSource: designOnly ? 'design' : 'pipeline',
     createdBy: req.user?.id ?? null,
-    designParameters: body.design_parameters || body.engineering?.design_parameters || null,
+    designParameters: resolved.design_parameters,
+    inputSource: resolved.input_source,
   });
   return ok(res, result, 'Pipeline Engineering Engine selesai');
 }
+
+/* --------------------- Input engineering proyek ------------------------- */
+
+router.get('/projects/:id/engineering-input', authRequired, wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const floors = loadOrGenerateFloors(project);
+  const saved = getSavedEngineeringInput(project.id);
+  const draft = buildEngineeringInputDraft({ project, floors, savedInput: saved?.input || null });
+  return ok(res, {
+    ...draft,
+    input_signature: saved ? computeInputSignature(saved.input) : null,
+    updated_at: saved?.updated_at || null,
+    updated_by: saved?.updated_by ?? null,
+  }, saved ? 'Input engineering tersimpan' : 'Belum ada input engineering tersimpan; draft geometri proyek');
+}));
+
+router.put('/projects/:id/engineering-input', authRequired, wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const body = validate(projectEngineeringInputSchema, req.body || {});
+  const floors = loadOrGenerateFloors(project);
+  const payload = normalizeEngineeringInputPayload(body);
+  // Validasi struktur terhadap Building Model proyek (nilai tetap boleh belum lengkap).
+  buildProjectEngineeringModel({ project, floors, engineering: payload.engineering });
+  const saved = saveEngineeringInput(project.id, payload, req.user?.id ?? null);
+  const draft = buildEngineeringInputDraft({ project, floors, savedInput: saved.input });
+  return ok(res, {
+    ...draft,
+    input_signature: computeInputSignature(saved.input),
+    updated_at: saved.updated_at,
+    updated_by: saved.updated_by,
+  }, 'Input engineering proyek disimpan; jalankan pipeline untuk memperbarui record/gambar');
+}));
+
+router.delete('/projects/:id/engineering-input', authRequired, wrap(async (req, res) => {
+  const project = getOwnedProject(req);
+  const deleted = deleteEngineeringInput(project.id);
+  return ok(res, { deleted }, deleted ? 'Input engineering proyek dihapus' : 'Tidak ada input engineering tersimpan');
+}));
 
 /* ---------------------- Project Engineering Record ---------------------- */
 
@@ -404,9 +519,12 @@ router.get('/projects/:id/engineering-record', authRequired, wrap(async (req, re
   const floors = loadOrGenerateFloors(project);
   const record = getLatestEngineeringRecord(project.id, { floors });
   const summary = summarizeRecord(record);
+  const savedInput = getSavedEngineeringInput(project.id);
   return ok(res, {
     ...summary,
     record,
+    input_summary: summarizeEngineeringInput(savedInput?.input || {}),
+    input_signature: savedInput ? computeInputSignature(savedInput.input) : null,
     history: listEngineeringRecords(project.id, { floors, limit: 20 }),
   }, record ? 'Record engineering terbaru' : 'Belum ada record engineering');
 }));
@@ -462,6 +580,44 @@ router.delete('/projects/:id/engineering-record', authRequired, wrap(async (req,
 }));
 
 router.post('/projects/:id/pipeline', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res)));
+router.get('/example/drawings/export', authRequired, wrap(async (req, res) => {
+  const project = {
+    id: 0,
+    name: '[CONTOH UJI] Gedung Beton Bertulang',
+    location: 'Lokasi contoh — bukan data lokasi proyek',
+    land_info: { length: 12, width: 10, area: 120 },
+    building_requirements: { floors: 2, rooms: [] },
+  };
+  const floors = [
+    {
+      floor_index: 1,
+      width_m: 8,
+      depth_m: 6,
+      ceiling_height_m: 3,
+      rooms: [
+        { key: 'ruang-a', label: 'Ruang A', category: 'living', x: 0, y: 0, width: 4, depth: 6, area: 24, area_source: 'derived' },
+        { key: 'ruang-b', label: 'Ruang B', category: 'bedroom', x: 4, y: 0, width: 4, depth: 6, area: 24, area_source: 'derived' },
+      ],
+    },
+    {
+      floor_index: 2,
+      width_m: 8,
+      depth_m: 6,
+      ceiling_height_m: 3,
+      rooms: [
+        { key: 'ruang-c', label: 'Ruang C', category: 'bedroom', x: 0, y: 0, width: 4, depth: 6, area: 24, area_source: 'derived' },
+        { key: 'ruang-d', label: 'Ruang D', category: 'bedroom', x: 4, y: 0, width: 4, depth: 6, area: 24, area_source: 'derived' },
+      ],
+    },
+  ];
+  const pdf = renderDrawingsPdf({ project, floors, example: true });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Length', String(pdf.length));
+  res.setHeader('Content-Disposition', 'attachment; filename="CONTOH-UJI-Gambar-Kerja.pdf"');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.end(pdf);
+}));
+
 router.post('/projects/:id/full', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res)));
 router.post('/projects/:id/design', authRequired, wrap(async (req, res) => handleProjectPipeline(req, res, { designOnly: true })));
 

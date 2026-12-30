@@ -11,8 +11,10 @@ import type {
   AnalyzeResponse,
   Approval,
   DashboardData,
+  EngineeringInputDraft,
   EngineeringModel,
   EngineeringPipelineResult,
+  EngineeringRecordSummary,
   FloorPlan,
   FloorsResponse,
   HealthResponse,
@@ -209,6 +211,21 @@ export const api = {
       body,
       timeout: 360000,
     }),
+  engineeringInput: (projectId: number) => request<EngineeringInputDraft>(`/engineering/projects/${projectId}/engineering-input`),
+  saveEngineeringInput: (projectId: number, body: Record<string, unknown>) =>
+    request<EngineeringInputDraft>(`/engineering/projects/${projectId}/engineering-input`, {
+      method: 'PUT',
+      body,
+    }),
+  engineeringRecord: (projectId: number) => request<EngineeringRecordSummary>(`/engineering/projects/${projectId}/engineering-record`),
+  engineeringExampleDrawing: async (): Promise<Blob> => {
+    const token = getToken();
+    const response = await fetch(`${API_BASE}/engineering/example/drawings/export`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) throw new Error('Contoh gambar belum dapat diunduh.');
+    return response.blob();
+  },
   // Specialist dapat dipanggil langsung tanpa orchestrator (Fase 4).
   runSpecialist: (name: string, body: { input?: Record<string, unknown>; narrate?: boolean }) =>
     request<SpecialistCallResult>(`/specialists/${encodeURIComponent(name)}`, {

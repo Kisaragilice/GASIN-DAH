@@ -806,6 +806,10 @@ export function buildBuildingModel({
     structure.engineering = appliedEngineeringBridge;
     structure.summary.engineering_calculated = engineeringCalcCount;
     structure.summary.engineering_total = Number(engineeringBridge.counts?.total) || 0;
+    // Pesan skematik "struktur belum dihitung" tidak boleh bertahan saat
+    // record engineering berisi elemen calculated sudah diterapkan.
+    const staleInfo = issues.findIndex((issue) => issue.code === 'STRUCTURE_NOT_CALCULATED');
+    if (staleInfo >= 0) issues.splice(staleInfo, 1);
   } else if (structure && engineering) {
     structure.engineering = null;
     structure.engineering_record = {

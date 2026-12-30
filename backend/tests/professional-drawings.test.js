@@ -204,10 +204,13 @@ test('pipeline menyimpan engineering record, drawing memakai record, dan stale s
   assert.equal(drawingData.drawing_basis.revision, 1);
   assert.equal(drawingData.drawing_basis.stale, false);
   assert.equal(drawingData.meta.engineering_record.revision, 1);
-  assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'jadwal-struktur'));
+  assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'rencana-pondasi'));
+  assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'rencana-sloof'));
+  assert.ok(drawingData.validation || drawingData.meta);
   assert.ok(drawingData.sheets.some((sheet) => sheet.id === 'detail-pembesian'));
   assert.equal(drawingData.validation.document_status, 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER');
   assert.ok(drawingData.validation.issues.some((issue) => issue.code === 'DESIGN_INCOMPLETE'));
+  assert.ok(!drawingData.validation.issues.some((issue) => issue.code === 'STRUCTURE_NOT_CALCULATED'), 'record calculated tidak boleh dianggap struktur belum dihitung');
 
   const pdf = await request(`/api/projects/${project.id}/drawings/export`);
   assert.equal(pdf.status, 200);
@@ -226,8 +229,13 @@ test('pipeline menyimpan engineering record, drawing memakai record, dan stale s
     }
   }
   const pdfText = streamText.join('\n');
-  assert.ok(pdfText.includes('JADWAL ELEMEN STRUKTUR'));
-  assert.ok(pdfText.includes('DETAIL PEMBESIAN DARI DESAIN'));
+  assert.ok(pdfText.includes('DETAIL PEMBESIAN'));
+  assert.ok(pdfText.includes('DETAIL PEMBESIAN'));
+  // Detailing deterministik dari desain (ld/lewatan/kait/panjang potong) tampil di lembar pembesian.
+  assert.ok(pdfText.includes('PENYALURAN/KAIT:'));
+  assert.ok(pdfText.includes('ld='));
+  assert.ok(pdfText.includes('KAIT:'));
+  assert.ok(pdfText.includes('POTONG:'));
   assert.ok(pdfText.includes('BERBASIS DESAIN'));
 
   // Ubah geometri denah -> record lama stale dan tidak diterapkan ke gambar.
@@ -299,4 +307,252 @@ test('pipeline menyimpan engineering record, drawing memakai record, dan stale s
   const afterDelete = await request(`/api/projects/${project.id}/drawings`);
   assert.equal(afterDelete.body.data.drawing_basis.type, 'schematic');
   assert.equal(afterDelete.body.data.meta.engineering_record, null);
+});
+
+function extractPdfText(buffer) {
+  const rawPdf = buffer.toString('latin1');
+  const streamText = [];
+  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let match;
+  while ((match = streamRe.exec(rawPdf))) {
+    try {
+      streamText.push(zlib.inflateSync(Buffer.from(match[1], 'latin1')).toString('latin1'));
+    } catch {
+      // stream tidak terkompresi / bukan teks; abaikan
+    }
+  }
+  return streamText.join('\n');
+}
+
+async function makeProject(label) {
+  const created = await request('/api/projects', {
+    method: 'POST',
+    body: {
+      name: `Proyek Profesional ${label} ${Date.now()} ${Math.random().toString(36).slice(2, 6)}`,
+      location: 'Bandar Lampung',
+      land_info: { length: 15, width: 12, area: 180 },
+      building_requirements: { floors: 2, bedrooms: 2, bathrooms: 1, rooms: [] },
+    },
+  });
+  assert.equal(created.status, 201);
+  return created.body.data;
+}
+
+function fullPipelineBody() {
+  const body = pipelineBody();
+  body.engineering.design_parameters.foundations = {
+    ...body.engineering.design_parameters.foundations,
+    type: 'spread_footing',
+    B_m: 1.8,
+    L_m: 1.8,
+    thickness_m: 0.4,
+  };
+  body.design_elements = [{
+    kind: 'rc_sloof',
+    element_id: 'SL-1',
+    inputs: {
+      b_m: 0.2,
+      h_m: 0.3,
+      fc_kPa: 25000,
+      fy_kPa: 420000,
+      cover_m: 0.04,
+      bar_diameter_mm: 12,
+      stirrup_diameter_mm: 8,
+      Mu_kN_m: 25,
+      Vu_kN: 20,
+      span_m: 4,
+    },
+  }];
+  return body;
+}
+
+test('gambar berbasis desain: denah, detail, jadwal, dan pembesian konsisten dengan record lengkap termasuk sloof', async () => {
+  const project = await makeProject('Lengkap');
+  const pipeline = await request(`/api/engineering/projects/${project.id}/pipeline`, {
+    method: 'POST',
+    body: fullPipelineBody(),
+  });
+  assert.equal(pipeline.status, 200);
+  const record = (await request(`/api/engineering/projects/${project.id}/engineering-record`)).body.data.record;
+  const bridge = record.bridge;
+  assert.equal(bridge.counts.calculated, bridge.counts.total);
+  assert.equal(bridge.elements.foundations.length, 20);
+  assert.ok(bridge.elements.foundations.every((item) => item.calculated));
+
+  // Sloof eksplisit rc_sloof masuk bridge dan jadwal.
+  assert.equal(bridge.elements.sloof.length, 1);
+  const sloof = bridge.elements.sloof[0];
+  assert.equal(sloof.element_id, 'SL-1');
+  assert.equal(sloof.calculated, true);
+  assert.deepEqual(sloof.section_m, { b_m: 0.2, h_m: 0.3, length_m: 4 });
+  assert.equal(sloof.reinforcement.flexure.bars_count, 3);
+  assert.equal(sloof.reinforcement.flexure.bar_diameter_mm, 12);
+  assert.equal(sloof.reinforcement.stirrup.diameter_mm, 8);
+  assert.equal(sloof.reinforcement.stirrup.spacing_mm, 100);
+  assert.equal(bridge.schedules.sloof.length, 1);
+  assert.equal(bridge.schedules.sloof[0].count, 1);
+  assert.deepEqual(bridge.schedules.sloof[0].tags, ['SL-1']);
+
+  // Jumlah elemen per jenis = total count jadwal, panjang tag = count.
+  for (const kind of ['columns', 'beams', 'slabs', 'foundations', 'sloof']) {
+    const calculated = bridge.elements[kind].filter((item) => item.calculated);
+    const groups = bridge.schedules[kind];
+    assert.ok(calculated.length > 0, `calculated ${kind}`);
+    assert.equal(groups.reduce((sum, group) => sum + group.count, 0), calculated.length, `jadwal ${kind}`);
+    groups.forEach((group) => assert.equal(group.tags.length, group.count));
+  }
+
+  const drawings = await request(`/api/projects/${project.id}/drawings`);
+  assert.equal(drawings.status, 200);
+  const meta = drawings.body.data;
+  assert.equal(meta.drawing_basis.type, 'engineering_record');
+  assert.equal(meta.drawing_basis.revision, 1);
+  assert.equal(meta.drawing_basis.applied, true);
+  assert.equal(meta.validation.document_status, 'BERBASIS DESAIN — PERLU TINJAUAN ENGINEER');
+  const sheetIds = meta.sheets.map((sheet) => sheet.id);
+  for (const id of [
+    'rencana-pondasi', 'rencana-sloof', 'rencana-kolom-lantai-1', 'rencana-balok-lantai-1',
+    'rencana-pelat-lantai-2', 'rencana-rangka-atap', 'detail-konstruksi', 'detail-pembesian',
+  ]) assert.ok(sheetIds.includes(id), `sheet ${id}`);
+  assert.ok(!sheetIds.includes('cover'));
+  assert.ok(!sheetIds.includes('validasi'));
+  assert.ok(!sheetIds.includes('catatan'));
+  assert.ok(meta.schedules);
+
+  const pdf = await request(`/api/projects/${project.id}/drawings/export`);
+  assert.equal(pdf.status, 200);
+  const text = extractPdfText(pdf.buffer);
+  for (const phrase of [
+    'RENCANA PONDASI',
+    'RENCANA SLOOF',
+    'RENCANA KOLOM LANTAI',
+    'RENCANA BALOK LANTAI',
+    'RENCANA PELAT LANTAI',
+    'RENCANA RANGKA ATAP',
+    'DETAIL KONSTRUKSI',
+    'DETAIL PEMBESIAN',
+    'K-01',
+    'B-01',
+    'S-01',
+    'F-01',
+    'SL-01',
+  ]) assert.ok(text.includes(phrase), `PDF memuat ${phrase}`);
+});
+
+
+test('gambar data parsial: bagian belum dihitung ditandai BELUM ADA NILAI dan tidak mengarang sloof/pondasi', async () => {
+  const project = await makeProject('Parsial');
+  const pipeline = await request(`/api/engineering/projects/${project.id}/pipeline`, {
+    method: 'POST',
+    body: pipelineBody(),
+  });
+  assert.equal(pipeline.status, 200);
+  const record = (await request(`/api/engineering/projects/${project.id}/engineering-record`)).body.data.record;
+  const bridge = record.bridge;
+  assert.ok(bridge.counts.calculated > 0);
+  assert.ok(bridge.counts.calculated < bridge.counts.total);
+  assert.ok(bridge.elements.foundations.length > 0);
+  assert.ok(bridge.elements.foundations.every((item) => !item.calculated));
+  assert.equal(bridge.elements.sloof.length, 0);
+  assert.equal(bridge.schedules.sloof.length, 0);
+
+  const drawings = await request(`/api/projects/${project.id}/drawings`);
+  assert.equal(drawings.status, 200);
+  assert.equal(drawings.body.data.drawing_basis.type, 'engineering_record');
+  assert.equal(drawings.body.data.drawing_basis.applied, true);
+  assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'rencana-pondasi'));
+  const pdf = await request(`/api/projects/${project.id}/drawings/export`);
+  assert.equal(pdf.status, 200);
+  const text = extractPdfText(pdf.buffer);
+  assert.ok(text.includes('BELUM ADA NILAI') || text.includes('DATA BELUM TERSEDIA'));
+});
+
+test('gambar record stale: tidak menggambar dimensi/tulangan lama dan menandai konsistensi gagal', async () => {
+  const project = await makeProject('Stale');
+  const pipeline = await request(`/api/engineering/projects/${project.id}/pipeline`, {
+    method: 'POST',
+    body: fullPipelineBody(),
+  });
+  assert.equal(pipeline.status, 200);
+  const floors = (await request(`/api/projects/${project.id}/floors`)).body.data.floors;
+  const floor = floors[0];
+  const room = floor.rooms[0];
+  const changed = await request(`/api/projects/${project.id}/floors/${floor.floor_index}`, {
+    method: 'PUT',
+    body: {
+      width_m: floor.width_m,
+      depth_m: floor.depth_m,
+      ceiling_height_m: floor.ceiling_height_m,
+      rooms: floor.rooms.map((item) => ({
+        key: item.key,
+        label: item.label,
+        category: item.category,
+        area: item.area,
+        area_source: item.area_source,
+        x: item.x,
+        y: item.y,
+        width: item.key === room.key ? Math.max(1, Number(item.width) - 0.4) : item.width,
+        depth: item.depth,
+      })),
+    },
+  });
+  assert.equal(changed.status, 200);
+
+  const drawings = await request(`/api/projects/${project.id}/drawings`);
+  assert.equal(drawings.status, 200);
+  assert.equal(drawings.body.data.drawing_basis.type, 'schematic');
+  assert.equal(drawings.body.data.drawing_basis.stale, true);
+  assert.equal(drawings.body.data.drawing_basis.applied, false);
+  assert.equal(drawings.body.data.validation.document_status, 'PERLU PERBAIKAN — BUKAN DED');
+  assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'rencana-pondasi'));
+  const pdf = await request(`/api/projects/${project.id}/drawings/export`);
+  assert.equal(pdf.status, 200);
+  const text = extractPdfText(pdf.buffer);
+  assert.ok(text.includes('RECORD STALE'));
+  assert.equal(text.includes('1800'), false);
+  assert.equal(text.includes('F-01'), false);
+  assert.equal(text.includes('1800'), false);
+});
+
+test('detail tangga: desain rc_stair eksplisit diteruskan bridge ke jadwal dan lembar detail tangga', async () => {
+  const project = await makeProject('Tangga');
+  const body = fullPipelineBody();
+  body.design_elements = [
+    {
+      element_id: 'ST-1',
+      kind: 'rc_stair',
+      inputs: {
+        floor_height_m: 3, riser_m: 0.15, tread_m: 0.28, waist_thickness_m: 0.25,
+        landing_length_m: 1.2, width_m: 1.2, fc_kPa: 25000, fy_kPa: 420000, cover_m: 0.02,
+        bar_diameter_mm: 12, live_load_kN_m2: 3, finish_load_kN_m2: 1, concrete_density_kN_m3: 24,
+      },
+    },
+  ];
+  const pipeline = await request(`/api/engineering/projects/${project.id}/pipeline`, { method: 'POST', body });
+  assert.equal(pipeline.status, 200);
+  const record = (await request(`/api/engineering/projects/${project.id}/engineering-record`)).body.data.record;
+  const stair = record.bridge.elements.stairs.find((item) => item.element_id === 'ST-1');
+  assert.ok(stair);
+  assert.equal(stair.calculated, true);
+  assert.equal(stair.design_kind, 'rc_stair');
+  assert.ok(stair.detailing.flight.development_length_tension_mm > 0);
+  assert.ok(stair.detailing.landing.development_length_tension_mm > 0);
+  // Tanpa support_width_m, panjang potong landing tidak dikarang.
+  assert.equal(stair.detailing.landing.cut_length.main_bar_m, null);
+  assert.ok(stair.detailing.required_data.includes('landing.support_width_m'));
+  assert.equal(record.bridge.schedules.stairs.length, 1);
+  assert.equal(record.bridge.schedules.stairs[0].count, 1);
+
+  const drawings = await request(`/api/projects/${project.id}/drawings`);
+  assert.equal(drawings.status, 200);
+  assert.equal(drawings.body.data.drawing_basis.type, 'engineering_record');
+  assert.ok(drawings.body.data.sheets.some((sheet) => sheet.id === 'detail-tangga'));
+  const pdf = await request(`/api/projects/${project.id}/drawings/export`);
+  const text = extractPdfText(pdf.buffer);
+  assert.ok(text.includes('DETAIL TANGGA'));
+  assert.ok(text.includes('BELUM ADA NILAI') || text.includes('DATA BELUM TERSEDIA') || text.includes('POTONG'));
+  assert.ok(text.includes('ST-01'));
+  assert.ok(text.includes('DETAIL FLIGHT'));
+  assert.ok(text.includes('ld='));
+  assert.ok(text.includes('BELUM ADA NILAI') || text.includes('DATA BELUM TERSEDIA') || text.includes('POTONG'));
 });

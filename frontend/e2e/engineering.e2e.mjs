@@ -57,6 +57,20 @@ test('tab Rekayasa menjalankan pipeline dan menampilkan hasil deterministik', as
       await page.waitForSelector('[data-eng-run]', { timeout: 20000 });
       await page.waitForSelector('[data-eng-model] .detail-facts', { timeout: 20000 });
 
+      // Form utama: isi nilai struktur yang ramah pengguna.
+      await page.fill('input[name="mat_fc_mpa"]', '25');
+      await page.fill('input[name="mat_fy_mpa"]', '420');
+      await page.fill('input[name="mat_E_mpa"]', '23500');
+      await page.fill('input[name="mat_density"]', '24');
+      await page.fill('input[name="col_width_cm"]', '30');
+      await page.fill('input[name="col_depth_cm"]', '30');
+      await page.fill('input[name="beam_width_cm"]', '30');
+      await page.fill('input[name="beam_depth_cm"]', '50');
+      await page.fill('input[name="slab_thickness_cm"]', '12');
+      await page.fill('input[name="cover_cm"]', '4');
+      await page.fill('input[name="bar_mm"]', '16');
+      await page.fill('input[name="stirrup_mm"]', '10');
+
       await page.click('.eng-advanced summary');
       await page.fill('textarea[name="engineering_json"]', JSON.stringify({
         design_elements: [{
@@ -68,18 +82,24 @@ test('tab Rekayasa menjalankan pipeline dan menampilkan hasil deterministik', as
             span_m: 6, service_load_kN_m: 20,
           },
         }],
-        include_drawings: true,
       }));
       await page.click('[data-eng-run]');
       await page.waitForSelector('[data-eng-result] .detail-facts', { timeout: 90000 });
 
       const resultText = await page.textContent('[data-eng-result]');
-      assert.match(resultText, /Hasil pipeline rekayasa/);
-      assert.match(resultText, /Desain elemen/);
-      assert.match(resultText, /calculated/);
-      assert.match(resultText, /sinkron|synchronized/i);
+      assert.match(resultText, /Hasil perhitungan/);
+      assert.match(resultText, /Hitung kekuatan/);
+      assert.match(resultText, /terhitung/);
+      assert.match(resultText, /Gambar kerja:/);
       assert.match(resultText, /B-E2E/);
       assert.match(resultText, /bukan pernyataan aman/i);
+      assert.doesNotMatch(resultText, /requires_data|calculated/);
+
+      const saved = await api(`/engineering/projects/${project.id}/engineering-input`, { token });
+      const savedEngineering = saved.input.engineering;
+      assert.equal(savedEngineering.materials[0].fc_kPa, 25000);
+      assert.equal(savedEngineering.sections.find((item) => item.id === 'kolom-utama').width_m, 0.3);
+      assert.equal(savedEngineering.design_parameters.common.cover_m, 0.04);
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 1, `overflow horizontal ${viewport.name}: ${overflow}px`);

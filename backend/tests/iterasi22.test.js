@@ -202,7 +202,7 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   const drawings = await request(`/api/projects/${project.id}/drawings`);
   assert.equal(drawings.status, 200);
   const ids = drawings.body.data.sheets.map((sheet) => sheet.id);
-  assert.ok(ids.includes('cover'));
+  assert.ok(!ids.includes('cover'));
   assert.ok(ids.includes('denah-lantai-1'));
   assert.ok(ids.includes('tampak-depan'));
   assert.ok(ids.includes('tampak-belakang'));
@@ -210,11 +210,11 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.ok(ids.includes('potongan-bb'));
   assert.ok(ids.includes('rencana-atap'));
   assert.ok(ids.includes('rencana-pondasi'));
-  assert.ok(ids.includes('rencana-struktur-lantai-1'));
+  assert.ok(ids.includes('rencana-kolom-lantai-1'));
   assert.ok(ids.includes('rencana-rangka-atap'));
   assert.ok(ids.includes('detail-konstruksi'));
-  assert.ok(ids.includes('validasi'));
-  assert.ok(ids.includes('catatan'));
+  assert.ok(!ids.includes('validasi'));
+  assert.ok(!ids.includes('catatan'));
   // Tabel volume/jadwal volume milik RAB, bukan gambar kerja.
   assert.ok(!ids.includes('perhitungan-volume'));
   assert.ok(!ids.includes('jadwal-volume'));
@@ -243,16 +243,15 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   assert.match(content, /GAMBAR KERJA/);
   assert.match(content, /DENAH LANTAI 1/);
   assert.match(content, /TAMPAK DEPAN/);
-  assert.match(content, /POTONGAN A - A/);
-  assert.match(content, /POTONGAN B - B/);
+  assert.match(content, /POTONGAN A/);
+  assert.match(content, /POTONGAN B/);
   assert.match(content, /RENCANA ATAP/);
-  assert.match(content, /RENCANA PONDASI & SLOOF/);
-  assert.match(content, /RENCANA STRUKTUR LANTAI 1/);
+  assert.match(content, /RENCANA PONDASI/);
+  assert.match(content, /RENCANA SLOOF/);
+  assert.match(content, /RENCANA KOLOM LANTAI 1/);
   assert.match(content, /RENCANA RANGKA ATAP/);
-  assert.match(content, /DETAIL KONSTRUKSI SKEMATIK/);
-  assert.match(content, /VALIDASI MODEL & KONSISTENSI/);
+  assert.match(content, /DETAIL KONSTRUKSI/);
   assert.match(content, /BUKAN DED TERVALIDASI/);
-  assert.match(content, /CATATAN & ASUMSI/);
   assert.doesNotMatch(content, /PERHITUNGAN VOLUME PEKERJAAN/);
   assert.doesNotMatch(content, /JADWAL VOLUME PEKERJAAN/);
   assert.doesNotMatch(content, /RUMUS VOLUME/);

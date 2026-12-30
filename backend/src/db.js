@@ -251,6 +251,17 @@ CREATE TABLE IF NOT EXISTS project_engineering_records (
 );
 
 CREATE INDEX IF NOT EXISTS idx_engineering_records_project ON project_engineering_records(project_id, revision DESC);
+
+-- Input engineering proyek yang disimpan pengguna (bahan, penampang,
+-- tumpuan, beban, parameter desain). Satu baris per proyek; dipakai pipeline
+-- sebagai input eksplisit dan untuk mendeteksi record stale saat parameter
+-- berubah. Tidak ada nilai default yang dikarang saat kolom masih kosong.
+CREATE TABLE IF NOT EXISTS project_engineering_inputs (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  input TEXT NOT NULL DEFAULT '{}',
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_user_time ON ai_usage(user_id, queued_at);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_status ON ai_usage(status, id);
@@ -289,6 +300,8 @@ const COLUMN_MIGRATIONS = [
   ['users', 'avatar', 'TEXT'],
   // Tahap 4: DB dev sempat dibuat dengan skema project_floors awal.
   ['project_floors', 'ceiling_height_m', 'REAL'],
+  // Deteksi stale record engineering saat parameter input berubah.
+  ['project_engineering_records', 'input_signature', 'TEXT'],
 ];
 
 function migrateColumns(database) {

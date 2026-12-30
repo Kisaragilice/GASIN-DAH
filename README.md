@@ -34,8 +34,15 @@ menjalankan solver bersama web, backend, dan AI.
 - **Koordinasi** arsitektur–struktur–MEP dan **pipeline otomatis**
   Building Model → koordinasi → solver → desain → sinkronisasi gambar/RAB,
   dengan narasi Qwen opsional yang tidak pernah menjadi sumber angka.
-- **Tab Rekayasa** di detail proyek menjalankan pipeline dan menampilkan
-  status tahap, konflik, desain, serta tautan unduh gambar kerja.
+- **Tab Rekayasa** memakai alur sederhana 1) lengkapi data struktur lewat
+  formulir (bahan, ukuran penampang, rangka/tumpuan/beban, kebutuhan tulangan),
+  2) jalankan perhitungan, 3) lihat & unduh gambar kerja. Data lama yang tidak
+  diedit tetap dipertahankan dan data tambahan engineer tetap tersedia di bagian
+  terlipat, bukan sebagai jalur input utama.
+- Tombol **Contoh uji** hanya aktif setelah perhitungan project menyimpan record
+  valid dengan minimal satu elemen berhasil dihitung (`counts.calculated > 0`).
+  Contoh berlabel tidak tersimpan sebagai data project dan tidak dicampur ke
+  perhitungan/project 126.
 - Semua hasil membawa `safety_verified: false`; bukan pernyataan aman atau
   sertifikasi SNI dan wajib ditinjau engineer.
 - Contoh: `engineering/examples/simple_frame.json`; API:

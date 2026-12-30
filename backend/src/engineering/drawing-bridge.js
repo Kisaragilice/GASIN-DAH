@@ -61,6 +61,39 @@ function maxUtilization(values) {
   return nums.length ? roundOrNull(Math.max(...nums), 4) : null;
 }
 
+/** Salin hasil detailing beton dari output desain apa adanya (tanpa hitung ulang). */
+function copyDetailing(detailing) {
+  if (!detailing || typeof detailing !== 'object') return null;
+  return {
+    standard_reference: detailing.standard_reference || null,
+    status: detailing.status || null,
+    development_length_tension_mm: finiteOrNull(detailing.development_length_tension_mm),
+    development_length_compression_mm: finiteOrNull(detailing.development_length_compression_mm),
+    lap_splice_tension: detailing.lap_splice_tension && typeof detailing.lap_splice_tension === 'object'
+      ? {
+        class_a_mm: finiteOrNull(detailing.lap_splice_tension.class_a_mm),
+        class_b_mm: finiteOrNull(detailing.lap_splice_tension.class_b_mm),
+        selected_class: detailing.lap_splice_tension.selected_class || null,
+        selected_mm: finiteOrNull(detailing.lap_splice_tension.selected_mm),
+        selection_basis: detailing.lap_splice_tension.selection_basis || null,
+      }
+      : null,
+    lap_splice_compression_mm: finiteOrNull(detailing.lap_splice_compression_mm),
+    hooks: detailing.hooks && typeof detailing.hooks === 'object'
+      ? {
+        standard_90_extension_mm: finiteOrNull(detailing.hooks.standard_90_extension_mm),
+        standard_180_extension_mm: finiteOrNull(detailing.hooks.standard_180_extension_mm),
+        tie_135_extension_mm: finiteOrNull(detailing.hooks.tie_135_extension_mm),
+      }
+      : null,
+    cut_length: detailing.cut_length && typeof detailing.cut_length === 'object'
+      ? { ...detailing.cut_length }
+      : null,
+    required_data: Array.isArray(detailing.required_data) ? detailing.required_data : [],
+    assumptions: Array.isArray(detailing.assumptions) ? detailing.assumptions : [],
+  };
+}
+
 function columnEntry(model, element, design, floorsCount) {
   const common = elementCommon({ design });
   const outputs = common.calculated ? (design.outputs || {}) : null;
@@ -103,6 +136,7 @@ function columnEntry(model, element, design, floorsCount) {
     } : null,
     reinforcement,
     utilization: outputs ? maxUtilization([outputs.axial_flexure?.utilization, outputs.shear?.utilization]) : null,
+    detailing: outputs ? copyDetailing(outputs.detailing) : null,
     outputs: outputs ? {
       phiMn_at_Pu_kN_m: finiteOrNull(outputs.axial_flexure?.phiMn_at_Pu_kN_m),
       phiPn_max_kN: finiteOrNull(outputs.axial_flexure?.phiPn_max_kN),
@@ -156,6 +190,7 @@ function beamEntry(model, element, design, topFloor) {
     } : null,
     reinforcement,
     utilization: outputs ? maxUtilization([outputs.flexure?.utilization, outputs.shear?.utilization]) : null,
+    detailing: outputs ? copyDetailing(outputs.detailing) : null,
     outputs: outputs ? {
       phiMn_kN_m: finiteOrNull(outputs.flexure?.phiMn_kN_m),
       phiVn_kN: finiteOrNull(outputs.shear?.phiVn_kN),
@@ -194,6 +229,7 @@ function slabEntry(model, element, design) {
       cover_m: finiteOrNull(inputs?.cover_m),
     } : null,
     utilization: outputs ? maxUtilization([outputs.flexure?.utilization]) : null,
+    detailing: outputs ? copyDetailing(outputs.detailing) : null,
     outputs: outputs ? {
       Mu_pos_kN_m_per_m: finiteOrNull(outputs.moment?.Mu_pos_kN_m_per_m),
       Mu_neg_kN_m_per_m: finiteOrNull(outputs.moment?.Mu_neg_kN_m_per_m),
@@ -241,6 +277,125 @@ function foundationEntry(model, element, design) {
       ok: outputs.soil?.ok === true,
     } : null,
     utilization: outputs ? maxUtilization([outputs.flexure?.utilization]) : null,
+    detailing: outputs ? copyDetailing(outputs.detailing) : null,
+  };
+}
+
+function sloofEntry(member, index) {
+  const common = elementCommon({ design: member });
+  const outputs = common.calculated ? (member.outputs || {}) : null;
+  const inputs = common.calculated ? (member.inputs || {}) : null;
+  const elementId = member.source_element_id || member.element_id || `SL-UNLINKED-${index + 1}`;
+  const reinforcement = outputs ? {
+    flexure: {
+      bars_count: finiteOrNull(outputs.flexure?.bars?.bars_count),
+      bar_diameter_mm: finiteOrNull(outputs.flexure?.bars?.bar_diameter_mm),
+      as_provided_mm2: finiteOrNull(outputs.flexure?.bars?.as_provided_mm2),
+      as_required_mm2: finiteOrNull(outputs.flexure?.as_required_mm2),
+    },
+    stirrup: {
+      diameter_mm: finiteOrNull(inputs?.stirrup_diameter_mm),
+      spacing_mm: finiteOrNull(outputs.shear?.spacing_adopted_mm),
+      legs: finiteOrNull(outputs.shear?.stirrup_legs),
+    },
+    cover_m: finiteOrNull(inputs?.cover_m),
+  } : null;
+  return {
+    element_id: elementId,
+    tag: elementId,
+    kind: 'sloof',
+    floor_index: 1,
+    level_id: member.level_id || null,
+    length_m: roundOrNull(inputs?.span_m ?? member.span_m ?? null),
+    ...common,
+    section_m: outputs ? {
+      b_m: finiteOrNull(inputs?.b_m),
+      h_m: finiteOrNull(inputs?.h_m),
+      length_m: roundOrNull(inputs?.span_m ?? null),
+    } : null,
+    material: outputs ? {
+      material_id: member.material_id || null,
+      section_id: member.section_id || null,
+      fc_kPa: finiteOrNull(inputs?.fc_kPa),
+      fy_kPa: finiteOrNull(inputs?.fy_kPa),
+    } : null,
+    reinforcement,
+    utilization: outputs ? maxUtilization([outputs.flexure?.utilization, outputs.shear?.utilization]) : null,
+    detailing: outputs ? copyDetailing(outputs.detailing) : null,
+    outputs: outputs ? {
+      phiMn_kN_m: finiteOrNull(outputs.flexure?.phiMn_kN_m),
+      phiVn_kN: finiteOrNull(outputs.shear?.phiVn_kN),
+    } : null,
+  };
+}
+
+function stairEntry(member, index) {
+  const common = elementCommon({ design: member });
+  const outputs = common.calculated ? (member.outputs || {}) : null;
+  const inputs = common.calculated ? (member.inputs || {}) : null;
+  const elementId = member.source_element_id || member.element_id || `ST-UNLINKED-${index + 1}`;
+  const flightFx = outputs?.reinforcement?.main_flight || outputs?.flight?.outputs?.flexure || outputs?.flight?.flexure || null;
+  const landingFx = outputs?.reinforcement?.main_landing || outputs?.landing?.outputs?.flexure || outputs?.landing?.flexure || null;
+  const det = outputs?.detailing && typeof outputs.detailing === 'object' ? outputs.detailing : null;
+  return {
+    element_id: elementId,
+    tag: elementId,
+    kind: 'stair',
+    floor_index: member.floor_index ?? 1,
+    ...common,
+    section_m: outputs ? {
+      thickness_m: finiteOrNull(inputs?.waist_thickness_m),
+      width_m: finiteOrNull(inputs?.width_m),
+      flight_inclined_m: finiteOrNull(outputs.geometry?.flight_inclined_m),
+      landing_length_m: finiteOrNull(inputs?.landing_length_m),
+      floor_height_m: finiteOrNull(inputs?.floor_height_m),
+    } : null,
+    material: outputs ? {
+      material_id: member.material_id || null,
+      section_id: member.section_id || null,
+      fc_kPa: finiteOrNull(inputs?.fc_kPa),
+      fy_kPa: finiteOrNull(inputs?.fy_kPa),
+    } : null,
+    reinforcement: outputs ? {
+      flexure: {
+        bar_diameter_mm: finiteOrNull(flightFx?.bar_diameter_mm),
+        spacing_mm: finiteOrNull(flightFx?.spacing_adopted_mm),
+        bars_count: finiteOrNull(flightFx?.bars?.bars_count),
+        as_provided_mm2_per_m: finiteOrNull(flightFx?.as_provided_mm2_per_m),
+      },
+      landing: {
+        bar_diameter_mm: finiteOrNull(landingFx?.bar_diameter_mm),
+        spacing_mm: finiteOrNull(landingFx?.spacing_adopted_mm),
+        as_provided_mm2_per_m: finiteOrNull(landingFx?.as_provided_mm2_per_m),
+      },
+      cover_m: finiteOrNull(inputs?.cover_m),
+    } : null,
+    geometry: outputs ? {
+      steps: finiteOrNull(outputs.geometry?.steps),
+      actual_riser_m: finiteOrNull(outputs.geometry?.actual_riser_m),
+      tread_m: finiteOrNull(outputs.geometry?.tread_m),
+      floor_height_m: finiteOrNull(inputs?.floor_height_m),
+    } : null,
+    utilization: outputs ? maxUtilization([
+      outputs.flight?.outputs?.flexure?.utilization,
+      outputs.flight?.flexure?.utilization,
+      outputs.landing?.outputs?.flexure?.utilization,
+      outputs.landing?.flexure?.utilization,
+    ]) : null,
+    detailing: det ? {
+      standard_reference: det.standard_reference || common.standard_reference || null,
+      status: det.flight?.status && det.landing?.status
+        ? (det.flight.status === 'available' && det.landing.status === 'available' ? 'available' : 'partial')
+        : null,
+      flight: copyDetailing(det.flight),
+      landing: copyDetailing(det.landing),
+      note: det.note || null,
+      required_data: [
+        ...(Array.isArray(det.flight?.required_data) ? det.flight.required_data.map((item) => `flight.${item}`) : []),
+        ...(Array.isArray(det.landing?.required_data) ? det.landing.required_data.map((item) => `landing.${item}`) : []),
+      ],
+      assumptions: Array.isArray(det.flight?.assumptions) ? det.flight.assumptions : [],
+    } : null,
   };
 }
 
@@ -259,7 +414,7 @@ function scheduleKey(kind, item) {
       reinforcement.cover_m,
     ].join('|');
   }
-  if (kind === 'beams') {
+  if (kind === 'beams' || kind === 'sloof') {
     return [
       item.design_kind, section.b_m, section.h_m,
       material.fc_kPa, material.fy_kPa,
@@ -277,6 +432,15 @@ function scheduleKey(kind, item) {
       reinforcement.cover_m,
     ].join('|');
   }
+  if (kind === 'stairs') {
+    return [
+      item.design_kind, section.thickness_m, section.width_m,
+      material.fc_kPa, material.fy_kPa,
+      reinforcement.flexure?.bar_diameter_mm, reinforcement.flexure?.spacing_mm,
+      reinforcement.landing?.bar_diameter_mm, reinforcement.landing?.spacing_mm,
+      reinforcement.cover_m,
+    ].join('|');
+  }
   return [
     item.design_kind, item.type, section.width_m, section.length_m, section.thickness_m,
     material.fc_kPa, material.fy_kPa,
@@ -287,7 +451,7 @@ function scheduleKey(kind, item) {
 
 function buildSchedules(elements) {
   const schedules = {};
-  for (const key of ['columns', 'beams', 'slabs', 'foundations']) {
+  for (const key of ['columns', 'beams', 'slabs', 'foundations', 'sloof', 'stairs']) {
     const groups = new Map();
     const uncalculated = [];
     for (const item of elements[key]) {
@@ -369,11 +533,21 @@ export function buildDrawingBridge({
     Array.isArray(floors) ? floors.length : 0,
     ...(model?.levels || []).map((level) => Number(level.floor_index) || 0),
   );
+  const designMembers = Array.isArray(design?.members) ? design.members : [];
+  // Sloof tidak memiliki elemen tersendiri di Engineering Building Model; hanya
+  // elemen eksplisit berjenis rc_sloof dari record desain yang diekspos. Tidak
+  // ada sloof yang dikarang dari balok atau geometri arsitektur.
+  const sloofDesigns = designMembers.filter((member) => (member?.design_kind || member?.element) === 'rc_sloof');
+  // Tangga juga tidak memiliki elemen tersendiri di model geometri; hanya
+  // elemen eksplisit berjenis rc_stair dari record desain yang diekspos.
+  const stairDesigns = designMembers.filter((member) => (member?.design_kind || member?.element) === 'rc_stair');
   const elements = {
     columns: (elementsModel.columns || []).map((el) => columnEntry(model, el, selectDesignMember(byElement, el.id), floorsCount)),
     beams: (elementsModel.beams || []).map((el) => beamEntry(model, el, selectDesignMember(byElement, el.id), floorsCount)),
     slabs: (elementsModel.slabs || []).map((el) => slabEntry(model, el, selectDesignMember(byElement, el.id))),
     foundations: (elementsModel.foundations || []).map((el) => foundationEntry(model, el, selectDesignMember(byElement, el.id))),
+    sloof: sloofDesigns.map((member, index) => sloofEntry(member, index)),
+    stairs: stairDesigns.map((member, index) => stairEntry(member, index)),
   };
   const counts = countElements(elements);
   const failures = counts.design_check_failed + counts.section_insufficient;
