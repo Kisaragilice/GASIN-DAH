@@ -6,7 +6,11 @@ import {
 } from '../utils.js';
 import { bindProjectSwitcher, pageHeader, projectSwitcher } from '../components/ui.js';
 import { animatePage } from '../animations.js';
+import { pickActiveProject, syncProjectUrl } from '../state/active-project.js';
+import { onRouteCleanup } from '../lifecycle.js';
 import { toast } from '../utils.js';
+
+let requestSeq = 0;
 
 export async function renderTimeline(container: HTMLElement, route: RouteInfo): Promise<void> {
   container.className = 'view view-page';
@@ -15,31 +19,46 @@ export async function renderTimeline(container: HTMLElement, route: RouteInfo): 
     title: 'Jadwal konstruksi',
     subtitle: 'Fase pekerjaan, durasi, dan pembaruan progres lapangan.',
     actions: `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`,
-  }) + `<section class="card panel" id="timeline-body">${skeleton(4)}</section>`;
+  }) + `<div id="timeline-body"><section class="card panel">${skeleton(4)}</section></div>`;
+
+  requestSeq += 1;
+  const controller = new AbortController();
+  window.addEventListener('app:projectchange', (event) => {
+    const detail = (event as CustomEvent<{ path?: string; projectId?: number }>).detail;
+    if (!detail || detail.path !== '/timeline' || !detail.projectId) return;
+    route.query.set('project', String(detail.projectId));
+    void renderBody(container, route, false);
+  }, { signal: controller.signal });
+  onRouteCleanup(() => controller.abort());
 
   await renderBody(container, route);
 }
 
-async function renderBody(container: HTMLElement, route: RouteInfo): Promise<void> {
+async function renderBody(container: HTMLElement, route: RouteInfo, animate = true): Promise<void> {
   const body = qs('#timeline-body', container);
   if (!body) return;
+  const token = ++requestSeq;
 
   let projects: Project[];
   try {
     projects = (await api.listProjects({ limit: 100 })).items;
   } catch (error) {
-    body.innerHTML = errorState(error instanceof Error ? error.message : 'Gagal memuat proyek.');
+    if (token !== requestSeq) return;
+    body.innerHTML = `<section class="card panel">${errorState(error instanceof Error ? error.message : 'Gagal memuat proyek.')}</section>`;
     return;
   }
+  if (token !== requestSeq) return;
 
   if (!projects.length) {
-    body.innerHTML = emptyState('Belum ada proyek', 'Timeline dibuat per proyek. Buat proyek terlebih dahulu.',
-      `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`);
+    body.innerHTML = `<section class="card panel">${emptyState('Belum ada proyek', 'Timeline dibuat per proyek. Buat proyek terlebih dahulu.',
+      `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`)}</section>`;
     return;
   }
 
   const requested = Number(route.query.get('project'));
-  const selected = projects.find((project) => project.id === requested) ?? projects[0];
+  const selected = pickActiveProject(projects, Number.isFinite(requested) ? requested : null);
+  if (!selected) return;
+  syncProjectUrl(route.path, route.query, selected.id);
 
   let timeline: Timeline | null = null;
   try {
@@ -47,6 +66,7 @@ async function renderBody(container: HTMLElement, route: RouteInfo): Promise<voi
   } catch {
     timeline = null;
   }
+  if (token !== requestSeq) return;
 
   const disabled = timeline ? timeline.enabled === false : false;
 
@@ -56,7 +76,7 @@ async function renderBody(container: HTMLElement, route: RouteInfo): Promise<voi
 
   bindProjectSwitcher();
   if (timeline && !disabled) bindProgress(body, selected);
-  animatePage(container);
+  if (animate) animatePage(container);
 }
 
 /** Timeline opsional: pengguna boleh memilih tanpa jadwal konstruksi. */

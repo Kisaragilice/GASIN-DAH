@@ -22,6 +22,9 @@ Berkas tes:
   dengan desain balok eksplisit, memeriksa status tahap, hasil deterministik,
   peringatan `safety_verified: false`, dan sinkronisasi gambar kerja di 1440
   dan 390 px.
+- `iterasi31.e2e.mjs` — landing mobile memakai sticky native (tanpa pin fixed)
+  dan tahap scene maju saat scroll; proyek aktif terbawa lintas Perencanaan,
+  Budget & RAB, dan Timeline di 390 px.
 
 Catatan: `tahap4.e2e.mjs` menganggap error "Failed to load resource" (mis.
 respons 422 dari uji kata sandi salah) sebagai bagian alur yang diharapkan dan

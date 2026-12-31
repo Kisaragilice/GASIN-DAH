@@ -8,6 +8,7 @@ import { notifyAnalysisStarted } from './analysis-bar.js';
 import {
   areaOf, closeDialog, DECISION_TYPE_LABEL, escapeHtml, formatNumber, icon, moneyShort, openDialog, rabStatusLabel, statusPill, toast,
 } from '../utils.js';
+import { rememberActiveProject } from '../state/active-project.js';
 
 export interface PageHeaderOptions {
   eyebrow?: string;
@@ -139,6 +140,22 @@ export function bindProjectSwitcher(): void {
     extraQuery?: Record<string, string | undefined>;
   };
   picker.addEventListener('change', () => {
+    const projectId = Number(picker.value);
+    rememberActiveProject(projectId);
+    // Sudah berada di halaman yang sama: perbarui isi di tempat agar pilihan
+    // proyek tidak menggulir ke atas atau memutar ulang animasi masuk.
+    if (window.location.pathname === config.path) {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(config.extraQuery ?? {})) {
+        if (value !== undefined) params.set(key, String(value));
+      }
+      params.set('project', picker.value);
+      window.history.replaceState(window.history.state, '', `${config.path}?${params.toString()}`);
+      window.dispatchEvent(new CustomEvent('app:projectchange', {
+        detail: { path: config.path, projectId },
+      }));
+      return;
+    }
     const query: Record<string, string | number | undefined | null> = { ...config.extraQuery, project: picker.value };
     navigate(buildUrl(config.path, query));
   });

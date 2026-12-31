@@ -324,6 +324,7 @@
   background:
     radial-gradient(60% 55% at 50% 42%, rgba(255, 196, 0, .16), transparent 72%),
     linear-gradient(180deg, #f4f1e8, #ebe6da);
+  pointer-events: none;
 }
 .land3d-host canvas { position: relative; z-index: 1; }
 

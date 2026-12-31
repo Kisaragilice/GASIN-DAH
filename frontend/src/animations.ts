@@ -70,45 +70,84 @@ export async function animateLandingScene(view: HTMLElement): Promise<LandingSce
   const host = qs<HTMLElement>('#land3d-host', view);
   const stageHost = qs<HTMLElement>('#land-scene-stage', view);
   if (!engine || !triggers || !host || !stageHost) return noop;
-  // Adress bar mobile yang muncul/bersembunyi saat scroll tidak boleh memicu
-  // refresh pin di tengah animasi (menyebabkan lompatan posisi).
-  if (typeof triggers.config === 'function') triggers.config({ ignoreMobileResize: true });
+  const mobile = window.matchMedia('(max-width: 760px)').matches;
+  // Mobile memakai sticky native + progres rAF: tidak ada pin `position: fixed`
+  // atau Refresh ScrollTrigger saat address bar berubah, sehingga kanvas WebGL
+  // tidak berkedip saat digulir. Desktop tetap memakai ScrollTrigger scrub.
+  if (!mobile && typeof triggers.config === 'function') {
+    triggers.config({ ignoreMobileResize: true });
+  }
 
   let disposed = false;
   let handle: LandingSceneHandle | null = null;
   // Progres terakhir selalu disimpan agar scene yang selesai dimuat belakangan
   // (mis. halaman di-refresh di tengah) langsung berada di tahap yang benar.
   let latestProgress = 0;
+  let mobileFrame: number | null = null;
   // Daftarkan SEBELUM await import: bila pengguna pindah rute saat modul Three
   // masih diunduh, cleanup menandai disposed dan modul tidak akan membuat scene
   // di DOM yang sudah dibuang (sebelumnya bisa bocor WebGL context).
   onRouteCleanup(() => {
     disposed = true;
     handle?.dispose();
+    if (mobileFrame !== null) {
+      cancelAnimationFrame(mobileFrame);
+      mobileFrame = null;
+    }
   });
 
   // Re-kirim scrub sesuai posisi scroll awal (mis. halaman di-refresh di tengah).
+  const section = stageHost.closest<HTMLElement>('.land-scene-section') ?? stageHost;
   const stageItems = Array.from(stageHost.querySelectorAll<HTMLElement>('[data-scene-stage]'));
-  const setActive = (progress: number): void => {
+  let activeIndex = -1;
+  let scene: (LandingSceneHandle & { update(progress: number, immediate?: boolean): void }) | null = null;
+  const setActive = (progress: number, immediate = false): void => {
     latestProgress = progress;
-    let activeIndex = 0;
+    let nextIndex = 0;
     stageItems.forEach((item, index) => {
       const from = Number(item.dataset.from ?? 0);
-      if (progress >= from) activeIndex = index;
+      if (progress >= from) nextIndex = index;
     });
-    stageItems.forEach((item, index) => {
-      if (index === activeIndex) item.setAttribute('data-active', '');
-      else item.removeAttribute('data-active');
-    });
-    scene?.update(progress);
+    // Hanya sentuh DOM saat tahap berubah; scroll per frame tidak perlu
+    // memicu mutasi atribut berulang.
+    if (nextIndex !== activeIndex) {
+      activeIndex = nextIndex;
+      stageItems.forEach((item, index) => {
+        if (index === nextIndex) item.setAttribute('data-active', '');
+        else item.removeAttribute('data-active');
+      });
+    }
+    scene?.update(progress, immediate);
   };
-  let scene: LandingSceneHandle & { update(progress: number): void } | null = null;
 
   // Tandai batas tiap tahap untuk sinkronisasi teks (dipakai setActive).
   stageItems.forEach((item, index) => {
-    item.dataset.from = String(index / stageItems.length);
+    item.dataset.from = String(index / Math.max(1, stageItems.length));
   });
-  setActive(0);
+
+  if (mobile) {
+    section.classList.add('is-sticky-scene');
+    const onScroll = (): void => {
+      if (mobileFrame !== null || disposed) return;
+      mobileFrame = requestAnimationFrame(() => {
+        mobileFrame = null;
+        if (disposed) return;
+        const rect = section.getBoundingClientRect();
+        const distance = Math.max(1, section.offsetHeight - window.innerHeight);
+        const progress = Math.max(0, Math.min(1, -rect.top / distance));
+        setActive(progress, true);
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    onRouteCleanup(() => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    });
+    onScroll();
+  } else {
+    setActive(0);
+  }
 
   const { LandingScene } = await import('./components/landing-scene.js');
   if (disposed) {
@@ -116,7 +155,7 @@ export async function animateLandingScene(view: HTMLElement): Promise<LandingSce
     return noop;
   }
 
-  const instance = new LandingScene(host, () => instance.update(latestProgress));
+  const instance = new LandingScene(host, () => instance.update(latestProgress, mobile));
   scene = instance;
   handle = {
     dispose() {
@@ -125,22 +164,24 @@ export async function animateLandingScene(view: HTMLElement): Promise<LandingSce
     },
   };
 
-  sceneContext = engine.context(() => {
-    const proxy = { value: 0 };
-    engine.to(proxy, {
-      value: 1,
-      ease: 'none',
-      onUpdate: () => setActive(proxy.value),
-      scrollTrigger: {
-        trigger: stageHost.closest('.land-scene-section') ?? stageHost,
-        start: 'top top',
-        end: '+=180%',
-        scrub: 0.25,
-        pin: '.land-scene-sticky',
-        pinSpacing: true,
-      },
-    });
-  }, view);
+  if (!mobile) {
+    sceneContext = engine.context(() => {
+      const proxy = { value: 0 };
+      engine.to(proxy, {
+        value: 1,
+        ease: 'none',
+        onUpdate: () => setActive(proxy.value),
+        scrollTrigger: {
+          trigger: section,
+          start: 'top top',
+          end: '+=180%',
+          scrub: 0.25,
+          pin: '.land-scene-sticky',
+          pinSpacing: true,
+        },
+      });
+    }, view);
+  }
 
   return handle;
 }

@@ -205,7 +205,7 @@ declare module 'three' {
   }
 
   export class WebGLRenderer {
-    constructor(parameters?: { canvas?: HTMLCanvasElement; antialias?: boolean; alpha?: boolean; powerPreference?: string });
+    constructor(parameters?: { canvas?: HTMLCanvasElement; antialias?: boolean; alpha?: boolean; preserveDrawingBuffer?: boolean; powerPreference?: string });
     domElement: HTMLCanvasElement;
     setPixelRatio(value: number): void;
     setSize(width: number, height: number, updateStyle?: boolean): void;

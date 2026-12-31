@@ -6,6 +6,10 @@ import {
 } from '../utils.js';
 import { bindProjectSwitcher, pageHeader, projectSwitcher } from '../components/ui.js';
 import { animatePage } from '../animations.js';
+import { pickActiveProject, syncProjectUrl } from '../state/active-project.js';
+import { onRouteCleanup } from '../lifecycle.js';
+
+let requestSeq = 0;
 
 export async function renderPlanning(container: HTMLElement, route: RouteInfo): Promise<void> {
   container.className = 'view view-page';
@@ -14,40 +18,56 @@ export async function renderPlanning(container: HTMLElement, route: RouteInfo): 
     title: 'Zonasi & kelayakan',
     subtitle: 'Alternatif tata ruang dan temuan Quality Assurance untuk setiap proyek.',
     actions: `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`,
-  }) + `<section class="card panel" id="planning-body">${skeleton(4)}</section>`;
+  }) + `<div id="planning-body"><section class="card panel">${skeleton(4)}</section></div>`;
+
+  requestSeq += 1;
+  const controller = new AbortController();
+  window.addEventListener('app:projectchange', (event) => {
+    const detail = (event as CustomEvent<{ path?: string; projectId?: number }>).detail;
+    if (!detail || detail.path !== '/planning' || !detail.projectId) return;
+    route.query.set('project', String(detail.projectId));
+    void renderBody(container, route, false);
+  }, { signal: controller.signal });
+  onRouteCleanup(() => controller.abort());
 
   await renderBody(container, route);
 }
 
-async function renderBody(container: HTMLElement, route: RouteInfo): Promise<void> {
+async function renderBody(container: HTMLElement, route: RouteInfo, animate = true): Promise<void> {
   const body = qs('#planning-body', container);
   if (!body) return;
+  const token = ++requestSeq;
 
   let projects: Project[];
   try {
     projects = (await api.listProjects({ limit: 100 })).items;
   } catch (error) {
-    body.innerHTML = errorState(error instanceof Error ? error.message : 'Gagal memuat proyek.');
+    if (token !== requestSeq) return;
+    body.innerHTML = `<section class="card panel">${errorState(error instanceof Error ? error.message : 'Gagal memuat proyek.')}</section>`;
     return;
   }
+  if (token !== requestSeq) return;
 
   if (!projects.length) {
-    body.innerHTML = emptyState(
+    body.innerHTML = `<section class="card panel">${emptyState(
       'Belum ada proyek',
       'Perencanaan membutuhkan data proyek. Buat proyek pertama untuk memulai.',
       `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`,
-    );
+    )}</section>`;
     return;
   }
 
   const requested = Number(route.query.get('project'));
-  const selected = projects.find((project) => project.id === requested) ?? projects[0];
+  const selected = pickActiveProject(projects, Number.isFinite(requested) ? requested : null);
+  if (!selected) return;
+  syncProjectUrl(route.path, route.query, selected.id);
   let analysis: Analysis | null = null;
   try {
     analysis = await api.getAnalysis(selected.id);
   } catch {
     analysis = null;
   }
+  if (token !== requestSeq) return;
 
   const building = selected.building_requirements ?? {};
   const feasibility = analysis?.feasibility ?? {};
@@ -103,5 +123,5 @@ async function renderBody(container: HTMLElement, route: RouteInfo): Promise<voi
     </section>`;
 
   bindProjectSwitcher();
-  animatePage(container);
+  if (animate) animatePage(container);
 }

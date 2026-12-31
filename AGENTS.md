@@ -1163,6 +1163,29 @@ tidak memanggil LLM asli.
   `docs/ORCHESTRATOR.md`, `docs/ENGINEERING_ENGINE.md`, `docs/API_REFERENCE.md`,
   OpenAPI, dan `AGENTS.md` diperbarui.
 
+- **Iterasi 31 Des 2026 — landing mobile stabil & proyek aktif lintas halaman**:
+  1. Landing 3D mobile tidak lagi memakai pin `position: fixed` ScrollTrigger;
+     section scene memakai **sticky native** (`is-sticky-scene`, tinggi
+     `100svh + 180svh`) dengan progres dihitung di rAF dan render WebGL
+     langsung pada frame yang sama. Desktop tetap memakai ScrollTrigger scrub.
+     Kanvas memakai konteks opaque tanpa alpha, tanpa MSAA di perangkat
+     sentuh, `preserveDrawingBuffer` mobile, DPR tetap dibatasi, header/nav dan
+     kartu teks mobile dibuat solid (tanpa `backdrop-filter` di atas kanvas),
+     `pointer-events: none` pada host, dan resize diabaikan bila ukuran sama.
+     `setActive` hanya mengubah atribut DOM saat tahap berubah.
+  2. Proyek aktif bersama di `frontend/src/state/active-project.ts`
+     (`localStorage`, prioritas query `?project=`): memilih proyek di
+     Perencanaan, Budget & RAB, atau Timeline kini terbawa saat berpindah menu;
+     URL disinkronkan dengan `replaceState`. Mengganti proyek di halaman yang
+     sama diperbarui **di tempat** (tanpa scroll ke atas, skeleton, atau
+     animasi masuk ulang) lewat event `app:projectchange`.
+  3. Halaman Perencanaan/Budget/Timeline tidak lagi membungkus pemilih proyek
+     dan panel konten di dalam kartu luar (double card); di mobile pemilih
+     proyek full-width dan tombol detail menjadi satu kolom.
+  4. Test browser baru `frontend/e2e/iterasi31.e2e.mjs` (landing mobile tanpa
+     pin fixed + tahap maju; proyek aktif terbawa lintas tiga halaman).
+     Test backend **255/255**; frontend `npm run check` lulus.
+
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:

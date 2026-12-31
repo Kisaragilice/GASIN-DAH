@@ -7,6 +7,8 @@ import {
 } from '../utils.js';
 import { bindProjectSwitcher, pageHeader, projectSwitcher } from '../components/ui.js';
 import { animatePage } from '../animations.js';
+import { pickActiveProject, syncProjectUrl } from '../state/active-project.js';
+import { onRouteCleanup } from '../lifecycle.js';
 import { toast } from '../utils.js';
 
 const RAB_LABELS: Record<string, string> = {
@@ -23,6 +25,8 @@ interface BudgetSummary {
   optimization?: Optimization | null;
 }
 
+let requestSeq = 0;
+
 export async function renderBudget(container: HTMLElement, route: RouteInfo): Promise<void> {
   container.className = 'view view-page';
   container.innerHTML = pageHeader({
@@ -30,31 +34,46 @@ export async function renderBudget(container: HTMLElement, route: RouteInfo): Pr
     title: 'Rencana anggaran biaya',
     subtitle: 'Estimasi material, upah, dan optimasi biaya per proyek.',
     actions: `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`,
-  }) + `<section class="card panel" id="budget-body">${skeleton(4)}</section>`;
+  }) + `<div id="budget-body"><section class="card panel">${skeleton(4)}</section></div>`;
+
+  requestSeq += 1;
+  const controller = new AbortController();
+  window.addEventListener('app:projectchange', (event) => {
+    const detail = (event as CustomEvent<{ path?: string; projectId?: number }>).detail;
+    if (!detail || detail.path !== '/budget' || !detail.projectId) return;
+    route.query.set('project', String(detail.projectId));
+    void renderBody(container, route, false);
+  }, { signal: controller.signal });
+  onRouteCleanup(() => controller.abort());
 
   await renderBody(container, route);
 }
 
-async function renderBody(container: HTMLElement, route: RouteInfo): Promise<void> {
+async function renderBody(container: HTMLElement, route: RouteInfo, animate = true): Promise<void> {
   const body = qs('#budget-body', container);
   if (!body) return;
+  const token = ++requestSeq;
 
   let projects: Project[];
   try {
     projects = (await api.listProjects({ limit: 100 })).items;
   } catch (error) {
-    body.innerHTML = errorState(error instanceof Error ? error.message : 'Gagal memuat proyek.');
+    if (token !== requestSeq) return;
+    body.innerHTML = `<section class="card panel">${errorState(error instanceof Error ? error.message : 'Gagal memuat proyek.')}</section>`;
     return;
   }
+  if (token !== requestSeq) return;
 
   if (!projects.length) {
-    body.innerHTML = emptyState('Belum ada proyek', 'RAB dihitung per proyek. Buat proyek terlebih dahulu.',
-      `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`);
+    body.innerHTML = `<section class="card panel">${emptyState('Belum ada proyek', 'RAB dihitung per proyek. Buat proyek terlebih dahulu.',
+      `<a class="btn btn-primary" href="/projects/new">${icon('i-plus')} Proyek baru</a>`)}</section>`;
     return;
   }
 
   const requested = Number(route.query.get('project'));
-  const selected = projects.find((project) => project.id === requested) ?? projects[0];
+  const selected = pickActiveProject(projects, Number.isFinite(requested) ? requested : null);
+  if (!selected) return;
+  syncProjectUrl(route.path, route.query, selected.id);
 
   let summary: BudgetSummary | null = null;
   let analysis: Analysis | null = null;
@@ -68,6 +87,7 @@ async function renderBody(container: HTMLElement, route: RouteInfo): Promise<voi
   } catch {
     analysis = null;
   }
+  if (token !== requestSeq) return;
 
   body.innerHTML = `
     ${projectSwitcher(projects, selected.id, '/budget')}
@@ -75,7 +95,7 @@ async function renderBody(container: HTMLElement, route: RouteInfo): Promise<voi
 
   bindProjectSwitcher();
   bindActions(body, selected);
-  animatePage(container);
+  if (animate) animatePage(container);
 }
 
 function renderNoBudget(project: Project, analysis: Analysis | null): string {

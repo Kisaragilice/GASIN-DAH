@@ -20,7 +20,11 @@ halaman.
   `#view`.
 - **State sesi** terpusat di `src/state/session.ts` (`rt_token`, `rt_user`);
   `api.ts` hanya mengekspor ulang helper lama demi kompatibilitas. Rute privat
-  tanpa token diarahkan ke `/login?next=…`.
+  tanpa token diarahkan ke `/login?next=…`. Proyek aktif lintas halaman
+  disimpan di `src/state/active-project.ts` (query `?project=` tetap prioritas).
+- **Landing 3D mobile** memakai section sticky native + progres rAF (tanpa pin
+  fixed ScrollTrigger) dan kanvas opaque `preserveDrawingBuffer`; desktop tetap
+  memakai ScrollTrigger scrub. Detail ada di `AGENTS.md`/`src/animations.ts`.
 - **Data nyata** dari API: dashboard, proyek CRUD, wizard, analisis, approval,
   RAB/optimasi, timeline, notifikasi, profil, dan unggah/unduh/hapus dokumen.
   Tidak ada fitur yang disimulasikan.
@@ -88,6 +92,7 @@ Override manual sebelum bundle dimuat:
 | `src/lifecycle.ts` | Registry cleanup per rute: timer, poll, dan loop async per halaman. |
 | `src/layout.ts` | Shell sidebar/topbar, breadcrumb, popover notifikasi, badge approval, kuota. |
 | `src/state/session.ts` | Satu-satunya modul penyimpan sesi (`getToken`, `getUser`, `setSession`, `clearSession`). |
+| `src/state/active-project.ts` | Proyek aktif bersama lintas Perencanaan/Budget/Timeline (localStorage + sinkronisasi query). |
 | `src/api.ts` | Klien fetch bertipe, JWT, timeout/abort, envelope error. |
 | `src/types.ts` | Tipe data API (proyek, analisis, RAB, timeline, approval, file, meta). |
 | `src/utils.ts` | Escape HTML, format `id-ID`, tanggal relatif, toast, dialog + focus trap, skeleton, empty/error state. |

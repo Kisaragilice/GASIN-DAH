@@ -110,6 +110,11 @@
   .auth-card { padding: 22px 18px; border-radius: var(--radius); }
   .auth-brand-tag { display: none; }
   .footer { flex-direction: column; gap: 8px; text-align: center; }
+  /* Pemilih proyek lintas halaman: satu kolom penuh, mudah disentuh. */
+  .project-switcher { align-items: stretch; gap: 10px; padding: 12px; }
+  .project-switcher .project-picker { flex: 1 1 100%; min-width: 0; }
+  .project-picker select { width: 100%; min-width: 0; height: 42px; font-size: .86rem; }
+  .project-switcher .btn { margin-left: 0; width: 100%; height: 40px; }
 }
 
 @media (max-width: 520px) {
@@ -191,6 +196,16 @@
   .dash-quick-input { height: auto; min-height: 40px; padding: 8px 12px; }
   .dash-quick .btn { width: 100%; }
   .land-header { min-height: 60px; gap: 8px; padding: 8px 14px; }
+  /* Latar solid di mobile: backdrop-filter di atas kanvas WebGL yang berganti
+     tiap frame adalah sumber kedip/repaint saat menggulir. */
+  .land-header,
+  .land-nav.is-open {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .land-header { background: rgba(255, 255, 255, .96); }
+  .land-header.is-scrolled { background: #fff; }
+  .land-nav.is-open { background: #fff; }
   .land-header-actions { gap: 6px; }
   .land-header-actions .btn { height: 36px; padding: 0 11px; font-size: .76rem; border-radius: 9px; }
   .land-facts { grid-template-columns: 1fr 1fr; }
@@ -205,8 +220,16 @@
   .land-footer-main { grid-template-columns: 1fr; }
   .land-blueprint-badge { margin-left: 14px; }
   .land-blueprint-foot { padding-right: 4px; }
-  /* Scene 3D mobile: tetap mengikuti scroll (pin full-viewport), kartu teks
-     menumpang di bagian bawah dengan latar kaca transparan. */
+  /* Scene 3D mobile: sticky native + progres rAF (tanpa pin fixed ScrollTrigger),
+     kartu teks menumpang di bagian bawah dengan latar solid. */
+  .land-scene-section.is-sticky-scene {
+    height: 280vh;
+    height: calc(100svh + 180svh);
+  }
+  .land-scene-section.is-sticky-scene .land-scene-sticky {
+    position: sticky;
+    top: 0;
+  }
   .land-scene-sticky {
     grid-template-columns: 1fr;
     align-content: end;
@@ -222,7 +245,7 @@
     max-width: none;
     margin: 0;
     padding: 13px 15px;
-    background: rgba(255, 255, 255, .82);
+    background: #fff;
   }
   .land-scene-stage { min-height: 94px; }
   .land-scene-stage-item strong { font-size: 1.1rem; }

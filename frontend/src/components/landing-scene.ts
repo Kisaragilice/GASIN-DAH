@@ -285,6 +285,11 @@ export class LandingScene {
 
   private canvases = new Map<string, HTMLCanvasElement>();
 
+  /** Ukuran terakhir kanvas; mencegah setSize berulang saat address bar mobile. */
+  private lastWidth = 0;
+
+  private lastHeight = 0;
+
   /** Fallback 2D bila WebGL tidak tersedia. */
   private ctx2d: CanvasRenderingContext2D | null = null;
 
@@ -317,12 +322,19 @@ export class LandingScene {
     canvas.setAttribute('aria-hidden', 'true');
     this.host.appendChild(canvas);
 
+    const compact = window.matchMedia('(max-width: 760px)').matches;
+    const mobileContext = window.matchMedia('(pointer: coarse)').matches || compact;
     let renderer: import('three').WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
-        antialias: true,
-        alpha: true,
+        // Kanvas selalu menutup penuh scene berwarna solid: tanpa alpha dan
+        // tanpa MSAA di mobile agar kompositor tidak berkedip saat scroll.
+        antialias: !mobileContext,
+        alpha: false,
+        // Android/Safari bisa membersihkan drawing buffer di antara frame saat
+        // kanvas bergulir; pertahankan buffer di perangkat sentuh.
+        preserveDrawingBuffer: mobileContext,
         powerPreference: 'low-power',
       });
     } catch {
@@ -331,10 +343,8 @@ export class LandingScene {
       return;
     }
     this.renderer = renderer;
-    const compact = window.matchMedia('(max-width: 760px)').matches;
     // Android: DPR tinggi mudah memicu flush/repaint dan flicker saat scroll.
     // 1x–1.15x sudah cukup tajam untuk bangunan landing dan jauh lebih stabil.
-    const mobileContext = window.matchMedia('(pointer: coarse)').matches;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? (mobileContext ? 1.05 : 1.15) : 1.35));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -344,8 +354,10 @@ export class LandingScene {
     scene.background = new THREE.Color(COLOR.sky);
     this.scene = scene;
 
-    const width = this.host.clientWidth || 960;
-    const height = this.host.clientHeight || 640;
+    const width = Math.max(1, Math.round(this.host.clientWidth || 960));
+    const height = Math.max(1, Math.round(this.host.clientHeight || 640));
+    this.lastWidth = width;
+    this.lastHeight = height;
     this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 400);
     this.renderer.setSize(width, height, false);
 
@@ -849,7 +861,7 @@ export class LandingScene {
   }
 
   /** Terapkan `progress` 0..1: skala pertumbuhan per tahap + posisi kamera. */
-  update(progress: number): void {
+  update(progress: number, immediate = false): void {
     this.progress = Math.max(0, Math.min(1, progress));
     if (!this.ready || this.disposed) return;
     if (this.ctx2d) {
@@ -905,19 +917,29 @@ export class LandingScene {
       lineMat.opacity = 0.7 - this.progress * 0.45;
     }
 
-    this.scheduleRender();
+    if (immediate) {
+      // Dipanggil dari rAF scroll mobile: gambar di frame yang sama sebelum
+      // kompositor melukis, tanpa menunggu rAF kedua.
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.renderNow();
+    } else {
+      this.scheduleRender();
+    }
+  }
+
+  private renderNow(): void {
+    if (this.disposed || !this.scene || !this.camera) return;
+    this.renderer?.render(this.scene, this.camera);
   }
 
   private scheduleRender(): void {
     if (this.rafId !== null || this.disposed) return;
     this.rafId = requestAnimationFrame(() => {
       this.rafId = null;
-      if (this.disposed) return;
-      if (this.scene && this.camera) {
-        // Batasi pembaruan frame berurutan; satu render per frame cukup untuk
-        // ScrollTrigger dan mengurangi flicker GPU pada Android.
-        this.renderer?.render(this.scene, this.camera);
-      }
+      this.renderNow();
     });
   }
 
@@ -929,8 +951,11 @@ export class LandingScene {
       return;
     }
     if (!this.renderer || !this.camera) return;
-    const width = this.host.clientWidth || 1;
-    const height = this.host.clientHeight || 1;
+    const width = Math.max(1, Math.round(this.host.clientWidth || 1));
+    const height = Math.max(1, Math.round(this.host.clientHeight || 1));
+    if (width === this.lastWidth && height === this.lastHeight) return;
+    this.lastWidth = width;
+    this.lastHeight = height;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -949,7 +974,7 @@ export class LandingScene {
     c.className = 'land3d-canvas';
     c.setAttribute('aria-hidden', 'true');
     if (!c.parentElement) this.host.appendChild(c);
-    const context = c.getContext('2d');
+    const context = c.getContext('2d', { alpha: false });
     if (!context) {
       this.ready = true;
       this.onReady?.();
