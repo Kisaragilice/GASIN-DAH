@@ -929,29 +929,74 @@ function drawLevelSuffix(value) {
 }
 
 function drawWindowSymbol(ctx, x, y, w, h, { panes = 2, rows = 1 } = {}) {
+  // Desain jendela yang sama dengan 3D Pameran: kusen luar, kaca, mullion
+  // vertikal sesuai jumlah kolom (panes), dan transom horizontal (rows).
   ctx.rect(x, y, w, h, { fill: 1, stroke: 0.08, width: 0.8 });
-  ctx.rect(x + 2.2, y + 2.2, Math.max(w - 4.4, 1), Math.max(h - 4.4, 1), { stroke: 0.18, width: 0.4 });
-  ctx.line(x + w / 2, y + 2, x + w / 2, y + h - 2, { width: 0.4, gray: 0.15 });
+  const innerX = x + 2.2;
+  const innerY = y + 2.2;
+  const innerW = Math.max(w - 4.4, 1);
+  const innerH = Math.max(h - 4.4, 1);
+  ctx.rect(innerX, innerY, innerW, innerH, { stroke: 0.18, width: 0.4 });
   for (let index = 1; index < panes; index += 1) {
-    const px = x + (w * index) / panes;
-    ctx.line(px, y + 2, px, y + h - 2, { width: 0.4, gray: 0.15 });
+    const px = innerX + (innerW * index) / panes;
+    ctx.line(px, y + 2, px, y + h - 2, { width: 0.42, gray: 0.15 });
   }
   for (let index = 1; index <= rows; index += 1) {
-    const py = y + (h * index) / (rows + 1);
+    const py = innerY + (innerH * index) / (rows + 1);
     ctx.line(x + 2, py, x + w - 2, py, { width: 0.35, gray: 0.2 });
   }
-  // Ambang & lis atas
+  // Ambang & lis atas.
   ctx.line(x - 2.5, y + h + 1, x + w + 2.5, y + h + 1, { width: 0.55, gray: 0.1 });
   ctx.line(x - 2, y - 1.2, x + w + 2, y - 1.2, { width: 0.45, gray: 0.15 });
 }
 
-function drawDoorSymbol(ctx, x, y, w, h) {
+function drawDoorSymbol(ctx, x, y, w, h, { design = 'panel' } = {}) {
   ctx.rect(x, y, w, h, { fill: 1, stroke: 0.08, width: 0.85 });
-  ctx.rect(x + 2.4, y + 2.4, Math.max(w - 4.8, 1), h - 4.8, { stroke: 0.2, width: 0.4 });
-  const panelH = (h - 8) / 2;
-  ctx.rect(x + 4, y + 4, w - 8, panelH - 1, { stroke: 0.3, width: 0.3 });
-  ctx.rect(x + 4, y + 4 + panelH + 2, w - 8, panelH - 2, { stroke: 0.3, width: 0.3 });
-  ctx.circle(x + w - 5.5, y + h * 0.52, 1.2, { fill: 0.15, stroke: 0, width: 0.2 });
+  const frame = Math.max(2.2, Math.min(w * 0.07, 3.2));
+  if (design === 'panel-slit') {
+    // Pintu panel kayu dengan kaca vertikal di sisi kanan + gagang di kiri
+    // (sama dengan daun pintu 3D Pameran).
+    const lx = x + frame;
+    const ly = y + frame;
+    const lw = Math.max(w - frame * 2, 1);
+    const lh = Math.max(h - frame, 1);
+    ctx.rect(lx, ly, lw, lh, { stroke: 0.25, width: 0.4 });
+    // Proporsi relatif terhadap daun pintu, sama dengan BoxGeometry 3D:
+    // kaca x = +0,22 W (lebar 0,22 W, tinggi 0,52 H, pusat y = +0,10 H) dan
+    // gagang di x = -0,28 W (gambar: sumbu y ke bawah, jadi pusat kaca di atas
+    // titik tengah).
+    const sw = Math.max(w * 0.22, 1.1);
+    const sh = h * 0.52;
+    const sx = x + w * 0.5 + w * 0.22 - sw / 2;
+    const sy = y + h * 0.5 - h * 0.10 - sh / 2;
+    ctx.rect(sx, sy, sw, sh, { fill: 0.9, stroke: 0.15, width: 0.4 });
+    ctx.line(sx + sw / 2, sy, sx + sw / 2, sy + sh, { width: 0.25, gray: 0.35 });
+    ctx.circle(x + w * 0.22, y + h * 0.5, Math.max(1.1, Math.min(w, h) * 0.03), { fill: 0.12, stroke: 0, width: 0.2 });
+  } else if (design === 'glass-double' || design === 'glass-portal') {
+    // Pintu kaca dua daun dengan kusen & ambang transom (gedung/hall).
+    const gx = x + frame;
+    const gy = y + frame;
+    const gw = Math.max(w - frame * 2, 1);
+    const gh = Math.max(h - frame, 1);
+    ctx.rect(gx, gy, gw, gh, { fill: 0.94, stroke: 0.18, width: 0.45 });
+    ctx.line(x + w / 2, y + 1, x + w / 2, y + h - 1, { width: design === 'glass-portal' ? 0.95 : 0.62, gray: 0.12 });
+    ctx.line(gx, gy + gh * 0.5, gx + gw, gy + gh * 0.5, { width: 0.3, gray: 0.35 });
+    const r = Math.max(0.9, Math.min(w, h) * 0.025);
+    ctx.circle(x + w * 0.5 - r * 2.2, y + h * 0.52, r, { fill: 0.12, stroke: 0, width: 0.2 });
+    ctx.circle(x + w * 0.5 + r * 2.2, y + h * 0.52, r, { fill: 0.12, stroke: 0, width: 0.2 });
+    if (design === 'glass-portal') {
+      ctx.rect(x - 1.8, y - 1.8, w + 3.6, h + 3.6, { stroke: 0.06, width: 1.5 });
+      ctx.line(gx + gw * 0.25, gy, gx + gw * 0.25, gy + gh, { width: 0.35, gray: 0.25 });
+      ctx.line(gx + gw * 0.75, gy, gx + gw * 0.75, gy + gh, { width: 0.35, gray: 0.25 });
+    }
+  } else {
+    // Pintu panel standar (pintu internal/umum).
+    ctx.rect(x + 2.4, y + 2.4, Math.max(w - 4.8, 1), h - 4.8, { stroke: 0.2, width: 0.4 });
+    const panelH = (h - 8) / 2;
+    ctx.rect(x + 4, y + 4, w - 8, panelH - 1, { stroke: 0.3, width: 0.3 });
+    ctx.rect(x + 4, y + 4 + panelH + 2, w - 8, panelH - 2, { stroke: 0.3, width: 0.3 });
+    ctx.circle(x + w - 5.5, y + h * 0.52, 1.2, { fill: 0.15, stroke: 0, width: 0.2 });
+  }
   // Ambang bawah
   ctx.line(x - 2, y + h + 1.2, x + w + 2, y + h + 1.2, { width: 0.6 });
 }
@@ -1057,7 +1102,10 @@ function drawElevation(ctx, frame, model, floors, view) {
   ctx.rect(ox, groundY - plinthH, drawW, plinthH, { fill: 0.88, stroke: 0.1, width: 0.4 });
   ctx.hatchRect(ox, groundY - plinthH, drawW, plinthH, { spacing: 3.6, gray: 0.35, width: 0.18 });
 
-  // Bukaan fasad: diambil dari model pintu/jendela denah (bukan dibuat ulang).
+  const showcase = meta.building_showcase || architecture.roof?.showcase || 'house';
+
+  // Bukaan fasad: diambil dari model pintu/jendela denah yang sama dengan
+  // 3D Pameran (posisi, jumlah, ukuran, dan desain dari enrichOpenings).
   floors.forEach((floor, floorIdx) => {
     const level = levels[floorIdx];
     if (!level) return;
@@ -1069,9 +1117,11 @@ function drawElevation(ctx, frame, model, floors, view) {
       const ow = Math.max(5, opening.width * pt);
       if (opening.kind === 'door') {
         const isEntry = Boolean(opening.exterior);
-        const doorH = Math.min(floorHeight * 0.68, (isEntry ? 2.15 : 2.05) * pt);
+        const doorH = Number(opening.height_m)
+          ? Number(opening.height_m) * pt
+          : Math.min(floorHeight * 0.68, (isEntry ? 2.15 : 2.05) * pt);
         const x = cx - ow / 2;
-        drawDoorSymbol(ctx, x, bottom - doorH, ow, doorH);
+        drawDoorSymbol(ctx, x, bottom - doorH, ow, doorH, { design: opening.design || 'panel' });
         if (isEntry && floorIdx === 0) {
           // Tangga masuk skematik di depan pintu.
           for (let step = 0; step < 3; step += 1) {
@@ -1081,17 +1131,125 @@ function drawElevation(ctx, frame, model, floors, view) {
           }
         }
       } else {
-        const winH = Math.min(floorHeight * 0.42, 1.35 * pt);
-        const sill = Math.min(floorHeight * 0.26, 0.9 * pt);
+        const winH = Number(opening.height_m)
+          ? Number(opening.height_m) * pt
+          : Math.min(floorHeight * 0.42, 1.35 * pt);
+        const sill = Number(opening.sill_m)
+          ? Number(opening.sill_m) * pt
+          : Math.min(floorHeight * 0.26, 0.9 * pt);
         const winY = bottom - sill - winH;
-        const panes = ow > 30 ? 3 : 2;
-        const rows = winH > 48 ? 1 : 0;
+        const panes = Number(opening.panes) >= 1
+          ? Number(opening.panes)
+          : (opening.width >= 1.5 ? 3 : opening.width >= 0.9 ? 2 : 1);
+        const rows = opening.rows != null ? Number(opening.rows) : 1;
         drawWindowSymbol(ctx, cx - ow / 2, winY, ow, winH, { panes, rows });
       }
     });
     // Label lantai tipis di tepi kiri dinding.
     ctx.text(`LT.${floor.floor_index}`, ox - 3, bottom - floorHeight * 0.55, { size: 4.8, align: 'right', gray: 0.4 });
   });
+
+  // Elemen fasad khas gaya bangunan yang juga tampil di 3D Pameran.
+  // Posisi & ukuran memakai rumus meter yang sama dengan building-showcase.ts.
+  const wallLocalBottom = 0.24; // tebal pelat lantai 3D
+  if (showcase === 'house') {
+    levels.forEach((level, floorIdx) => {
+      if (!level) return;
+      const bottom = groundY - level.base * pt;
+      const floorWallsPx = (Math.max(2.2, Number(level.ceiling_height_m) || 3) - wallLocalBottom) * pt;
+      if (view === 'front') {
+        const slatW = Math.min(0.9, width * 0.08) * pt;
+        const slatSide = floorIdx % 2 === 0 ? 1 : -1;
+        const slatCenterX = width / 2 + slatSide * (width / 2 - 0.65);
+        const sx = ox + slatCenterX * pt - slatW / 2;
+        const panelH = Math.max(3, floorWallsPx - 0.14 * pt);
+        const sy = bottom - 0.07 * pt - panelH;
+        const sn = slatW > 4 ? 4 : 2;
+        ctx.rect(sx, sy, slatW, panelH, { fill: 0.9, stroke: 0.2, width: 0.45 });
+        for (let k = 1; k < sn; k += 1) {
+          const lx = sx + (slatW * k) / sn;
+          ctx.line(lx, sy + 1, lx, sy + panelH - 1, { width: 0.28, gray: 0.4 });
+        }
+        if (floorIdx > 0) {
+          // Aksen tepi pelat di fasad depan lantai atas.
+          ctx.rect(ox - 0.15 * pt, bottom - 0.04 * pt, drawW + 0.3 * pt, 0.08 * pt, { fill: 0.75, stroke: 0.25, width: 0.25 });
+        }
+      }
+    });
+    // Balkon lantai 2 (3D: lebar min(5,6 m; 0,56 W), dalam 1,5 m, pagar 1,05 m).
+    if (floors.length > 1 && levels[1]) {
+      const baseBal = groundY - levels[1].base * pt;
+      const balW = Math.min(5.6, width * 0.56) * pt;
+      const railTop = baseBal - 1.08 * pt;
+      const railMid = baseBal - 0.3 * pt;
+      if (view === 'front' || view === 'back') {
+        const cx = ox + drawW / 2;
+        const x0 = cx - balW / 2;
+        ctx.rect(x0, baseBal - 0.17 * pt, balW, 0.17 * pt, { fill: 0.96, stroke: 0.12, width: 0.6 });
+        ctx.line(x0, railTop, x0 + balW, railTop, { width: 0.85 });
+        ctx.line(x0, railMid, x0 + balW, railMid, { width: 0.45, gray: 0.25 });
+        const posts = Math.max(4, Math.round(balW / Math.max(pt, 0.01) / 0.9));
+        for (let p = 0; p <= posts; p += 1) {
+          const px = x0 + 0.06 * pt + (p * (balW - 0.12 * pt)) / posts;
+          ctx.line(px, baseBal - 1.075 * pt, px, baseBal - 0.125 * pt, { width: 0.32, gray: 0.2 });
+        }
+      } else {
+        const dir = view === 'left' ? 1 : -1;
+        const edge = view === 'left' ? ox + drawW : ox;
+        const proj = 1.5 * pt;
+        const x0 = dir > 0 ? edge : edge - proj;
+        ctx.rect(x0, baseBal - 0.17 * pt, proj, 0.17 * pt, { fill: 0.96, stroke: 0.12, width: 0.6 });
+        const outerX = dir > 0 ? edge + 1.55 * pt : edge - 1.55 * pt;
+        ctx.line(edge, railTop, outerX, railTop, { width: 0.85 });
+        ctx.line(edge, railMid, outerX, railMid, { width: 0.45, gray: 0.25 });
+        ctx.line(outerX, railTop, outerX, baseBal - 0.125 * pt, { width: 0.34, gray: 0.2 });
+      }
+    }
+  } else if (showcase === 'building') {
+    // Kanopi pintu masuk + tiang (depan & samping).
+    const canopyH = 2.95;
+    const canopyW = Math.min(4.8, width * 0.5);
+    const canopyY = groundY - canopyH * pt;
+    if (view === 'front') {
+      const x0 = ox + (width / 2 - canopyW / 2) * pt;
+      const postX = Math.min(2.0, width * 0.21);
+      for (const side of [-1, 1]) {
+        const px = ox + (width / 2 + side * postX) * pt;
+        ctx.rect(px - 0.07 * pt, canopyY, 0.14 * pt, canopyH * pt, { fill: 0.85, stroke: 0.15, width: 0.4 });
+      }
+      ctx.rect(x0, canopyY - 0.085 * pt, canopyW * pt, 0.17 * pt, { fill: 0.96, stroke: 0.08, width: 0.7 });
+      ctx.line(x0, canopyY + 0.085 * pt, x0 + canopyW * pt, canopyY + 0.085 * pt, { width: 0.5, gray: 0.2 });
+    } else {
+      const dir = view === 'left' ? 1 : -1;
+      const edge = view === 'left' ? ox + drawW : ox;
+      const proj = 2.05 * pt;
+      const x0 = dir > 0 ? edge : edge - proj;
+      ctx.rect(x0, canopyY - 0.085 * pt, proj, 0.17 * pt, { fill: 0.96, stroke: 0.08, width: 0.7 });
+      const postOut = dir > 0 ? edge + 1.85 * pt : edge - 1.85 * pt;
+      ctx.rect(postOut - 0.07 * pt, canopyY, 0.14 * pt, canopyH * pt, { fill: 0.85, stroke: 0.15, width: 0.4 });
+    }
+  } else if (showcase === 'hall') {
+    // Panel kayu vertikal di fasad depan (3D: x = ±0,36 W, lebar 0,9 W × 0,12).
+    if (view === 'front') {
+      const panelW = Math.min(1.1, width * 0.9 * 0.12) * pt;
+      levels.forEach((level) => {
+        if (!level) return;
+        const bottom = groundY - level.base * pt;
+        const wallsPx = (Math.max(2.2, Number(level.ceiling_height_m) || 3) - 0.28) * pt;
+        for (const side of [-1, 1]) {
+          const cx = ox + (width / 2 + side * width * 0.36) * pt;
+          const x0 = cx - panelW / 2;
+          const panelH = Math.max(4, wallsPx - 0.14 * pt);
+          const y0 = bottom - 0.07 * pt - panelH;
+          ctx.rect(x0, y0, panelW, panelH, { fill: 0.9, stroke: 0.2, width: 0.45 });
+          for (let k = 1; k < 4; k += 1) {
+            const lx = x0 + (panelW * k) / 4;
+            ctx.line(lx, y0 + 1, lx, y0 + panelH - 1, { width: 0.28, gray: 0.4 });
+          }
+        }
+      });
+    }
+  }
 
   // Atap: bentuk mengikuti tipe bangunan (gable / flat / arch) dan konsisten
   // dengan rencana atap, potongan, serta 3D Pameran.
@@ -1168,6 +1326,42 @@ function drawElevation(ctx, frame, model, floors, view) {
   ctx.line(rx - 2, roofBaseY + 1, rx + rw + 2, roofBaseY + 1, { width: 1.5 });
   ctx.line(rx - 2, roofBaseY + 4.0, rx + rw + 2, roofBaseY + 4.0, { width: 0.45, gray: 0.3 });
   ctx.line(ox + drawW - 4, roofBaseY + 4, ox + drawW - 4, groundY - 2, { width: 0.65, gray: 0.28 });
+
+  // Perangkat atap gedung (bulkhead, tandon, AC) — sama dengan 3D Pameran.
+  if (roofInfo.type === 'flat' && showcase === 'building') {
+    const equipBaseY = roofBaseY - 0.3 * pt;
+    const spanAxis = horizontal ? width : depth;
+    const alongPx = (a, b) => {
+      if (view === 'front' || view === 'left') return [ox + a * pt, ox + b * pt];
+      return [ox + (spanAxis - b) * pt, ox + (spanAxis - a) * pt];
+    };
+    const drawEquipBox = (a, b, bottom, top, { fill = 0.94, hatch = true } = {}) => {
+      const [x0, x1] = alongPx(a, b);
+      const yTop = equipBaseY - top * pt;
+      const hPx = Math.max(2, (top - bottom) * pt);
+      ctx.rect(x0, yTop, Math.max(2, x1 - x0), hPx, { fill, stroke: 0.1, width: 0.55 });
+      if (hatch) ctx.line(x0 + 1.2, yTop + 1.4, x1 - 1.2, yTop + 1.4, { width: 0.28, gray: 0.4 });
+    };
+    const bx = view === 'front' || view === 'back'
+      ? [0.24 * width - 1.35, 0.24 * width + 1.35]
+      : [0.28 * depth - 1.15, 0.28 * depth + 1.15];
+    drawEquipBox(bx[0], bx[1], 0, 2.15);
+    // Tandon (silinder) di sisi kiri belakang.
+    const tankX = view === 'front' || view === 'back'
+      ? [0.24 * width - 0.55, 0.24 * width + 0.55]
+      : [0.25 * depth - 0.55, 0.25 * depth + 0.55];
+    drawEquipBox(tankX[0], tankX[1], 0.375, 1.525, { fill: 0.97, hatch: false });
+    ctx.line(tankX[0] + 0.08 * pt, equipBaseY - 1.525 * pt, tankX[1] - 0.08 * pt, equipBaseY - 1.525 * pt, { width: 0.35, gray: 0.25 });
+    // Dua unit AC di sisi belakang.
+    for (let a = 0; a < 2; a += 1) {
+      const centerX = 0.44 * width + a * 1.2;
+      const centerY = 0.76 * depth;
+      const ac = view === 'front' || view === 'back'
+        ? [centerX - 0.5, centerX + 0.5]
+        : [centerY - 0.23, centerY + 0.23];
+      drawEquipBox(ac[0], ac[1], 0.03, 0.65, { fill: 0.93, hatch: false });
+    }
+  }
 
   // Garis tanah + arsiran.
   ctx.line(ox - 32, groundY, ox + drawW + 96, groundY, { width: 1.7 });

@@ -175,7 +175,7 @@ function overlapLength(room, orient, coord, a, b) {
  * Turunkan pintu, jendela, akses ruang, dan bukaan fasad dari geometri.
  * Semua bukaan memakai satuan meter pada koordinat denah yang sama.
  */
-function deriveOpenings(floor, width, depth, grid = null) {
+function deriveOpenings(floor, width, depth, grid = null, options = {}) {
   const rooms = floor.rooms;
   const walls = collectWallSegments(rooms, width, depth);
   const doors = [];
@@ -330,7 +330,7 @@ function deriveOpenings(floor, width, depth, grid = null) {
     for (const room of frontRooms) {
       const door = addDoor({
         orient: 'h', coord: depth, segA: room.x, segB: room.x + room.width,
-        width: 1.0, exterior: true, from: null, to: room.key, prefer: 0.5, role: 'entry',
+        width: Number(options.entryDoorWidth) || 1.0, exterior: true, from: null, to: room.key, prefer: 0.5, role: 'entry',
       });
       if (door) { entryRoom = room; break; }
     }
@@ -787,6 +787,36 @@ function normalizeEngineeringRecordInput(input) {
   return null;
 }
 
+/**
+ * Lengkapi bukaan dengan dimensi & desain fisik yang dipakai bersama oleh
+ * gambar kerja (tampak) dan 3D Pameran. Semua nilai diturunkan deterministik
+ * dari tinggi plafon lantai dan lebar bukaan — bukan dikarang di frontend.
+ */
+function enrichOpenings(derived, floor, showcase) {
+  const ceiling = Number(floor.ceiling_height_m) || DEFAULT_CEILING;
+  const windows = derived.windows.map((win) => {
+    const width = Number(win.width) || 0;
+    return {
+      ...win,
+      height_m: round2(Math.min(ceiling * 0.42, 1.35)),
+      sill_m: round2(Math.min(ceiling * 0.26, 0.9)),
+      panes: width >= 1.5 ? 3 : width >= 0.9 ? 2 : 1,
+      rows: 1,
+    };
+  });
+  const doors = derived.doors.map((door) => {
+    const exteriorDoor = Boolean(door.exterior || door.role === 'entry');
+    return {
+      ...door,
+      height_m: round2(Math.min(ceiling * 0.68, door.role === 'entry' ? 2.15 : 2.05)),
+      design: exteriorDoor
+        ? (showcase === 'house' ? 'panel-slit' : showcase === 'building' ? 'glass-double' : 'glass-portal')
+        : 'panel',
+    };
+  });
+  return { ...derived, doors, windows };
+}
+
 export function buildBuildingModel({
   project,
   analysis = null,
@@ -824,13 +854,18 @@ export function buildBuildingModel({
   }
   const grid = structure?.grid || null;
 
+  // Gaya bangunan dipakai untuk lebar pintu masuk & desain pintu/jendela agar
+  // gambar kerja dan 3D Pameran memakai satu spesifikasi bukaan yang sama.
+  const showcase = classifyBuildingShowcase(projectBuildingType(project));
+  const entryDoorWidth = showcase === 'house' ? 1.0 : showcase === 'building' ? 1.8 : 2.2;
   normalized.forEach((floor) => {
     validateFloor(floor, issues);
-    const derived = deriveOpenings(floor, floor.width_m, floor.depth_m, grid);
+    const derived = deriveOpenings(floor, floor.width_m, floor.depth_m, grid, { entryDoorWidth });
+    const openings = enrichOpenings(derived, floor, showcase);
     floor.walls = derived.walls;
-    floor.doors = derived.doors;
-    floor.windows = derived.windows;
-    floor.openings = { doors: derived.doors, windows: derived.windows };
+    floor.doors = openings.doors;
+    floor.windows = openings.windows;
+    floor.openings = { doors: openings.doors, windows: openings.windows };
     floor.entry_room = derived.entry_room;
     floor.reachable_rooms = derived.reachable_rooms;
     floor.wall_area_m2 = round2(derived.walls.reduce((sum, wall) => sum + (wall.b - wall.a) * floor.ceiling_height_m, 0));
@@ -841,10 +876,6 @@ export function buildBuildingModel({
   const widthM = Number(base?.width_m) || 0;
   const depthM = Number(base?.depth_m) || 0;
   const ceiling = Number(base?.ceiling_height_m) || DEFAULT_CEILING;
-  // Bentuk atap mengikuti rule yang sama dengan 3D Pameran frontend:
-  // rumah → pelana (gable), gedung → cor datar (flat), bangunan lain →
-  // lengkung (arch). Jenis bangunan tetap teks bebas pengguna.
-  const showcase = classifyBuildingShowcase(projectBuildingType(project));
   const roofSpec = roofSpecForShowcase(showcase, widthM, depthM);
   const roofHeight = base ? roofSpec.height_m : 0;
   const roof = {

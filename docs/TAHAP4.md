@@ -167,8 +167,11 @@ lengkung (arch); klasifikasi deterministik ada di `building-type.js`.
   dinding, beton, tapak) dibuat dengan canvas tanpa aset eksternal.
 - Pintu dan jendela 3D memakai `openings` (doors/windows) yang diturunkan
   backend dari geometri ruang lewat Building Model yang sama dengan gambar
-  kerja, sehingga posisi bukaan konsisten dengan PDF; tampilannya panel
-  skematik (bukan detail kusen DED).
+  kerja. Jumlah, posisi, lebar, tinggi, ambang, jumlah kaca/mullion, bentuk
+  pintu, kusen, gagang, dan relasi ke empat fasad dibawa lewat API dan dipakai
+  sama oleh PDF serta 3D Pameran. Desain pintu ditetapkan deterministik per gaya:
+  rumah memakai panel-kaca vertikal, gedung memakai kaca dua daun, dan hall
+  memakai portal kaca; tampilan tetap skematik dan bukan detail kusen DED.
 - Konstruktor menerima semua lantai + indeks aktif
   (`new ThreeViewer(host, floors, activeIndex)`), tetapi hanya lantai aktif
   yang dibangun.

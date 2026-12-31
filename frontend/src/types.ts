@@ -918,6 +918,13 @@ export interface FloorOpening {
   from?: string | null;
   to?: string | null;
   room?: string | null;
+  swing?: number;
+  /** Dimensi & desain fisik dari Building Model (dipakai 3D + gambar kerja). */
+  height_m?: number;
+  sill_m?: number;
+  panes?: number;
+  rows?: number;
+  design?: string;
 }
 
 export interface FloorPlan {

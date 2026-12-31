@@ -24,8 +24,9 @@ Berkas tes:
   dan 390 px.
 - `showcase3d.e2e.mjs` — 3D Pameran di tab Denah: gaya rumah (atap miring),
   gedung (atap datar) untuk jenis "Sekolah …", dan bangunan lain (hall lengkung)
-  untuk "Masjid …"; jumlah lantai mengikuti denah, orbit/zoom, 390 px tanpa
-  overflow/error.
+  untuk "Masjid …"; jumlah lantai dan bukaan fasad dipakai dari Building Model
+  yang sama dengan gambar kerja (posisi, jumlah, ukuran, jendela/pintu), orbit/zoom,
+  390 px tanpa overflow/error.
 - `iterasi31.e2e.mjs` — landing mobile memakai sticky native (tanpa pin fixed)
   dan tahap scene maju saat scroll; proyek aktif terbawa lintas Perencanaan,
   Budget & RAB, dan Timeline di 390 px.

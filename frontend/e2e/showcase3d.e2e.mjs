@@ -95,6 +95,24 @@ test('rumah proyek lama: 3D pameran gaya rumah mengikuti jumlah lantai', async (
   const host = await openShowcase(page, 1);
   assert.equal(await host.getAttribute('data-showcase-style'), 'house');
   assert.equal(await host.getAttribute('data-showcase-floors'), '2');
+  // 3D memakai bukaan fasad dari Building Model yang sama dengan gambar kerja.
+  assert.equal(await host.getAttribute('data-showcase-openings'), 'model');
+  const expectedOpenings = await page.evaluate(async () => {
+    const token = localStorage.getItem('rt_token');
+    const response = await fetch('/api/projects/1/floors', { headers: { Authorization: `Bearer ${token}` } });
+    const body = await response.json();
+    let count = 0;
+    for (const floor of body.data.floors) {
+      const all = [...(floor.openings?.doors || []), ...(floor.openings?.windows || [])];
+      for (const item of all) {
+        if (item.orient === 'h' && (Math.abs(item.coord - floor.depth_m) < 0.06 || Math.abs(item.coord) < 0.06)) count += 1;
+        if (item.orient === 'v' && (Math.abs(item.coord - floor.width_m) < 0.06 || Math.abs(item.coord) < 0.06)) count += 1;
+      }
+    }
+    return count;
+  });
+  assert.ok(expectedOpenings > 0, 'model harus punya bukaan fasad');
+  assert.equal(Number(await host.getAttribute('data-showcase-opening-count')), expectedOpenings);
   const help = await page.textContent('.fp-3d-help');
   assert.match(help, /Rumah/i);
   assert.match(help, /Atap miring/i);
@@ -127,6 +145,7 @@ test('jenis bangunan bebas: sekolah → gedung, masjid → bangunan lain', async
   const schoolHost = await openShowcase(page, schoolId);
   assert.equal(await schoolHost.getAttribute('data-showcase-style'), 'building');
   assert.equal(await schoolHost.getAttribute('data-showcase-floors'), '3');
+  assert.equal(await schoolHost.getAttribute('data-showcase-openings'), 'model');
   assert.match(await page.textContent('.fp-3d-help'), /Atap cor datar/i);
   assert.ok((await horizontalOverflow(page)) <= 1);
 
@@ -138,6 +157,7 @@ test('jenis bangunan bebas: sekolah → gedung, masjid → bangunan lain', async
   const hallHost = await openShowcase(page, hallId);
   assert.equal(await hallHost.getAttribute('data-showcase-style'), 'hall');
   assert.equal(await hallHost.getAttribute('data-showcase-floors'), '1');
+  assert.equal(await hallHost.getAttribute('data-showcase-openings'), 'model');
   assert.match(await page.textContent('.fp-3d-help'), /Hall beratap lengkung/i);
 
   assert.deepEqual(errors, []);

@@ -108,9 +108,10 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
   validasi), denah tiap lantai dari `project_floors` (dinding terarsir, as/grid
   yang sama dengan struktur, rantai dimensi, bukaan pintu/jendela, simbol
   tangga, penanda potongan), tampak depan/belakang/samping kiri/kanan (bukaan
-  fasad diambil dari model denah, plint, level, profil atap sesuai tipe
-  bangunan — pelana untuk rumah, cor datar + parapet untuk gedung, lengkung
-  untuk hall), potongan A-A/B-B (level, pelat, kolom/balok/pondasi skematik,
+  fasad diambil dari model denah (posisi, jumlah, lebar, tinggi, ambang,
+  mullion/panes, bentuk desain pintu) dan dipakai identik oleh 3D Pameran,
+  plint, level, profil atap sesuai tipe bangunan — pelana untuk rumah, cor
+  datar + parapet untuk gedung, lengkung untuk hall), potongan A-A/B-B (level, pelat, kolom/balok/pondasi skematik,
   arsiran tanah, tangga dan rangka atap skematik), rencana atap (bidang miring +
   ridge pelana, pelat datar + parapet, atau vault lengkung dari footprint yang
   sama), **rencana pondasi & sloof**, **rencana struktur tiap lantai**,

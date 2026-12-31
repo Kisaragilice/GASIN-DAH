@@ -723,9 +723,12 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
       showcase = new module.BuildingShowcase(viewerHost, {
         buildingType: state.buildingType,
         floors: state.floors.length || project.building_requirements?.floors || 1,
-        width: widest || base?.width_m,
-        depth: deepest || base?.depth_m,
+        width: base?.width_m || widest,
+        depth: base?.depth_m || deepest,
         floorHeight: base?.ceiling_height_m,
+        // Denah + bukaan fasad dari Building Model yang sama dengan gambar
+        // kerja, sehingga posisi/jumlah/desain pintu & jendela identik.
+        floorPlans: state.floors,
       });
       showcaseOpen = true;
       if (button) { button.innerHTML = `${icon('i-x')} Tutup 3D`; setBusy(button, false); }

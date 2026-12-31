@@ -1216,9 +1216,12 @@ tidak memanggil LLM asli.
   kanan, potongan A-A/B-B, rencana atap, dan rencana rangka atap sesuai gaya
   (pelana: bidang miring + ridge penuh + kuda-kuda; datar: pelat + parapet +
   balok & pelat; lengkung: vault setengah elips + rib & purlin), label lembar
-  ikut gaya. `building_type` tetap teks bebas; RAB tidak disentuh. Test backend
-  **256/256** (test baru tiga gaya + "rumah sakit" bukan rumah); frontend
-  `npm run check` lulus; PDF nyata ketiga gaya dihasilkan dan diperiksa
+  ikut gaya. Bukaan fasad diproduksi dari satu data `openings` Building Model:
+  jumlah, posisi, lebar, tinggi, ambang, panes/mullion, dan desain pintu dipakai
+  identik oleh gambar kerja dan 3D Pameran (`panel-slit` rumah, `glass-double`
+  gedung, `glass-portal` hall). `building_type` tetap teks bebas; RAB tidak
+  disentuh. Test backend **257/257** (test konsistensi bukaan ditambahkan);
+  frontend `npm run check` lulus; PDF nyata ketiga gaya dihasilkan dan diperiksa
   teksnya. Dokumentasi `docs/DETERMINISTIC_TOOLS.md`, `docs/TAHAP4.md`,
   `docs/API_REFERENCE.md`, dan AGENTS.md diperbarui.
 

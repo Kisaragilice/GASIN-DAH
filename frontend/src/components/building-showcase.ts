@@ -23,12 +23,39 @@
 
 export type ShowcaseStyle = 'house' | 'building' | 'hall';
 
+export interface ShowcaseOpening {
+  kind: 'door' | 'window';
+  role?: string;
+  orient: 'h' | 'v';
+  coord: number;
+  center: number;
+  width: number;
+  a?: number;
+  b?: number;
+  exterior?: boolean;
+  height_m?: number;
+  sill_m?: number;
+  panes?: number;
+  rows?: number;
+  design?: string;
+}
+
+export interface ShowcaseFloorPlan {
+  floor_index?: number;
+  width_m?: number;
+  depth_m?: number;
+  ceiling_height_m?: number;
+  openings?: { doors?: ShowcaseOpening[]; windows?: ShowcaseOpening[] };
+}
+
 export interface ShowcaseOptions {
   buildingType?: string | null;
   floors?: number;
   width?: number;
   depth?: number;
   floorHeight?: number;
+  /** Denah + bukaan Building Model yang sama dengan gambar kerja. */
+  floorPlans?: ShowcaseFloorPlan[];
 }
 
 const STYLE_META: Record<ShowcaseStyle, { label: string; note: string }> = {
@@ -326,6 +353,12 @@ export class BuildingShowcase {
 
   private floorHeight: number;
 
+  private floorHeights: number[];
+
+  private floorPlans: ShowcaseFloorPlan[];
+
+  private useModelOpenings: boolean;
+
   private compact: boolean;
 
   private renderer?: import('three').WebGLRenderer;
@@ -383,18 +416,56 @@ export class BuildingShowcase {
   constructor(host: HTMLElement, options: ShowcaseOptions = {}) {
     this.host = host;
     this.style = classifyBuildingShowcase(options.buildingType);
-    this.floors = Math.max(1, Math.min(8, Math.round(Number(options.floors) || 1)));
-    const rawW = Number(options.width) || 10;
-    const rawD = Number(options.depth) || 8;
-    this.width = Math.max(5, Math.min(22, rawW));
-    this.depth = Math.max(5, Math.min(18, rawD));
+    this.floorPlans = Array.isArray(options.floorPlans) ? options.floorPlans : [];
+    const firstPlan = this.floorPlans[0];
+    this.floors = Math.max(
+      1,
+      Math.min(8, this.floorPlans.length || Math.round(Number(options.floors) || 1)),
+    );
+    const rawW = Number(firstPlan?.width_m) || Number(options.width) || 10;
+    const rawD = Number(firstPlan?.depth_m) || Number(options.depth) || 8;
+    // Tapak memakai dimensi denah yang sama dengan gambar kerja (tidak
+    // dibulatkan ke rentang lama yang menggeser posisi bukaan).
+    this.width = Math.max(3, Math.min(60, rawW));
+    this.depth = Math.max(3, Math.min(60, rawD));
     const defaultFloorHeight = this.style === 'house' ? 3.05 : this.style === 'building' ? 3.35 : 3.5;
-    this.floorHeight = Math.max(2.6, Math.min(4.2, Number(options.floorHeight) || defaultFloorHeight));
+    const baseHeight = Math.max(
+      2.2,
+      Math.min(4.5, Number(options.floorHeight) || defaultFloorHeight),
+    );
+    this.floorHeight = baseHeight;
+    this.floorHeights = Array.from({ length: this.floors }, (_, index) => {
+      const height = Number(this.floorPlans[index]?.ceiling_height_m);
+      return Number.isFinite(height) && height > 2
+        ? Math.max(2.2, Math.min(4.5, height))
+        : baseHeight;
+    });
+    this.useModelOpenings = this.floorPlans.some((plan) => Boolean(plan?.openings));
     this.compact = window.matchMedia('(max-width: 760px)').matches
       || window.matchMedia('(pointer: coarse)').matches;
     this.host.dataset.showcaseStyle = this.style;
     this.host.dataset.showcaseFloors = String(this.floors);
+    this.host.dataset.showcaseOpenings = this.useModelOpenings ? 'model' : 'fallback';
+    let modelOpeningCount = 0;
+    if (this.useModelOpenings) {
+      for (let index = 0; index < this.floors; index += 1) {
+        for (const side of ['front', 'back', 'left', 'right'] as Side[]) {
+          modelOpeningCount += this.openingsOnSide(index, side).length;
+        }
+      }
+    }
+    this.host.dataset.showcaseOpeningCount = String(modelOpeningCount);
     void this.init();
+  }
+
+  private floorBase(index: number): number {
+    let total = 0;
+    for (let i = 0; i < index; i += 1) total += this.floorHeights[i] ?? this.floorHeight;
+    return total;
+  }
+
+  private buildingHeight(): number {
+    return this.floorHeights.reduce((sum, height) => sum + height, 0);
   }
 
   private async init(): Promise<void> {
@@ -599,6 +670,222 @@ export class BuildingShowcase {
     }
   }
 
+  /** Daftar bukaan pada satu fasad lantai, urutan & koordinat sama dengan gambar kerja. */
+  private openingsOnSide(floorIndex: number, side: Side): Array<ShowcaseOpening & { along: number }> {
+    const plan = this.floorPlans[floorIndex];
+    if (!plan?.openings) return [];
+    const width = this.width;
+    const depth = this.depth;
+    const all = [
+      ...(plan.openings.doors || []),
+      ...(plan.openings.windows || []),
+    ];
+    const matches = all.filter((opening) => {
+      if (!opening || !Number.isFinite(Number(opening.center)) || !Number.isFinite(Number(opening.coord))) return false;
+      if (side === 'front') return opening.orient === 'h' && Math.abs(opening.coord - depth) < 0.06;
+      if (side === 'back') return opening.orient === 'h' && Math.abs(opening.coord) < 0.06;
+      if (side === 'left') return opening.orient === 'v' && Math.abs(opening.coord) < 0.06;
+      if (side === 'right') return opening.orient === 'v' && Math.abs(opening.coord - width) < 0.06;
+      return false;
+    });
+    const span = side === 'front' || side === 'back' ? width : depth;
+    return matches.map((opening) => ({
+      ...opening,
+      // Koordinat dunia 3D: pusat tapak di titik nol; sisi belakang/kanan
+      // otomatis terlihat tercermin dari kamera, sama seperti gambar tampak.
+      along: Number(opening.center) - span / 2,
+    }));
+  }
+
+  private placeOnFacade(
+    group: import('three').Object3D,
+    side: Side,
+    along: number,
+    centerY: number,
+  ): void {
+    const halfW = this.width / 2;
+    const halfD = this.depth / 2;
+    if (side === 'front') {
+      group.position.set(along, centerY, halfD + 0.05);
+    } else if (side === 'back') {
+      group.position.set(along, centerY, -halfD - 0.05);
+      group.rotation.y = Math.PI;
+    } else if (side === 'right') {
+      group.position.set(halfW + 0.05, centerY, along);
+      group.rotation.y = Math.PI / 2;
+    } else {
+      group.position.set(-halfW - 0.05, centerY, along);
+      group.rotation.y = -Math.PI / 2;
+    }
+  }
+
+  /** Jendela dari bukaan Building Model: desain sama dengan gambar tampak. */
+  private addModelWindow(
+    parent: import('three').Object3D,
+    side: Side,
+    opening: ShowcaseOpening & { along: number },
+    frame: import('three').Material,
+    glass: import('three').Material,
+  ): void {
+    const THREE = this.three!;
+    const width = Math.max(0.45, Number(opening.width) || 1.2);
+    const height = Math.max(0.45, Number(opening.height_m) || 1.25);
+    const sill = Math.max(0, Number(opening.sill_m) || 0.78);
+    const panes = Math.max(1, Math.round(Number(opening.panes) || (width >= 1.5 ? 3 : width >= 0.9 ? 2 : 1)));
+    const rows = Math.max(0, Math.round(Number(opening.rows ?? 1)));
+    const group = new THREE.Group();
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.09), frame));
+    const pane = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(width - 0.14, 0.12), Math.max(height - 0.14, 0.12), 0.06),
+      glass,
+    );
+    pane.position.z = 0.038;
+    group.add(pane);
+    for (let i = 1; i < panes; i += 1) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, Math.max(height - 0.1, 0.1), 0.115), frame);
+      bar.position.set(-width / 2 + (width * i) / panes, 0, 0.052);
+      group.add(bar);
+    }
+    for (let i = 1; i <= rows; i += 1) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(Math.max(width - 0.1, 0.1), 0.05, 0.115), frame);
+      bar.position.set(0, -height / 2 + (height * i) / (rows + 1), 0.052);
+      group.add(bar);
+    }
+    const sillBar = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, 0.06, 0.14), frame);
+    sillBar.position.set(0, -height / 2 - 0.03, 0.04);
+    group.add(sillBar);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(width + 0.12, 0.05, 0.12), frame);
+    lintel.position.set(0, height / 2 + 0.025, 0.035);
+    group.add(lintel);
+    this.placeOnFacade(group, side, opening.along, sill + height / 2);
+    parent.add(group);
+  }
+
+  /** Pintu dari bukaan Building Model: desain sama dengan gambar tampak. */
+  private addModelDoor(
+    parent: import('three').Object3D,
+    side: Side,
+    opening: ShowcaseOpening & { along: number },
+    mats: {
+      frame: import('three').Material;
+      glass: import('three').Material;
+      door: import('three').Material;
+      accent: import('three').Material;
+    },
+  ): void {
+    const THREE = this.three!;
+    const width = Math.max(0.7, Number(opening.width) || 0.95);
+    const height = Math.max(1.8, Math.min(2.6, Number(opening.height_m) || 2.1));
+    const design = opening.design
+      || (this.style === 'house' ? 'panel-slit' : this.style === 'building' ? 'glass-double' : 'glass-portal');
+    const group = new THREE.Group();
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.1), mats.frame));
+    if (design === 'panel-slit') {
+      const leaf = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(width - 0.12, 0.4), Math.max(height - 0.1, 1.2), 0.13),
+        mats.door,
+      );
+      leaf.position.z = 0.035;
+      group.add(leaf);
+      const slit = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(width * 0.22, 0.12), height * 0.52, 0.15),
+        mats.glass,
+      );
+      slit.position.set(width * 0.22, height * 0.1, 0.055);
+      group.add(slit);
+      const handle = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(0.05, width * 0.05), 0.26, 0.16),
+        mats.accent,
+      );
+      handle.position.set(-width * 0.28, 0, 0.09);
+      group.add(handle);
+    } else if (design === 'panel') {
+      // Pintu panel standar (sama dengan simbol pintu pada gambar tampak).
+      const leaf = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(width - 0.12, 0.4), Math.max(height - 0.1, 1.2), 0.13),
+        mats.door,
+      );
+      leaf.position.z = 0.035;
+      group.add(leaf);
+      const leafH = Math.max(height - 0.1, 1.2);
+      const panelH = (leafH - 0.22) / 2;
+      for (const dir of [-1, 1]) {
+        const panel = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.max(width - 0.34, 0.2), Math.max(panelH, 0.2), 0.02),
+          mats.frame,
+        );
+        panel.position.set(0, dir * (panelH / 2 + 0.04), 0.105);
+        group.add(panel);
+      }
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.14), mats.accent);
+      handle.position.set(width / 2 - 0.14, 0, 0.1);
+      group.add(handle);
+    } else {
+      const pane = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(width - 0.12, 0.4), Math.max(height - 0.1, 1.2), 0.11),
+        mats.glass,
+      );
+      pane.position.z = 0.035;
+      group.add(pane);
+      const centerBar = new THREE.Mesh(
+        new THREE.BoxGeometry(design === 'glass-portal' ? 0.09 : 0.06, height, 0.14),
+        design === 'glass-portal' ? mats.accent : mats.frame,
+      );
+      centerBar.position.z = 0.08;
+      group.add(centerBar);
+      const midRail = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(width - 0.1, 0.3), 0.05, 0.13),
+        mats.frame,
+      );
+      midRail.position.z = 0.075;
+      group.add(midRail);
+      for (const dir of [-1, 1]) {
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.28, 0.14), mats.accent);
+        handle.position.set(dir * width * 0.1, 0, 0.1);
+        group.add(handle);
+      }
+      if (design === 'glass-portal') {
+        const postW = 0.18;
+        for (const dir of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(postW, height + 0.28, 0.3), mats.accent);
+          post.position.set(dir * (width / 2 + postW / 2 - 0.02), 0.07, 0.06);
+          group.add(post);
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.07, height, 0.18), mats.frame);
+          fin.position.set(dir * width * 0.25, 0, 0.1);
+          group.add(fin);
+        }
+        const top = new THREE.Mesh(new THREE.BoxGeometry(width + 0.4, 0.24, 0.3), mats.accent);
+        top.position.set(0, height / 2 + 0.14, 0.06);
+        group.add(top);
+      }
+    }
+    this.placeOnFacade(group, side, opening.along, height / 2);
+    parent.add(group);
+  }
+
+  /** Pasang seluruh bukaan fasad lantai dari Building Model (sumber sama dengan gambar kerja). */
+  private addFacadeOpenings(
+    parent: import('three').Object3D,
+    floorIndex: number,
+    mats: {
+      frame: import('three').Material;
+      glass: import('three').Material;
+      door: import('three').Material;
+      accent: import('three').Material;
+    },
+  ): void {
+    const sides: Side[] = ['front', 'back', 'left', 'right'];
+    for (const side of sides) {
+      for (const opening of this.openingsOnSide(floorIndex, side)) {
+        if (opening.kind === 'door') {
+          this.addModelDoor(parent, side, opening, mats);
+        } else {
+          this.addModelWindow(parent, side, opening, mats.frame, mats.glass);
+        }
+      }
+    }
+  }
+
   private addTriangle(
     parent: import('three').Object3D,
     vertices: number[],
@@ -736,9 +1023,7 @@ export class BuildingShowcase {
     const W = this.width;
     const D = this.depth;
     const floors = this.floors;
-    const floorH = this.floorHeight;
     const slabH = 0.24;
-    const wallH = floorH - slabH;
     const baseY = 0.34;
     const groups: import('three').Group[] = [];
 
@@ -783,75 +1068,85 @@ export class BuildingShowcase {
     const doorMat = this.mat(tex('wood', drawWood, 1, 2), { roughness: 0.72 });
     const woodSlat = this.mat(tex('wood', drawWood, 2, 2), { roughness: 0.78 });
     const brickMat = this.mat(tex('brick', drawBrick, Math.max(2, W / 2.5), 1), { roughness: 0.92 });
+    const openingMats = { frame: frameMat, glass: glassMat, door: doorMat, accent: accentMat };
 
     for (let i = 0; i < floors; i += 1) {
+      const height = this.floorHeights[i] ?? this.floorHeight;
+      const wallH = height - slabH;
       const group = new THREE.Group();
-      group.position.y = i * floorH;
+      group.position.y = this.floorBase(i);
       building.add(group);
       groups.push(group);
 
-      this.addBox(group, W + 0.28, slabH, D + 0.28, 0, slabH / 2, 0, slabMat);
+      // Pelat berada di bawah muka lantai (base = muka lantai selesai), agar
+      // elevasi bukaan 3D = elevasi bukaan gambar kerja.
+      this.addBox(group, W + 0.28, slabH, D + 0.28, 0, -slabH / 2, 0, slabMat);
       const wallMat = this.mat(tex('plaster', drawPlaster, Math.max(2, W / 2.6), 1.3), {
         color: i % 2 === 0 ? 0xf5efe3 : 0xf8f4eb,
         roughness: 0.9,
       });
-      this.addBox(group, W, wallH, D, 0, slabH + wallH / 2, 0, wallMat);
+      this.addBox(group, W, wallH, D, 0, wallH / 2, 0, wallMat);
 
       if (i === 0) {
-        this.addBox(group, W + 0.08, 0.46, D + 0.08, 0, slabH + 0.23, 0, brickMat);
+        this.addBox(group, W + 0.08, 0.46, D + 0.08, 0, 0.23, 0, brickMat);
       }
       if (i > 0) {
-        this.addBox(group, W + 0.3, 0.075, 0.09, 0, slabH / 2, D / 2 + 0.18, accentMat);
+        this.addBox(group, W + 0.3, 0.075, 0.09, 0, 0, D / 2 + 0.045, accentMat);
       }
 
-      const winW = Math.min(1.9, Math.max(1.25, W * 0.17));
-      const winH = Math.min(1.6, wallH * 0.56);
-      const centerY = slabH + wallH * 0.52;
-
-      // Fasad depan: pintu di lantai dasar, balkon di lantai 2+ (bila ada).
-      this.spreadWindows(
-        group,
-        'front',
-        W,
-        centerY,
-        winW,
-        winH,
-        frameMat,
-        glassMat,
-        i === 0 ? (along) => Math.abs(along - xDoor) < winW / 2 + 0.95 : undefined,
-      );
-      if (i === 0) {
-        const door = new THREE.Group();
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.34, 0.09), frameMat);
-        frame.position.y = 1.17;
-        door.add(frame);
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.18, 0.12), doorMat);
-        leaf.position.set(0, 1.15, 0.025);
-        door.add(leaf);
-        const slit = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.15, 0.14), glassMat);
-        slit.position.set(0.28, 1.42, 0.05);
-        door.add(slit);
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.16), accentMat);
-        handle.position.set(-0.4, 1.15, 0.08);
-        door.add(handle);
-        door.position.set(xDoor, slabH + 0.02, D / 2 + 0.06);
-        group.add(door);
+      if (this.useModelOpenings) {
+        this.addFacadeOpenings(group, i, openingMats);
+      } else {
+        const winW = Math.min(1.9, Math.max(1.25, W * 0.17));
+        const winH = Math.min(1.6, wallH * 0.56);
+        const centerY = wallH * 0.52;
+        this.spreadWindows(
+          group,
+          'front',
+          W,
+          centerY,
+          winW,
+          winH,
+          frameMat,
+          glassMat,
+          i === 0 ? (along) => Math.abs(along - xDoor) < winW / 2 + 0.95 : undefined,
+        );
+        if (i === 0) {
+          const door = new THREE.Group();
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.34, 0.09), frameMat);
+          frame.position.y = 1.17;
+          door.add(frame);
+          const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.18, 0.12), doorMat);
+          leaf.position.set(0, 1.15, 0.025);
+          door.add(leaf);
+          const slit = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.15, 0.14), glassMat);
+          slit.position.set(0.28, 1.42, 0.05);
+          door.add(slit);
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.16), accentMat);
+          handle.position.set(-0.4, 1.15, 0.08);
+          door.add(handle);
+          door.position.set(xDoor, 0.02, D / 2 + 0.06);
+          group.add(door);
+        }
+        this.spreadWindows(group, 'back', W, centerY, winW, winH, frameMat, glassMat);
+        this.spreadWindows(group, 'left', D, centerY, winW, winH, frameMat, glassMat);
+        this.spreadWindows(group, 'right', D, centerY, winW, winH, frameMat, glassMat);
       }
 
-      // Panel kayu vertikal di salah satu tepi depan.
+      // Panel kayu vertikal di salah satu tepi depan (sama dengan gambar tampak).
       const slatSide = i % 2 === 0 ? 1 : -1;
       this.addBox(
         group,
         Math.min(0.9, W * 0.08),
-        wallH - 0.14,
+        Math.max(0.4, wallH - 0.14),
         0.08,
         slatSide * (W / 2 - 0.65),
-        slabH + wallH / 2,
+        wallH / 2,
         D / 2 + 0.045,
         woodSlat,
       );
 
-      // Balkon pada lantai 2 bila bangunan bertingkat.
+      // Balkon pada lantai 2 bila bangunan bertingkat (sama dengan gambar tampak).
       if (i === 1 && floors > 1) {
         const balconyW = Math.min(5.6, W * 0.56);
         this.addBox(group, balconyW, 0.17, 1.5, 0, 0.085, D / 2 + 0.85, slabMat);
@@ -867,18 +1162,15 @@ export class BuildingShowcase {
           this.addBox(group, 0.055, 0.95, 0.055, side * (balconyW / 2), 0.6, D / 2 + 0.24, frameMat);
         }
       }
-
-      this.spreadWindows(group, 'back', W, centerY, winW, winH, frameMat, glassMat);
-      this.spreadWindows(group, 'left', D, centerY, winW, winH, frameMat, glassMat);
-      this.spreadWindows(group, 'right', D, centerY, winW, winH, frameMat, glassMat);
     }
 
     // Atap pelana (miring) dengan genteng, bubungan, dan dinding segitiga.
+    const totalHeight = this.buildingHeight();
     const roof = new THREE.Group();
-    roof.position.y = floors * floorH;
+    roof.position.y = totalHeight;
     building.add(roof);
     groups.push(roof);
-    const overhang = 0.55;
+    const overhang = 0.5;
     const roofRise = Math.max(1.7, Math.min(3.7, D * 0.38));
     const halfSpan = D / 2 + overhang;
     const slopeLen = Math.hypot(halfSpan, roofRise);
@@ -907,7 +1199,7 @@ export class BuildingShowcase {
     this.addBox(roof, W + overhang * 2, 0.1, 0.1, 0, 0.02, halfSpan, fasciaMat);
     this.addBox(roof, W + overhang * 2, 0.1, 0.1, 0, 0.02, -halfSpan, fasciaMat);
 
-    this.modelHeight = baseY + floors * floorH + roofRise + 0.2;
+    this.modelHeight = baseY + totalHeight + roofRise + 0.2;
     this.modelRadius = Math.hypot(W * 0.62, D * 0.62, this.modelHeight * 0.56);
   }
 
@@ -920,9 +1212,7 @@ export class BuildingShowcase {
     const W = this.width;
     const D = this.depth;
     const floors = this.floors;
-    const floorH = this.floorHeight;
     const slabH = 0.3;
-    const wallH = floorH - slabH;
     const baseY = 0.3;
 
     const concreteMat = this.mat(tex('concrete', drawConcrete, Math.max(2, W / 3), 1), { roughness: 0.94 });
@@ -956,61 +1246,64 @@ export class BuildingShowcase {
     });
     const frameMat = this.mat(undefined, { color: DARK_METAL, roughness: 0.42, metalness: 0.55 });
     const accentMat = this.mat(undefined, { color: YELLOW, roughness: 0.42, metalness: 0.15 });
+    const doorMat = this.mat(undefined, { color: 0x5c4630, roughness: 0.72 });
     const roofDeckMat = this.mat(tex('roof', drawRoofDeck, Math.max(2, W / 3), Math.max(2, D / 3)), { roughness: 0.86 });
     const lightConcrete = this.mat(tex('plaster', drawPlaster, 2, 1), { color: 0xede9df, roughness: 0.9 });
+    const openingMats = { frame: frameMat, glass: glassMat, door: doorMat, accent: accentMat };
 
     for (let i = 0; i < floors; i += 1) {
+      const height = this.floorHeights[i] ?? this.floorHeight;
+      const wallH = height - slabH;
       const group = new THREE.Group();
-      group.position.y = i * floorH;
+      group.position.y = this.floorBase(i);
       building.add(group);
 
-      this.addBox(group, W + 0.36, slabH, D + 0.36, 0, slabH / 2, 0, slabMat);
-      this.addBox(group, W, wallH, D, 0, slabH + wallH / 2, 0, wallBaseMat);
+      this.addBox(group, W + 0.36, slabH, D + 0.36, 0, -slabH / 2, 0, slabMat);
+      this.addBox(group, W, wallH, D, 0, wallH / 2, 0, wallBaseMat);
 
-      const winH = Math.min(2.0, wallH * 0.58);
-      const winY = slabH + wallH * 0.54;
-      // Pita kaca menerus di keempat sisi.
-      this.addBox(group, W - 1.15, winH, 0.08, 0, winY, D / 2 + 0.045, glassMat);
-      this.addBox(group, W - 1.15, winH, 0.08, 0, winY, -D / 2 - 0.045, glassMat);
-      this.addBox(group, 0.08, winH, D - 1.15, W / 2 + 0.045, winY, 0, glassMat);
-      this.addBox(group, 0.08, winH, D - 1.15, -W / 2 - 0.045, winY, 0, glassMat);
-
-      // Kusen vertikal (mullion) supaya terbaca sebagai gedung kaca.
-      const frontCount = Math.max(3, Math.round((W - 1.15) / 1.7));
-      for (let k = 0; k <= frontCount; k += 1) {
-        const x = -(W - 1.15) / 2 + (k * (W - 1.15)) / frontCount;
-        this.addBox(group, 0.075, winH + 0.08, 0.12, x, winY, D / 2 + 0.085, frameMat);
-        this.addBox(group, 0.075, winH + 0.08, 0.12, x, winY, -D / 2 - 0.085, frameMat);
+      if (this.useModelOpenings) {
+        this.addFacadeOpenings(group, i, openingMats);
+      } else {
+        const winH = Math.min(2.0, wallH * 0.58);
+        const winY = wallH * 0.54;
+        this.addBox(group, W - 1.15, winH, 0.08, 0, winY, D / 2 + 0.045, glassMat);
+        this.addBox(group, W - 1.15, winH, 0.08, 0, winY, -D / 2 - 0.045, glassMat);
+        this.addBox(group, 0.08, winH, D - 1.15, W / 2 + 0.045, winY, 0, glassMat);
+        this.addBox(group, 0.08, winH, D - 1.15, -W / 2 - 0.045, winY, 0, glassMat);
+        const frontCount = Math.max(3, Math.round((W - 1.15) / 1.7));
+        for (let k = 0; k <= frontCount; k += 1) {
+          const x = -(W - 1.15) / 2 + (k * (W - 1.15)) / frontCount;
+          this.addBox(group, 0.075, winH + 0.08, 0.12, x, winY, D / 2 + 0.085, frameMat);
+          this.addBox(group, 0.075, winH + 0.08, 0.12, x, winY, -D / 2 - 0.085, frameMat);
+        }
+        const sideCount = Math.max(2, Math.round((D - 1.15) / 1.7));
+        for (let k = 0; k <= sideCount; k += 1) {
+          const z = -(D - 1.15) / 2 + (k * (D - 1.15)) / sideCount;
+          this.addBox(group, 0.12, winH + 0.08, 0.075, W / 2 + 0.085, winY, z, frameMat);
+          this.addBox(group, 0.12, winH + 0.08, 0.075, -W / 2 - 0.085, winY, z, frameMat);
+        }
+        this.addBox(group, W - 1.1, 0.07, 0.1, 0, winY - winH / 2 - 0.02, D / 2 + 0.085, frameMat);
+        this.addBox(group, W - 1.1, 0.07, 0.1, 0, winY + winH / 2 + 0.02, D / 2 + 0.085, frameMat);
       }
-      const sideCount = Math.max(2, Math.round((D - 1.15) / 1.7));
-      for (let k = 0; k <= sideCount; k += 1) {
-        const z = -(D - 1.15) / 2 + (k * (D - 1.15)) / sideCount;
-        this.addBox(group, 0.12, winH + 0.08, 0.075, W / 2 + 0.085, winY, z, frameMat);
-        this.addBox(group, 0.12, winH + 0.08, 0.075, -W / 2 - 0.085, winY, z, frameMat);
-      }
-      this.addBox(group, W - 1.1, 0.07, 0.1, 0, winY - winH / 2 - 0.02, D / 2 + 0.085, frameMat);
-      this.addBox(group, W - 1.1, 0.07, 0.1, 0, winY + winH / 2 + 0.02, D / 2 + 0.085, frameMat);
-
-      // Aksen kuning tipis di tepi slab lantai.
-      this.addBox(group, W + 0.38, 0.075, 0.075, 0, slabH / 2, D / 2 + 0.2, accentMat);
-      this.addBox(group, W + 0.38, 0.075, 0.075, 0, slabH / 2, -D / 2 - 0.2, accentMat);
     }
 
-    // Pintu masuk kaca + kanopi di lantai dasar.
-    const gi = new THREE.Group();
-    const doorW = Math.min(2.6, W * 0.3);
-    const doorH = 2.5;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.24, doorH + 0.2, 0.12), frameMat);
-    frame.position.y = (doorH + 0.2) / 2;
-    gi.add(frame);
-    const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.13), glassMat);
-    doorGlass.position.set(0, doorH / 2, 0.03);
-    gi.add(doorGlass);
-    const doorBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, doorH, 0.15), accentMat);
-    doorBar.position.set(0, doorH / 2, 0.05);
-    gi.add(doorBar);
-    gi.position.set(0, baseY + 0.02, D / 2 + 0.1);
-    scene.add(gi);
+    if (!this.useModelOpenings) {
+      // Pintu masuk kaca + kanopi di lantai dasar (fallback tanpa data bukaan).
+      const gi = new THREE.Group();
+      const doorW = Math.min(2.6, W * 0.3);
+      const doorH = 2.5;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.24, doorH + 0.2, 0.12), frameMat);
+      frame.position.y = (doorH + 0.2) / 2;
+      gi.add(frame);
+      const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.13), glassMat);
+      doorGlass.position.set(0, doorH / 2, 0.03);
+      gi.add(doorGlass);
+      const doorBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, doorH, 0.15), accentMat);
+      doorBar.position.set(0, doorH / 2, 0.05);
+      gi.add(doorBar);
+      gi.position.set(0, baseY + 0.02, D / 2 + 0.1);
+      scene.add(gi);
+    }
 
     const canopyY = baseY + 2.95;
     this.addBox(scene, Math.min(4.8, W * 0.5), 0.17, 2.1, 0, canopyY, D / 2 + 1.0, slabMat);
@@ -1019,20 +1312,22 @@ export class BuildingShowcase {
       this.addBox(scene, 0.14, canopyY, 0.14, side * Math.min(2.0, W * 0.21), canopyY / 2 + 0.05, D / 2 + 1.85, frameMat);
     }
 
-    // Atap cor datar + parapet + perangkat atap.
+    // Atap cor datar + parapet + perangkat atap (tinggi total 0,62 m sama
+    // dengan gambar tampak/potongan).
+    const totalHeight = this.buildingHeight();
     const roof = new THREE.Group();
-    roof.position.y = floors * floorH;
+    roof.position.y = totalHeight;
     building.add(roof);
-    this.addBox(roof, W + 0.62, 0.32, D + 0.62, 0, 0.16, 0, roofDeckMat);
-    const parapetH = 0.62;
-    const parapetY = 0.32 + parapetH / 2;
+    const roofTop = 0.3;
+    this.addBox(roof, W + 0.62, 0.3, D + 0.62, 0, roofTop / 2, 0, roofDeckMat);
+    const parapetH = 0.32;
+    const parapetY = roofTop + parapetH / 2;
     this.addBox(roof, W + 0.62, parapetH, 0.22, 0, parapetY, D / 2 + 0.2, lightConcrete);
     this.addBox(roof, W + 0.62, parapetH, 0.22, 0, parapetY, -D / 2 - 0.2, lightConcrete);
     this.addBox(roof, 0.22, parapetH, D + 0.62, W / 2 + 0.2, parapetY, 0, lightConcrete);
     this.addBox(roof, 0.22, parapetH, D + 0.62, -W / 2 - 0.2, parapetY, 0, lightConcrete);
-    this.addBox(roof, W + 0.66, 0.08, 0.08, 0, 0.32 + parapetH - 0.02, D / 2 + 0.32, accentMat);
+    this.addBox(roof, W + 0.66, 0.08, 0.08, 0, roofTop + parapetH - 0.02, D / 2 + 0.32, accentMat);
 
-    const roofTop = 0.32;
     const bulk = this.addBox(roof, 2.7, 2.15, 2.3, W * 0.24, roofTop + 1.075, -D * 0.22, lightConcrete);
     bulk.name = 'bulkhead';
     this.addBox(roof, 2.95, 0.15, 2.55, W * 0.24, roofTop + 2.22, -D * 0.22, roofDeckMat);
@@ -1050,7 +1345,7 @@ export class BuildingShowcase {
       this.addBox(roof, 1.0, 0.62, 0.46, -W * 0.06 + a * 1.2, roofTop + 0.34, D * 0.26, acMat);
     }
 
-    this.modelHeight = baseY + floors * floorH + parapetH + 2.2;
+    this.modelHeight = baseY + totalHeight + 0.62 + 2.2;
     this.modelRadius = Math.hypot(W * 0.62, D * 0.62, this.modelHeight * 0.55);
   }
 
@@ -1063,9 +1358,7 @@ export class BuildingShowcase {
     const W = this.width;
     const D = this.depth;
     const floors = this.floors;
-    const floorH = this.floorHeight;
     const slabH = 0.28;
-    const wallH = floorH - slabH;
     const baseY = 0.34;
 
     const concreteMat = this.mat(tex('concrete', drawConcrete, Math.max(2, W / 3), 1), { roughness: 0.94 });
@@ -1090,62 +1383,80 @@ export class BuildingShowcase {
     const frameMat = this.mat(undefined, { color: DARK_METAL, roughness: 0.42, metalness: 0.55 });
     const accentMat = this.mat(undefined, { color: YELLOW, roughness: 0.42, metalness: 0.15 });
     const woodMat = this.mat(tex('wood', drawWood, 2, 2), { roughness: 0.78 });
+    const doorMat = this.mat(undefined, { color: 0x5c4630, roughness: 0.72 });
     const roofMat = this.mat(tex('seam', drawStandingSeam, Math.max(3, W / 2.5), 1), {
       roughness: 0.45,
       metalness: 0.35,
       side: THREE.DoubleSide,
     });
+    const openingMats = { frame: frameMat, glass: glassMat, door: doorMat, accent: accentMat };
 
     for (let i = 0; i < floors; i += 1) {
+      const height = this.floorHeights[i] ?? this.floorHeight;
+      const wallH = height - slabH;
       const group = new THREE.Group();
-      group.position.y = i * floorH;
+      group.position.y = this.floorBase(i);
       building.add(group);
 
-      this.addBox(group, W + 0.34, slabH, D + 0.34, 0, slabH / 2, 0, slabMat);
-      this.addBox(group, W, wallH, D, 0, slabH + wallH / 2, 0, wallMat);
+      this.addBox(group, W + 0.34, slabH, D + 0.34, 0, -slabH / 2, 0, slabMat);
+      this.addBox(group, W, wallH, D, 0, wallH / 2, 0, wallMat);
 
-      // Jendela vertikal sempit berirama di sisi kiri/kanan/belakang.
-      const winW = 0.62;
-      const winH = Math.min(2.15, wallH * 0.68);
-      const winY = slabH + wallH * 0.52;
-      this.spreadWindows(group, 'left', D, winY, winW, winH, frameMat, glassMat);
-      this.spreadWindows(group, 'right', D, winY, winW, winH, frameMat, glassMat);
-      this.spreadWindows(group, 'back', W, winY, winW, winH, frameMat, glassMat);
+      if (this.useModelOpenings) {
+        this.addFacadeOpenings(group, i, openingMats);
+      } else {
+        const winW = 0.62;
+        const winH = Math.min(2.15, wallH * 0.68);
+        const winY = wallH * 0.52;
+        this.spreadWindows(group, 'left', D, winY, winW, winH, frameMat, glassMat);
+        this.spreadWindows(group, 'right', D, winY, winW, winH, frameMat, glassMat);
+        this.spreadWindows(group, 'back', W, winY, winW, winH, frameMat, glassMat);
+      }
 
-      // Panel kayu vertikal di sisi fasad depan.
+      // Panel kayu vertikal di sisi fasad depan (sama dengan gambar tampak).
       for (const side of [-1, 1]) {
         const panelW = Math.min(1.1, W * 0.9 * 0.12);
-        this.addBox(group, panelW, wallH - 0.14, 0.08, side * W * 0.36, slabH + wallH / 2, D / 2 + 0.045, woodMat);
+        this.addBox(
+          group,
+          panelW,
+          Math.max(0.4, wallH - 0.14),
+          0.08,
+          side * W * 0.36,
+          wallH / 2,
+          D / 2 + 0.045,
+          woodMat,
+        );
       }
-      this.addBox(group, W + 0.36, 0.075, 0.075, 0, slabH / 2, D / 2 + 0.19, accentMat);
     }
 
-    // Portal kaca tinggi yang menonjol di depan — pembeda utama dari rumah/gedung.
-    const totalWall = floors * floorH;
-    const portalH = Math.min(totalWall - 0.35, floorH * 2.15);
-    const portalW = Math.min(6.2, Math.max(3.2, W * 0.42));
-    const portalZ = D / 2 + 0.16;
-    const portal = new THREE.Group();
-    portal.position.set(0, 0, portalZ);
-    building.add(portal);
-    this.addBox(portal, portalW, portalH, 0.14, 0, portalH / 2, 0, glassMat);
-    this.addBox(portal, 0.2, portalH + 0.28, 0.34, -portalW / 2, (portalH + 0.28) / 2, 0.05, accentMat);
-    this.addBox(portal, 0.2, portalH + 0.28, 0.34, portalW / 2, (portalH + 0.28) / 2, 0.05, accentMat);
-    this.addBox(portal, portalW + 0.4, 0.24, 0.34, 0, portalH + 0.12, 0.05, accentMat);
-    const verticalBars = Math.max(2, Math.round(portalW / 1.35));
-    for (let k = 1; k < verticalBars; k += 1) {
-      const x = -portalW / 2 + (k * portalW) / verticalBars;
-      this.addBox(portal, 0.08, portalH, 0.2, x, portalH / 2, 0.09, frameMat);
-    }
-    for (let f = 1; f < floors; f += 1) {
-      const y = f * floorH;
-      if (y < portalH - 0.2) {
-        this.addBox(portal, portalW, 0.09, 0.2, 0, y, 0.09, frameMat);
+    if (!this.useModelOpenings) {
+      // Portal kaca tinggi (fallback tanpa data bukaan model).
+      const totalWall = this.buildingHeight();
+      const portalH = Math.min(totalWall - 0.35, (this.floorHeights[0] ?? this.floorHeight) * 2.15);
+      const portalW = Math.min(6.2, Math.max(3.2, W * 0.42));
+      const portalZ = D / 2 + 0.16;
+      const portal = new THREE.Group();
+      portal.position.set(0, 0, portalZ);
+      building.add(portal);
+      this.addBox(portal, portalW, portalH, 0.14, 0, portalH / 2, 0, glassMat);
+      this.addBox(portal, 0.2, portalH + 0.28, 0.34, -portalW / 2, (portalH + 0.28) / 2, 0.05, accentMat);
+      this.addBox(portal, 0.2, portalH + 0.28, 0.34, portalW / 2, (portalH + 0.28) / 2, 0.05, accentMat);
+      this.addBox(portal, portalW + 0.4, 0.24, 0.34, 0, portalH + 0.12, 0.05, accentMat);
+      const verticalBars = Math.max(2, Math.round(portalW / 1.35));
+      for (let k = 1; k < verticalBars; k += 1) {
+        const x = -portalW / 2 + (k * portalW) / verticalBars;
+        this.addBox(portal, 0.08, portalH, 0.2, x, portalH / 2, 0.09, frameMat);
       }
+      for (let f = 1; f < floors; f += 1) {
+        const y = this.floorBase(f);
+        if (y < portalH - 0.2) {
+          this.addBox(portal, portalW, 0.09, 0.2, 0, y, 0.09, frameMat);
+        }
+      }
+      this.addBox(portal, 0.1, portalH, 0.22, 0, portalH / 2, 0.1, frameMat);
     }
-    this.addBox(portal, 0.1, portalH, 0.22, 0, portalH / 2, 0.1, frameMat);
 
     // Atap lengkung (vault) berpanel standing seam.
+    const totalWall = this.buildingHeight();
     const roof = new THREE.Group();
     roof.position.y = totalWall;
     building.add(roof);
@@ -1176,7 +1487,6 @@ export class BuildingShowcase {
       );
       panel.rotation.x = Math.atan2(-dy, dz);
     }
-    // Penutup bubungan & dinding ujung lengkung.
     this.addBox(roof, W + overhang * 2 + 0.1, 0.12, 0.34, 0, archRise + 0.06, 0, frameMat);
     const gableMat = this.mat(tex('plaster', drawPlaster, 2, 1), { color: 0xe5decf, roughness: 0.9, side: THREE.DoubleSide });
     for (const side of [-1, 1]) {

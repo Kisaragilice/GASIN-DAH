@@ -191,6 +191,68 @@ test('model bangunan: bentuk atap & gambar kerja mengikuti tipe bangunan (rumah/
   assert.equal(empty.architecture.roof.showcase, 'house');
 });
 
+test('model bangunan: dimensi & desain bukaan pintu/jendela deterministik per gaya (sumber sama 3D + gambar kerja)', () => {
+  const styles = [
+    { type: 'Rumah Tinggal', showcase: 'house', door: 'panel-slit', entryWidth: 1.0 },
+    { type: 'Gedung Sekolah', showcase: 'building', door: 'glass-double', entryWidth: 1.8 },
+    { type: 'Masjid Agung', showcase: 'hall', door: 'glass-portal', entryWidth: 2.2 },
+  ];
+  for (const item of styles) {
+    const project = projectFixture();
+    project.building_requirements = { ...project.building_requirements, building_type: item.type };
+    const floors = buildFloorPlans(project, 2);
+    const model = buildBuildingModel({ project, floors });
+    const same = buildBuildingModel({ project, floors });
+    const entry = model.floors.flatMap((floor) => floor.openings.doors)
+      .find((door) => door.role === 'entry');
+    assert.ok(entry, `${item.type} harus punya pintu masuk`);
+    assert.equal(entry.design, item.door, `${item.type} desain pintu masuk`);
+    assert.equal(entry.width, item.entryWidth, `${item.type} lebar pintu masuk`);
+    assert.ok(entry.height_m > 1.8 && entry.height_m <= 2.15, 'tinggi pintu masuk wajar');
+    for (const floor of model.floors) {
+      const ceiling = floor.ceiling_height_m;
+      for (const door of floor.openings.doors) {
+        assert.ok(door.height_m > 1.5 && door.height_m <= ceiling * 0.68 + 0.01);
+        assert.ok(door.design, 'setiap pintu punya desain eksplisit');
+        if (door.exterior) assert.equal(door.design, item.door);
+      }
+      for (const win of floor.openings.windows) {
+        assert.ok(win.height_m > 0.8 && win.sill_m > 0);
+        assert.ok(win.sill_m + win.height_m < ceiling, 'jendela di dalam tinggi plafon');
+        assert.equal(win.rows, 1);
+        assert.equal(win.panes, win.width >= 1.5 ? 3 : win.width >= 0.9 ? 2 : 1);
+        assert.ok(win.panes >= 1 && win.panes <= 3);
+      }
+    }
+    // Data bukaan yang sama persis dikirim ke 3D lewat GET /floors (attachOpenings).
+    assert.deepEqual(
+      model.floors.map((floor) => floor.openings),
+      same.floors.map((floor) => floor.openings),
+      'bukaan deterministik untuk proyek yang sama',
+    );
+    // Semua tampak mempertahankan posisi (dicerminkan untuk belakang/kanan)
+    // beserta desain dan dimensi fisik yang dipakai 3D Pameran.
+    for (const floor of model.floors) {
+      const spanX = floor.width_m;
+      const spanY = floor.depth_m;
+      for (const view of ['front', 'back', 'left', 'right']) {
+        const span = view === 'front' || view === 'back' ? spanX : spanY;
+        for (const opening of facadeOpenings(floor, view)) {
+          const expected = view === 'back' || view === 'right' ? span - opening.center : opening.center;
+          assert.ok(Math.abs(opening.pos - Math.round(expected * 100) / 100) < 0.011);
+          if (opening.kind === 'door') {
+            assert.ok(opening.design);
+            assert.ok(opening.height_m > 0);
+          } else {
+            assert.ok(opening.panes >= 1 && opening.rows >= 0);
+            assert.ok(opening.height_m > 0 && opening.sill_m >= 0);
+          }
+        }
+      }
+    }
+  }
+});
+
 test('model bangunan: validasi mendeteksi tumpang tindih, keluar tapak, lantai/tangga, dan RAB tidak sinkron', () => {
   const badFloors = [{
     floor_index: 1,
