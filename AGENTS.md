@@ -553,6 +553,7 @@ frontend/src/animations.ts         GSAP context, animasi halaman, landing, count
 frontend/src/components/brand.ts   logo resmi dua varian + tautan beranda
 frontend/src/components/floorplan.ts Tahap 4: tab Denah (SVG 2D + kustomisasi)
 frontend/src/components/viewer3d.ts Tahap 4: visualisasi 3D (Three.js, lazy chunk)
+frontend/src/components/building-showcase.ts 3D Pameran eksterior eksperimental (3 gaya, lazy chunk)
 frontend/src/three.d.ts            deklarasi minimal Three.js untuk tsc strict
 frontend/src/components/orchestrator.ts panel AI Orchestrator (Fase 6)
 frontend/e2e/                      uji browser Playwright (planning, orchestrator, tahap4)
@@ -1185,6 +1186,22 @@ tidak memanggil LLM asli.
   4. Test browser baru `frontend/e2e/iterasi31.e2e.mjs` (landing mobile tanpa
      pin fixed + tahap maju; proyek aktif terbawa lintas tiga halaman).
      Test backend **255/255**; frontend `npm run check` lulus.
+
+- **Iterasi 31 Des 2026 (lanjutan) — 3D Pameran eksterior eksperimental**:
+  `frontend/src/components/building-showcase.ts` (Three.js, lazy chunk
+  `building-showcase-*`) ditambahkan ke tab Denah lewat tombol **3D Pameran**
+  (`#fp-showcase-3d`), terpisah dari 3D interior lama (`#fp-3d`, tetap utuh).
+  Hanya luaran bangunan tanpa denah interior, jumlah lantai mengikuti denah
+  proyek, tiga gaya deterministik dari `building_type` bebas: `house` (atap
+  pelana/genteng), `building` (gedung pita kaca atap cor datar dengan parapet
+  dan rooftop), dan `hall` (atap lengkung + portal kaca tinggi untuk bangunan
+  lain seperti masjid/kafe). Orbit/zoom, auto-putar hormat
+  `prefers-reduced-motion`, overlay "eksperimental — ilustrasi, bukan gambar
+  kerja", fallback tanpa WebGL, `dispose()` penuh. E2E baru
+  `frontend/e2e/showcase3d.e2e.mjs` 3/3 lulus (3 gaya, 2/3/1 lantai, desktop
+  dan 390 px); regresi `tahap4.e2e.mjs` + `iterasi21.e2e.mjs` 8/8 lulus;
+  frontend `npm run check` lulus; backend test 255/255. Dokumentasi
+  `docs/TAHAP4.md`, `frontend/README.md`, `frontend/e2e/README.md` diperbarui.
 
 ## Prioritas Pengembangan Berikutnya
 

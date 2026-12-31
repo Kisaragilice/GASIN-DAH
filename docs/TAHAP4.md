@@ -180,6 +180,37 @@ selalu skematik dan tidak mengklaim DED tervalidasi.
 - Tanpa WebGL, halaman menampilkan pesan kegagalan (`emptyState`) alih-alih
   crash.
 
+## 6b. 3D Pameran (eksperimen, luar bangunan)
+
+Tombol **3D Pameran** (`#fp-showcase-3d`) di tab Denah membuka
+`frontend/src/components/building-showcase.ts` — pratinjau luaran bangunan
+seperti scene 3D landing page, **bukan** denah interior, hanya untuk pameran
+dan tidak memengaruhi RAB, gambar kerja, maupun analisis.
+
+- **Jumlah lantai** mengikuti denah proyek (`floors.length`), lebar/kedalaman
+  maksimum diambil dari denah, tinggi lantai dari `ceiling_height_m`.
+- **Tiga gaya deterministik** dari teks `building_type` bebas (field tidak
+  diubah menjadi enum):
+  - `house` — rumah/tempat tinggal/hunian/kos/villa → atap miring (pelana)
+    dengan genteng, balkon, dan halaman rumput.
+  - `building` — gedung/hotel/sekolah/kampus/gudang/rumah sakit/klinik/ruko/
+    kantor/mall/pabrik/dll. → fasad pita kaca bertingkat dengan atap cor datar,
+    parapet, bulkhead, tandon, dan kanopi masuk.
+  - `hall` — bangunan lain (masjid, kafe, gudang kreatif, dsb.) → satu hall
+    dengan atap lengkung standing seam dan portal kaca tinggi sebagai pembeda.
+  - Teks kosong/tidak dikenal jatuh ke `house`; pencocokan gedung dicek lebih
+    dulu agar "rumah sakit" tidak terbaca sebagai rumah.
+- Interaksi: seret untuk orbit, roda/pinch untuk zoom; putar otomatis pelan
+  hanya saat idle dan dimatikan pada `prefers-reduced-motion`.
+- Overlay selalu menyatakan **"Pratinjau eksterior eksperimental — ilustrasi,
+  bukan gambar kerja"** beserta gaya dan jumlah lantai.
+- Three.js tetap dimuat dinamis (chunk `building-showcase-*`), WebGL tanpa
+  dukungan menampilkan pesan dan denah 2D tetap berjalan; `dispose()` melepas
+  GPU, tekstur, observer, dan listener. Tombol 3D interior lama (`#fp-3d`,
+  "Lihat 3D") tetap tersedia dan hanya satu viewer yang dapat terbuka.
+- E2E: `frontend/e2e/showcase3d.e2e.mjs` memverifikasi ketiga gaya, jumlah
+  lantai mengikuti proyek, orbit/zoom, mobile 390 px, tanpa error console.
+
 ## 7. Dukungan berbagai jenis bangunan
 
 Denah mengikuti `building_requirements` proyek, bukan asumsi rumah tinggal.

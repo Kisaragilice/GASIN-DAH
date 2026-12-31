@@ -99,6 +99,7 @@ Override manual sebelum bundle dimuat:
 | `src/animations.ts` | GSAP context, animasi halaman, timeline landing + ScrollTrigger, counter angka, cleanup. |
 | `src/components/brand.ts` | Logo resmi dua varian + tautan beranda; dipakai landing, login, sidebar, dan boot screen. |
 | `src/components/ui.ts` | Header halaman, kartu statistik/proyek, pemilih proyek, alur analisis, dialog approval. |
+| `src/components/building-showcase.ts` | 3D Pameran eksterior eksperimental di tab Denah (3 gaya: rumah/gedung/bangunan lain, jumlah lantai mengikuti proyek). |
 | `src/pages/*.ts` | Halaman: landing, login, dashboard, projects, project-new, project-detail, agents, planning, budget, timeline, settings. |
 | `src/styles/*.css` | Design system CAT: `base`, `shell`, `components`, `pages`, `landing`, `responsive`. |
 | `assets/` | Logo WebP teroptimasi (512 px) dan favicon PNG; disalin ke image nginx. |

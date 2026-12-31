@@ -1,5 +1,4 @@
 {
-  "2": "GSAP Core Runtime",
   "4": "Competition Program Brief",
   "7": "AI Orchestration Pipeline",
   "8": "Deterministic Tool Library",
@@ -14,13 +13,10 @@
   "20": "Local LLM & Cost",
   "21": "LLM Client",
   "22": "executeTool Dispatcher",
-  "23": "Backend + AI Agent Overview",
   "24": "GSAP Animation Core",
   "26": "GSAP Vendor Internals E",
   "27": "GSAP Vendor Internals F",
-  "30": "GSAP Vendor Internals G",
   "32": "Qa",
-  "34": "HITL & Competition Narrative",
   "36": "GSAP Vendor Internals J",
   "37": "GSAP Vendor Internals K"
 }

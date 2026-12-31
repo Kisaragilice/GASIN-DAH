@@ -4,6 +4,7 @@ import type { FloorPlan, FloorRoom, ProjectDetail, RoomCategory } from '../types
 import { emptyState, escapeHtml, formatNumber, icon, qs, qsa, setBusy, skeleton, toast } from '../utils.js';
 import { onRouteCleanup } from '../lifecycle.js';
 import type { ThreeViewer } from './viewer3d.js';
+import type { BuildingShowcase } from './building-showcase.js';
 
 /**
  * Tahap 4 — tab Denah: denah 2D interaktif (SVG) + kustomisasi + 3D.
@@ -35,6 +36,7 @@ interface FloorState {
   activeIndex: number;
   editMode: boolean;
   dirty: boolean;
+  buildingType: string | null;
 }
 
 interface DragState {
@@ -46,9 +48,11 @@ interface DragState {
 }
 
 export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void {
-  const state: FloorState = { floors: [], activeIndex: 0, editMode: false, dirty: false };
+  const state: FloorState = { floors: [], activeIndex: 0, editMode: false, dirty: false, buildingType: null };
   let viewer: ThreeViewer | null = null;
   let viewerOpen = false;
+  let showcase: BuildingShowcase | null = null;
+  let showcaseOpen = false;
   let disposed = false;
 
   // Satu pembersih rute: matikan flag, hentikan GPU/loop 3D, lepas listener.
@@ -57,6 +61,9 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
     viewer?.dispose();
     viewer = null;
     viewerOpen = false;
+    showcase?.dispose();
+    showcase = null;
+    showcaseOpen = false;
   });
 
   void load();
@@ -67,6 +74,7 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
       const data = await api.getFloors(project.id);
       if (disposed) return;
       state.floors = data.floors;
+      state.buildingType = data.building_type || project.building_requirements?.building_type || null;
       state.activeIndex = 0;
       render();
     } catch (error) {
@@ -90,7 +98,8 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
         </div>
         <div class="fp-actions">
           <button type="button" class="btn btn-secondary" id="fp-edit-toggle">${icon('i-settings')} ${state.editMode ? 'Selesai edit' : 'Kustomisasi'}</button>
-          <button type="button" class="btn btn-primary" id="fp-3d">${icon('i-cube')} Lihat 3D</button>
+          <button type="button" class="btn btn-secondary" id="fp-3d">${icon('i-cube')} Lihat 3D</button>
+          <button type="button" class="btn btn-primary" id="fp-showcase-3d">${icon('i-cube')} 3D Pameran</button>
           <button type="button" class="btn btn-ghost" id="fp-regenerate">${icon('i-sparkles')} Generate ulang</button>
         </div>
       </div>
@@ -130,12 +139,14 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
     });
     qs('#fp-regenerate', host)?.addEventListener('click', () => void regenerate());
     qs('#fp-3d', host)?.addEventListener('click', () => toggleViewer());
+    qs('#fp-showcase-3d', host)?.addEventListener('click', () => toggleShowcase());
 
     renderPlan();
     renderSide();
-    // `render()` membangun ulang seluruh DOM (termasuk wadah 3D), jadi viewer
-    // yang sedang terbuka dipasang ulang dengan geometri terbaru.
+    // `render()` membangun ulang seluruh DOM (termasuk wadah tampilan), jadi
+    // tampilan yang sedang terbuka dipasang ulang dengan geometri terbaru.
     if (viewerOpen) void openViewer();
+    else if (showcaseOpen) void openShowcase();
   }
 
   function renderPlan(): void {
@@ -582,14 +593,22 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
 
   /** Tutup dan lepas visual 3D (dipakai juga saat pindah lantai / simpan). */
   function closeViewer(): void {
-    if (!viewer) return;
-    viewer.dispose();
-    viewer = null;
     const viewerHost = qs('#fp-viewer', host);
-    const button = qs<HTMLButtonElement>('#fp-3d', host);
+    const button3d = qs<HTMLButtonElement>('#fp-3d', host);
+    const showcaseButton = qs<HTMLButtonElement>('#fp-showcase-3d', host);
+    if (viewer) {
+      viewer.dispose();
+      viewer = null;
+    }
+    if (showcase) {
+      showcase.dispose();
+      showcase = null;
+    }
     if (viewerHost) { viewerHost.hidden = true; viewerHost.innerHTML = ''; }
-    if (button) button.innerHTML = `${icon('i-cube')} Lihat 3D`;
+    if (button3d) button3d.innerHTML = `${icon('i-cube')} Lihat 3D`;
+    if (showcaseButton) showcaseButton.innerHTML = `${icon('i-cube')} 3D Pameran`;
     viewerOpen = false;
+    showcaseOpen = false;
   }
 
   function markDirty(): void {
@@ -669,10 +688,65 @@ export function mountFloorPlan(host: HTMLElement, project: ProjectDetail): void 
     else void openViewer();
   }
 
+  function toggleShowcase(): void {
+    if (showcase) closeViewer();
+    else void openShowcase();
+  }
+
+  async function openShowcase(): Promise<void> {
+    const viewerHost = qs('#fp-viewer', host);
+    const button = qs<HTMLButtonElement>('#fp-showcase-3d', host);
+    if (!viewerHost || showcase) return;
+    // Hanya satu tampilan 3D pada satu waktu (interior atau pameran).
+    if (viewer) closeViewer();
+
+    if (!supportsWebGL()) {
+      viewerHost.hidden = false;
+      viewerHost.innerHTML = emptyState(
+        'Perangkat tidak mendukung visualisasi 3D',
+        'WebGL tidak tersedia atau dinonaktifkan browser. Denah 2D tetap dapat digunakan sepenuhnya.',
+      );
+      if (button) setBusy(button, false);
+      return;
+    }
+
+    viewerHost.hidden = false;
+    viewerHost.innerHTML = `<div class="fp-viewer-status">${skeleton(2)} Menyiapkan pratinjau 3D…</div>`;
+    if (button) setBusy(button, true, 'Memuat…');
+    try {
+      const module = await import('../components/building-showcase.js');
+      if (disposed) return;
+      const base = state.floors[0];
+      const widest = state.floors.reduce((max, item) => Math.max(max, item.width_m), 0);
+      const deepest = state.floors.reduce((max, item) => Math.max(max, item.depth_m), 0);
+      if (viewerHost) viewerHost.innerHTML = '';
+      showcase = new module.BuildingShowcase(viewerHost, {
+        buildingType: state.buildingType,
+        floors: state.floors.length || project.building_requirements?.floors || 1,
+        width: widest || base?.width_m,
+        depth: deepest || base?.depth_m,
+        floorHeight: base?.ceiling_height_m,
+      });
+      showcaseOpen = true;
+      if (button) { button.innerHTML = `${icon('i-x')} Tutup 3D`; setBusy(button, false); }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      const assetFailure = /dynamically imported module|import\(|fetch|loading chunk/i.test(message);
+      viewerHost.innerHTML = emptyState(
+        assetFailure ? 'Pratinjau 3D belum dapat dimuat' : 'Pratinjau 3D gagal dimuat',
+        assetFailure
+          ? 'Versi tampilan di perangkat ini mungkin masih cache lama. Muat ulang halaman atau tutup lalu buka tab Denah kembali.'
+          : errorMessage(error),
+      );
+      if (button) { button.innerHTML = `${icon('i-cube')} 3D Pameran`; setBusy(button, false); }
+    }
+  }
+
   async function openViewer(): Promise<void> {
     const viewerHost = qs('#fp-viewer', host);
     const button = qs<HTMLButtonElement>('#fp-3d', host);
     if (!viewerHost || viewer) return;
+    if (showcase) closeViewer();
 
     if (!supportsWebGL()) {
       viewerHost.hidden = false;

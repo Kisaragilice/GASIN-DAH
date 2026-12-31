@@ -33,6 +33,7 @@ declare module 'three' {
   }
 
   export class Object3D {
+    name: string;
     position: Vector3;
     rotation: Euler;
     scale: Vector3;
@@ -47,9 +48,17 @@ declare module 'three' {
 
   export class Group extends Object3D {}
 
+  export class BufferAttribute {
+    constructor(array: ArrayLike<number>, itemSize: number);
+  }
+
+  export class Float32BufferAttribute extends BufferAttribute {}
+
   export class BufferGeometry {
     dispose(): void;
     setFromPoints(points: Vector3[]): this;
+    setAttribute(name: string, attribute: BufferAttribute): this;
+    computeVertexNormals(): this;
   }
 
   export class BoxGeometry extends BufferGeometry {
@@ -118,6 +127,7 @@ declare module 'three' {
     opacity?: number;
     depthWrite?: boolean;
     flatShading?: boolean;
+    side?: number;
   }
 
   export class MeshStandardMaterial extends Material {
