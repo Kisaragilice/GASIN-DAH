@@ -89,7 +89,9 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
   digeser), menggabungkan dinding dari sisi ruang, menurunkan pintu masuk
   (sisi depan), pintu internal, akses koridor/tangga, jendela fasad, dan
   bukaan per tampak; menghitung elevasi lantai dari tinggi plafon; menentukan
-  bentuk atap (limas) + ridge; menyusun grid struktur skematik dari koordinat
+  bentuk atap mengikuti tipe bangunan (lihat `building-type.js`: rumah → pelana
+  `gable`, gedung → cor datar `flat`, bangunan lain → lengkung `arch`) beserta
+  ridge; menyusun grid struktur skematik dari koordinat
   dinding/tapak; menandai kolom/balok/sloof/pondasi/pelat/rangka atap sebagai
   `validated: false` dengan dimensi `null` (`belum_dihitung`) — **tidak mengarang
   ukuran penampang, tulangan, atau kapasitas**. Validasi mengeluarkan isu
@@ -106,10 +108,14 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
   validasi), denah tiap lantai dari `project_floors` (dinding terarsir, as/grid
   yang sama dengan struktur, rantai dimensi, bukaan pintu/jendela, simbol
   tangga, penanda potongan), tampak depan/belakang/samping kiri/kanan (bukaan
-  fasad diambil dari model denah, plint, level, profil atap), potongan A-A/B-B
-  (level, pelat, kolom/balok/pondasi skematik, arsiran tanah, tangga dan rangka
-  atap skematik), rencana atap (ridge/hip dari footprint yang sama), **rencana
-  pondasi & sloof**, **rencana struktur tiap lantai**, **rencana rangka atap**,
+  fasad diambil dari model denah, plint, level, profil atap sesuai tipe
+  bangunan — pelana untuk rumah, cor datar + parapet untuk gedung, lengkung
+  untuk hall), potongan A-A/B-B (level, pelat, kolom/balok/pondasi skematik,
+  arsiran tanah, tangga dan rangka atap skematik), rencana atap (bidang miring +
+  ridge pelana, pelat datar + parapet, atau vault lengkung dari footprint yang
+  sama), **rencana pondasi & sloof**, **rencana struktur tiap lantai**,
+  **rencana rangka atap** (kuda-kuda untuk pelana, balok & pelat untuk datar,
+  rib & purlin untuk lengkung),
   **detail konstruksi skematik**, **lembar validasi model & konsistensi**, dan
   catatan/asumsi. Semua lembar struktur hanya grid/penanda (K1/B1/S1/F1) tanpa
   dimensi/tulangan. Tabel volume, harga, dan jadwal volume tidak digambar di
@@ -118,6 +124,16 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
   workbook Excel RAB. Tidak mengubah angka RAB; bila luas RAB berbeda dari
   geometri denah, perbedaan dilaporkan sebagai `RAB_AREA_MISMATCH` dan RAB
   perlu dianalisis ulang.
+- `building-type.js` — rule deterministik `building_type` bebas → gaya bangunan
+  `house` (rumah/tempat tinggal/hunian/kos/villa, termasuk teks kosong/tidak
+  dikenal) → atap pelana `gable`; `building` (gedung/hotel/sekolah/kampus/
+  gudang/rumah sakit/klinik/ruko/kantor/mall/pabrik/dll.; dicek sebelum rumah)
+  → atap cor datar `flat` (tinggi 0,62 m + parapet); `hall` (kategori lain,
+  mis. masjid/kafe) → atap lengkung `arch`. Dipakai bersama oleh gambar kerja
+  backend dan disamakan polanya dengan `classifyBuildingShowcase()` di 3D
+  Pameran frontend. Tidak mengubah jenis bangunan menjadi enum dan tidak
+  mengubah RAB.
+
 ## Rumus per modul
 
 ### Geometri (`geometry.js`)

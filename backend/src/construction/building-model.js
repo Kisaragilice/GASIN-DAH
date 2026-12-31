@@ -15,6 +15,10 @@
  *   elemen struktur digambar skematik dan ditandai `validated: false` sampai
  *   ada perhitungan engineer.
  */
+import {
+  classifyBuildingShowcase, projectBuildingType, roofSpecForShowcase,
+} from './building-type.js';
+
 const EPS = 0.035;
 const DEFAULT_CEILING = 3;
 
@@ -837,18 +841,16 @@ export function buildBuildingModel({
   const widthM = Number(base?.width_m) || 0;
   const depthM = Number(base?.depth_m) || 0;
   const ceiling = Number(base?.ceiling_height_m) || DEFAULT_CEILING;
-  const roofHeight = base
-    ? round2(clamp(Math.min(widthM, depthM) * 0.22, 1.2, 3.2))
-    : 0;
+  // Bentuk atap mengikuti rule yang sama dengan 3D Pameran frontend:
+  // rumah → pelana (gable), gedung → cor datar (flat), bangunan lain →
+  // lengkung (arch). Jenis bangunan tetap teks bebas pengguna.
+  const showcase = classifyBuildingShowcase(projectBuildingType(project));
+  const roofSpec = roofSpecForShowcase(showcase, widthM, depthM);
+  const roofHeight = base ? roofSpec.height_m : 0;
   const roof = {
-    type: 'hip',
-    pitch: null,
-    overhang_m: 0.5,
+    ...roofSpec,
     height_m: roofHeight,
-    ridge: widthM >= depthM
-      ? { axis: 'x', a: [Math.min(1.8, widthM * 0.25), round2(depthM / 2)], b: [round2(widthM - Math.min(1.8, widthM * 0.25)), round2(depthM / 2)] }
-      : { axis: 'y', a: [round2(widthM / 2), Math.min(1.8, depthM * 0.25)], b: [round2(widthM / 2), round2(depthM - Math.min(1.8, depthM * 0.25))] },
-    note: 'Bentuk atap (limas/hip) dan tinggi skematik; kemiringan, penutup, dan rangka belum dihitung.',
+    pitch: null,
     validated: false,
   };
   // Elevasi: lantai 1 = 0; lantai berikutnya = puncak plafon lantai sebelumnya.
@@ -883,6 +885,8 @@ export function buildBuildingModel({
       ceiling_height: ceiling,
       total_height: totalHeight,
       roof_height: roofHeight,
+      roof_type: roof.type,
+      building_showcase: showcase,
       generated_at: generatedAt,
       schematic: true,
       architecture_model: true,
@@ -1047,10 +1051,18 @@ export function roofProfile(model, spanAxis) {
     : model.meta.footprint?.depth || 0;
   // Arah ridge: 'x' berarti ridge sejajar sumbu X (potongan A-A).
   if (!roof || !span) return { kind: 'triangle', apex: round2(span / 2), height: 0, ridgeStart: round2(span / 2), ridgeEnd: round2(span / 2) };
-  const parallel = roof.ridge.axis === spanAxis;
+  if (roof.type === 'flat') {
+    return { kind: 'flat', ridgeStart: 0, ridgeEnd: span, height: roof.height_m };
+  }
+  const ridge = roof.ridge || { axis: 'x', a: [0, 0], b: [0, 0] };
+  const parallel = ridge.axis === spanAxis;
+  if (roof.type === 'arch') {
+    if (parallel) return { kind: 'arch-parallel', ridgeStart: 0, ridgeEnd: span, height: roof.height_m };
+    return { kind: 'arch', ridgeStart: round2(span / 2), ridgeEnd: round2(span / 2), height: roof.height_m };
+  }
   if (parallel) {
-    const start = spanAxis === 'x' ? roof.ridge.a[0] : roof.ridge.a[1];
-    const end = spanAxis === 'x' ? roof.ridge.b[0] : roof.ridge.b[1];
+    const start = spanAxis === 'x' ? ridge.a[0] : ridge.a[1];
+    const end = spanAxis === 'x' ? ridge.b[0] : ridge.b[1];
     return { kind: 'trapezoid', ridgeStart: start, ridgeEnd: end, height: roof.height_m };
   }
   return { kind: 'triangle', ridgeStart: round2(span / 2), ridgeEnd: round2(span / 2), height: roof.height_m };

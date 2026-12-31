@@ -143,7 +143,8 @@ test('model bangunan: bukaan fasad dan profil atap konsisten dengan geometri', (
   assert.ok(facadeOpenings(floor, 'front').some((opening) => opening.kind === 'door' && opening.exterior));
 
   const roof = model.architecture.roof;
-  assert.equal(roof.type, 'hip');
+  assert.equal(roof.type, 'gable');
+  assert.equal(roof.showcase, 'house');
   assert.equal(roof.ridge.axis, 'x');
   const profileA = roofProfile(model, 'x');
   const profileB = roofProfile(model, 'y');
@@ -151,6 +152,43 @@ test('model bangunan: bukaan fasad dan profil atap konsisten dengan geometri', (
   assert.equal(profileB.kind, 'triangle');
   assert.equal(profileA.height, roof.height_m);
   assert.equal(profileB.height, roof.height_m);
+});
+
+test('model bangunan: bentuk atap & gambar kerja mengikuti tipe bangunan (rumah/gedung/hall)', () => {
+  const styles = [
+    { type: 'Rumah Tinggal', showcase: 'house', roof: 'gable', label: /ATAP MIRING PELANA/i },
+    { type: 'Gedung Sekolah', showcase: 'building', roof: 'flat', label: /ATAP COR DATAR/i },
+    { type: 'Rumah Sakit Umum', showcase: 'building', roof: 'flat', label: /ATAP COR DATAR/i },
+    { type: 'Masjid Agung', showcase: 'hall', roof: 'arch', label: /ATAP LENGKUNG/i },
+  ];
+  for (const item of styles) {
+    const project = projectFixture();
+    project.building_requirements = { ...project.building_requirements, building_type: item.type };
+    const floors = buildFloorPlans(project, 2);
+    const model = buildBuildingModel({ project, floors });
+    assert.equal(model.architecture.roof.showcase, item.showcase, `${item.type} showcase`);
+    assert.equal(model.architecture.roof.type, item.roof, `${item.type} atap`);
+    assert.equal(model.meta.roof_type, item.roof);
+    assert.ok(model.architecture.roof.height_m > 0);
+    if (item.roof === 'flat') {
+      assert.equal(roofProfile(model, 'x').kind, 'flat');
+      assert.equal(roofProfile(model, 'y').kind, 'flat');
+    } else if (item.roof === 'arch') {
+      assert.equal(roofProfile(model, 'x').kind, 'arch-parallel');
+      assert.equal(roofProfile(model, 'y').kind, 'arch');
+    } else {
+      assert.equal(roofProfile(model, 'x').kind, 'trapezoid');
+      assert.equal(roofProfile(model, 'y').kind, 'triangle');
+    }
+    const pdf = renderDrawingsPdf({ project, floors });
+    const content = pdfText(pdf);
+    assert.match(content, item.label, `${item.type} label atap di PDF`);
+    assert.match(content, /RENCANA ATAP/);
+    assert.match(content, /RENCANA RANGKA ATAP/);
+  }
+  // Jenis kosong/tak dikenal → rumah (default 3D Pameran), "rumah sakit" bukan rumah.
+  const empty = buildBuildingModel({ project: { building_requirements: { floors: 1 } }, floors: buildFloorPlans({ building_requirements: { floors: 1, rooms: [] } }, 1) });
+  assert.equal(empty.architecture.roof.showcase, 'house');
 });
 
 test('model bangunan: validasi mendeteksi tumpang tindih, keluar tapak, lantai/tangga, dan RAB tidak sinkron', () => {

@@ -956,6 +956,38 @@ function drawDoorSymbol(ctx, x, y, w, h) {
   ctx.line(x - 2, y + h + 1.2, x + w + 2, y + h + 1.2, { width: 0.6 });
 }
 
+const ROOF_LABEL = {
+  gable: 'Atap miring pelana (gable)',
+  flat: 'Atap cor datar (flat)',
+  arch: 'Atap lengkung (hall)',
+};
+
+function roofInfoOf(model) {
+  const roof = model?.architecture?.roof || {};
+  const type = roof.type || 'gable';
+  return {
+    type,
+    label: roof.label || ROOF_LABEL[type] || type,
+    height: Number(model?.meta?.roof_height ?? roof.height_m) || 0,
+  };
+}
+
+/** Poligon atap lengkung (setengah elips) dari eave kiri ke kanan. */
+function archPolygon(left, right, baseY, height, segments = 24) {
+  const cx = (left + right) / 2;
+  const radius = (right - left) / 2;
+  const points = [[left, baseY]];
+  for (let index = 1; index < segments; index += 1) {
+    const angle = Math.PI - (index / segments) * Math.PI;
+    points.push([
+      cx + radius * Math.cos(angle),
+      baseY - height * Math.sin(angle),
+    ]);
+  }
+  points.push([right, baseY]);
+  return points;
+}
+
 function drawElevation(ctx, frame, model, floors, view) {
   const { project, meta, architecture } = model;
   const baseFloor = floors[0] || {};
@@ -966,7 +998,8 @@ function drawElevation(ctx, frame, model, floors, view) {
   const spanAxis = horizontal ? 'x' : 'y';
   const levels = architecture.levels || [];
   const totalHeight = Number(meta.total_height) || 3;
-  const roofH = Number(meta.roof_height) || 1.5;
+  const roofInfo = roofInfoOf(model);
+  const roofH = roofInfo.height || 1.5;
   const profile = roofProfile(model, spanAxis);
   const titleMap = {
     front: 'TAMPAK DEPAN',
@@ -997,10 +1030,10 @@ function drawElevation(ctx, frame, model, floors, view) {
   drawSheet(ctx, {
     ...frame,
     title,
-    subtitle: `${floors.length} lantai · tinggi plafon ${fmt(baseFloor.ceiling_height_m || meta.ceiling_height || 3)} m · dari model denah`,
+    subtitle: `${floors.length} lantai · tinggi plafon ${fmt(baseFloor.ceiling_height_m || meta.ceiling_height || 3)} m · ${roofInfo.label}`,
     scale: `1 : ${scale}`,
   });
-  drawAreaHeading(ctx, title, `${project?.name || ''} · ${horizontal ? `lebar ${fmt(width)} m` : `kedalaman ${fmt(depth)} m`} · bukaan mengikuti denah`);
+  drawAreaHeading(ctx, title, `${project?.name || ''} · ${horizontal ? `lebar ${fmt(width)} m` : `kedalaman ${fmt(depth)} m`} · atap ${roofInfo.label.toLowerCase()}`);
 
   // Badan bangunan (dinding terarsir ringan).
   ctx.rect(ox, topY, drawW, drawH, { fill: 0.998, stroke: 0.05, width: 1.3 });
@@ -1060,48 +1093,80 @@ function drawElevation(ctx, frame, model, floors, view) {
     ctx.text(`LT.${floor.floor_index}`, ox - 3, bottom - floorHeight * 0.55, { size: 4.8, align: 'right', gray: 0.4 });
   });
 
-  // Atap: profil konsisten dengan rencana atap & potongan.
+  // Atap: bentuk mengikuti tipe bangunan (gable / flat / arch) dan konsisten
+  // dengan rencana atap, potongan, serta 3D Pameran.
   const roofBaseY = topY;
   const rx = ox - overhangPx;
   const rw = drawW + overhangPx * 2;
-  let roofPoly;
-  if (profile.kind === 'trapezoid') {
-    const r1 = ox + profile.ridgeStart * pt;
-    const r2 = ox + profile.ridgeEnd * pt;
-    roofPoly = [[rx, roofBaseY], [r1, roofBaseY - roofPx], [r2, roofBaseY - roofPx], [rx + rw, roofBaseY]];
-  } else {
-    const apexX = ox + ((profile.ridgeStart + profile.ridgeEnd) / 2) * pt;
-    roofPoly = [[rx, roofBaseY], [apexX, roofBaseY - roofPx], [rx + rw, roofBaseY]];
-  }
-  ctx.polygon(roofPoly, { fill: 0.978, stroke: 0, width: 0.8 });
-  // Arsiran penutup atap ringan terbatas di dalam polygon.
   const roofTop = roofBaseY - roofPx;
-  for (let row = 1; row <= Math.max(2, Math.floor(roofPx / 7)); row += 1) {
-    const y = roofBaseY - (roofPx * row) / (Math.floor(roofPx / 7) + 1);
-    const ratio = (roofBaseY - y) / Math.max(roofPx, 1);
-    let xa;
-    let xb;
+  if (roofInfo.type === 'flat') {
+    const slabT = Math.max(3.4, 0.3 * pt);
+    const parapetT = Math.max(2.8, 0.2 * pt);
+    ctx.rect(rx, roofBaseY - slabT, rw, slabT, { fill: 0.95, stroke: 0.08, width: 1.0 });
+    ctx.hatchRect(rx + 1, roofBaseY - slabT, rw - 2, slabT, { spacing: 3.2, gray: 0.35, width: 0.18 });
+    ctx.rect(rx, roofTop, parapetT, roofPx, { fill: 0.9, stroke: 0.08, width: 0.9 });
+    ctx.rect(rx + rw - parapetT, roofTop, parapetT, roofPx, { fill: 0.9, stroke: 0.08, width: 0.9 });
+    ctx.line(rx - 2, roofTop, rx + parapetT + 2, roofTop, { width: 1.25 });
+    ctx.line(rx + rw - parapetT - 2, roofTop, rx + rw + 2, roofTop, { width: 1.25 });
+    ctx.text('ATAP COR DATAR + PARAPET', ox + drawW / 2, roofTop - 4, { size: 4.8, align: 'center', gray: 0.35 });
+  } else if (roofInfo.type === 'arch') {
+    if (profile.kind === 'arch') {
+      const arch = archPolygon(rx, rx + rw, roofBaseY, roofPx);
+      ctx.polygon(arch, { fill: 0.975, stroke: 0, width: 0.8 });
+      for (let k = 0; k < 3; k += 1) {
+        const level = 0.35 + k * 0.25;
+        const cx = rx + rw / 2;
+        const halfR = rw / 2;
+        const pts = [];
+        for (let i = 0; i <= 24; i += 1) {
+          const angle = Math.PI - (i / 24) * Math.PI;
+          pts.push([cx + halfR * Math.cos(angle), roofBaseY - roofPx * level * Math.sin(angle)]);
+        }
+        ctx.polyline(pts, { width: 0.25, gray: k === 0 ? 0.35 : 0.55, dash: [4, 2] });
+      }
+      ctx.polygon(arch, { stroke: 0.08, width: 1.0 });
+    } else {
+      const arch = [[rx, roofBaseY], [ox, roofTop], [ox + drawW, roofTop], [rx + rw, roofBaseY]];
+      ctx.polygon(arch, { fill: 0.975, stroke: 0, width: 0.8 });
+      for (let row = 1; row <= 4; row += 1) {
+        const y = roofBaseY - (roofPx * row) / 5;
+        ctx.line(rx + 2, y, rx + rw - 2, y, { width: 0.24, gray: 0.55, dash: [5, 2] });
+      }
+      ctx.polygon(arch, { stroke: 0.08, width: 1.0 });
+    }
+  } else {
+    let roofPoly;
     if (profile.kind === 'trapezoid') {
-      const r1 = ox + profile.ridgeStart * pt;
-      const r2 = ox + profile.ridgeEnd * pt;
-      xa = rx + (r1 - rx) * ratio;
-      xb = rx + rw + (r2 - (rx + rw)) * ratio;
+      // Atap pelana: ridge sejajar tampak → bidang miring tampak sebagai pita
+      // persegi selebar bangunan (bukan trapesium limas).
+      roofPoly = [[rx, roofBaseY], [rx, roofTop], [rx + rw, roofTop], [rx + rw, roofBaseY]];
     } else {
       const apexX = ox + ((profile.ridgeStart + profile.ridgeEnd) / 2) * pt;
-      const half = rw / 2;
-      const dx = half * (1 - ratio);
-      xa = apexX - dx;
-      xb = apexX + dx;
+      roofPoly = [[rx, roofBaseY], [apexX, roofTop], [rx + rw, roofBaseY]];
     }
-    if (xb - xa > 4) ctx.line(xa + 1.5, y, xb - 1.5, y, { width: 0.28, gray: 0.62, dash: [5, 2] });
+    ctx.polygon(roofPoly, { fill: 0.978, stroke: 0, width: 0.8 });
+    if (profile.kind === 'trapezoid') {
+      drawTileHatchTrapezoid(ctx, roofPoly[0], roofPoly[1], roofPoly[2], roofPoly[3]);
+    } else {
+      for (let row = 1; row <= Math.max(2, Math.floor(roofPx / 7)); row += 1) {
+        const y = roofBaseY - (roofPx * row) / (Math.floor(roofPx / 7) + 1);
+        const ratio = (roofBaseY - y) / Math.max(roofPx, 1);
+        const apexX = ox + ((profile.ridgeStart + profile.ridgeEnd) / 2) * pt;
+        const dx = (rw / 2) * (1 - ratio);
+        const xa = apexX - dx;
+        const xb = apexX + dx;
+        if (xb - xa > 4) ctx.line(xa + 1.5, y, xb - 1.5, y, { width: 0.28, gray: 0.62, dash: [5, 2] });
+      }
+    }
+    ctx.polygon(roofPoly, { stroke: 0.08, width: 1.0 });
+    if (profile.kind === 'trapezoid') {
+      ctx.line(rx, roofTop, rx + rw, roofTop, { width: 1.35 });
+    } else {
+      ctx.text('ATAP MIRING PELANA', ox + drawW / 2, roofTop - 4, { size: 4.8, align: 'center', gray: 0.35 });
+    }
   }
-  ctx.polygon(roofPoly, { stroke: 0.08, width: 1.0 });
   ctx.line(rx - 2, roofBaseY + 1, rx + rw + 2, roofBaseY + 1, { width: 1.5 });
   ctx.line(rx - 2, roofBaseY + 4.0, rx + rw + 2, roofBaseY + 4.0, { width: 0.45, gray: 0.3 });
-  // Garis ridge/nok.
-  if (profile.kind === 'trapezoid') {
-    ctx.line(ox + profile.ridgeStart * pt, roofTop, ox + profile.ridgeEnd * pt, roofTop, { width: 1.35 });
-  }
   ctx.line(ox + drawW - 4, roofBaseY + 4, ox + drawW - 4, groundY - 2, { width: 0.65, gray: 0.28 });
 
   // Garis tanah + arsiran.
@@ -1214,7 +1279,8 @@ function drawSection(ctx, frame, model, floors, axis) {
   const span = longitudinal ? width : depth;
   const levels = (model.architecture.levels || []).map((level) => level.base).concat([model.meta.total_height || 3]);
   const totalHeight = Number(model.meta.total_height) || levels[levels.length - 1] || 3;
-  const roofH = Number(model.meta.roof_height) || 1.5;
+  const roofInfo = roofInfoOf(model);
+  const roofH = roofInfo.height || 1.5;
   const profile = roofProfile(model, longitudinal ? 'x' : 'y');
   const title = longitudinal ? 'POTONGAN A - A' : 'POTONGAN B - B';
 
@@ -1238,10 +1304,10 @@ function drawSection(ctx, frame, model, floors, axis) {
   drawSheet(ctx, {
     ...frame,
     title,
-    subtitle: `${longitudinal ? 'Potongan memanjang' : 'Potongan melintang'} · ${floors.length} lantai`,
+    subtitle: `${longitudinal ? 'Potongan memanjang' : 'Potongan melintang'} · ${floors.length} lantai · ${roofInfo.label}`,
     scale: `1 : ${scale}`,
   });
-  drawAreaHeading(ctx, title, `${project?.name || ''} · ${longitudinal ? `bentang ${fmt(width)} m` : `bentang ${fmt(depth)} m`}`);
+  drawAreaHeading(ctx, title, `${project?.name || ''} · ${longitudinal ? `bentang ${fmt(width)} m` : `bentang ${fmt(depth)} m`} · ${roofInfo.label.toLowerCase()}`);
 
   // Bidang dalam (ruang) & gambar latar tipis
   ctx.rect(ox, topY, drawW, drawH, { fill: 0.998, stroke: 0, width: 0.4 });
@@ -1375,55 +1441,93 @@ function drawSection(ctx, frame, model, floors, axis) {
     }
   }
 
-  // Atap: profil konsisten dengan rencana atap & tampak.
+  // Atap: bentuk mengikuti tipe bangunan (gable / flat / arch) dan konsisten
+  // dengan tampak serta rencana atap.
   const eave = 0.5 * pt;
-  let roofPoly;
-  if (profile.kind === 'trapezoid') {
-    const r1x = ox + profile.ridgeStart * pt;
-    const r2x = ox + profile.ridgeEnd * pt;
-    roofPoly = [[ox - eave, topY], [r1x, topY - roofPx], [r2x, topY - roofPx], [ox + drawW + eave, topY]];
+  const roofTop = topY - roofPx;
+  const rx = ox - eave;
+  const rw = drawW + eave * 2;
+  if (roofInfo.type === 'flat') {
+    const slabT = Math.max(4, 0.3 * pt);
+    const parapetT = Math.max(4, 0.22 * pt);
+    drawConcreteHatch(ctx, rx, topY - slabT, rw, slabT, { spacing: 4 });
+    ctx.rect(rx, roofTop, parapetT, Math.max(2, roofPx - slabT), { fill: 0.82, stroke: 0.1, width: 0.5 });
+    ctx.rect(rx + rw - parapetT, roofTop, parapetT, Math.max(2, roofPx - slabT), { fill: 0.82, stroke: 0.1, width: 0.5 });
+    ctx.line(rx - 2, roofTop, rx + parapetT + 2, roofTop, { width: 1.0 });
+    ctx.line(rx + rw - parapetT - 2, roofTop, rx + rw + 2, roofTop, { width: 1.0 });
+    ctx.text('ATAP COR DATAR + PARAPET', ox + drawW / 2, roofTop - 4, { size: 4.8, align: 'center', gray: 0.35 });
+  } else if (roofInfo.type === 'arch') {
+    const shellT = Math.max(3.5, 0.2 * pt);
+    if (profile.kind === 'arch') {
+      const outer = archPolygon(rx, rx + rw, topY, roofPx);
+      ctx.polygon(outer, { fill: 0.88, stroke: 0.08, width: 0.9 });
+      const inner = archPolygon(rx + shellT, rx + rw - shellT, topY, Math.max(1, roofPx - shellT));
+      ctx.polygon(inner, { fill: 1, stroke: 0.25, width: 0.5 });
+      for (let k = 1; k <= 2; k += 1) {
+        const pts = [];
+        const cx = rx + rw / 2;
+        const halfR = rw / 2;
+        for (let i = 0; i <= 20; i += 1) {
+          const angle = Math.PI - (i / 20) * Math.PI;
+          pts.push([cx + halfR * Math.cos(angle), topY - roofPx * (k / 3) * Math.sin(angle)]);
+        }
+        ctx.polyline(pts, { width: 0.25, gray: 0.55, dash: [4, 2] });
+      }
+      ctx.text('ATAP LENGKUNG', ox + drawW / 2, roofTop - 4, { size: 4.8, align: 'center', gray: 0.35 });
+    } else {
+      // Potongan sejajar ridge: shell vault tampak sebagai pelat tipis di puncak.
+      drawConcreteHatch(ctx, rx, roofTop, rw, shellT, { spacing: 4 });
+      ctx.line(rx - 2, roofTop, rx + rw + 2, roofTop, { width: 0.9 });
+      ctx.text('APEX ATAP LENGKUNG', ox + drawW / 2, roofTop - 4, { size: 4.8, align: 'center', gray: 0.35 });
+    }
   } else {
-    const apexX = ox + ((profile.ridgeStart + profile.ridgeEnd) / 2) * pt;
-    roofPoly = [[ox - eave, topY], [apexX, topY - roofPx], [ox + drawW + eave, topY]];
+    let roofPoly;
+    if (profile.kind === 'trapezoid') {
+      const r1x = ox + profile.ridgeStart * pt;
+      const r2x = ox + profile.ridgeEnd * pt;
+      roofPoly = [[rx, topY], [r1x, roofTop], [r2x, roofTop], [rx + rw, topY]];
+    } else {
+      const apexX = ox + ((profile.ridgeStart + profile.ridgeEnd) / 2) * pt;
+      roofPoly = [[rx, topY], [apexX, roofTop], [rx + rw, topY]];
+    }
+    ctx.polygon(roofPoly, { fill: 0.985, stroke: 0.08, width: 0.9 });
+    // Rangka atap skematik di dalam profil (bukan hasil hitung engineer).
+    const chordY = topY + 1.5;
+    if (profile.kind === 'trapezoid') {
+      const r1x = ox + profile.ridgeStart * pt;
+      const r2x = ox + profile.ridgeEnd * pt;
+      ctx.line(rx + 2, chordY, rx + rw - 2, chordY, { width: 0.7 });
+      const topChordY = roofTop + 2;
+      ctx.line(r1x, topChordY, r2x, topChordY, { width: 0.7 });
+      const trussCount = Math.max(3, Math.round(span / 1.5));
+      for (let index = 0; index <= trussCount; index += 1) {
+        const x = ox + drawW * (index / trussCount);
+        const roofY = roofBaseAt(roofPoly, x);
+        ctx.line(x, chordY, x, Math.min(roofY + 2, topY - 1), { width: 0.25, gray: 0.45 });
+      }
+      for (let index = 0; index < trussCount; index += 1) {
+        const x1 = ox + (drawW * index) / trussCount;
+        const x2 = ox + (drawW * (index + 1)) / trussCount;
+        const y1 = roofBaseAt(roofPoly, x1);
+        const y2 = roofBaseAt(roofPoly, x2);
+        ctx.line(x1, chordY, x2, Math.max(topChordY + 2, Math.min(y2 + 2, topY - 1)), { width: 0.24, gray: 0.5 });
+        ctx.line(x2, chordY, x1, Math.max(topChordY + 2, Math.min(y1 + 2, topY - 1)), { width: 0.24, gray: 0.5 });
+      }
+    } else {
+      const apexX = ox + ((profile.ridgeStart + profile.ridgeEnd) / 2) * pt;
+      ctx.line(rx + 2, chordY, rx + rw - 2, chordY, { width: 0.7 });
+      const trussCount = Math.max(2, Math.round(span / 1.8));
+      for (let index = 0; index <= trussCount; index += 1) {
+        const x = ox + (drawW * index) / trussCount;
+        const roofY = roofBaseAt(roofPoly, x);
+        ctx.line(x, chordY, x, Math.min(roofY + 2, topY - 1), { width: 0.3, gray: 0.45 });
+      }
+      ctx.line(rx + 2, chordY, apexX, roofTop + 2, { width: 0.35, gray: 0.4 });
+      ctx.line(rx + rw - 2, chordY, apexX, roofTop + 2, { width: 0.35, gray: 0.4 });
+    }
+    ctx.polygon(roofPoly, { stroke: 0.08, width: 0.95 });
   }
-  ctx.polygon(roofPoly, { fill: 0.985, stroke: 0.08, width: 0.9 });
-  // Rangka atap skematik di dalam profil (bukan hasil hitung engineer).
-  const chordY = topY + 1.5;
-  if (profile.kind === 'trapezoid') {
-    const r1x = ox + profile.ridgeStart * pt;
-    const r2x = ox + profile.ridgeEnd * pt;
-    ctx.line(ox - eave + 2, chordY, ox + drawW + eave - 2, chordY, { width: 0.7 });
-    const topChordY = topY - roofPx + 2;
-    ctx.line(r1x, topChordY, r2x, topChordY, { width: 0.7 });
-    const trussCount = Math.max(3, Math.round(span / 1.5));
-    for (let index = 0; index <= trussCount; index += 1) {
-      const frac = index / trussCount;
-      const x = ox + drawW * frac;
-      const roofY = roofBaseAt(roofPoly, x);
-      ctx.line(x, chordY, x, Math.min(roofY + 2, topY - 1), { width: 0.25, gray: 0.45 });
-    }
-    for (let index = 0; index < trussCount; index += 1) {
-      const x1 = ox + (drawW * index) / trussCount;
-      const x2 = ox + (drawW * (index + 1)) / trussCount;
-      const y1 = roofBaseAt(roofPoly, x1);
-      const y2 = roofBaseAt(roofPoly, x2);
-      ctx.line(x1, chordY, x2, Math.max(topChordY + 2, Math.min(y2 + 2, topY - 1)), { width: 0.24, gray: 0.5 });
-      ctx.line(x2, chordY, x1, Math.max(topChordY + 2, Math.min(y1 + 2, topY - 1)), { width: 0.24, gray: 0.5 });
-    }
-  } else {
-    const apexX = ox + ((profile.ridgeStart + profile.ridgeEnd) / 2) * pt;
-    ctx.line(ox - eave + 2, chordY, ox + drawW + eave - 2, chordY, { width: 0.7 });
-    const trussCount = Math.max(2, Math.round(span / 1.8));
-    for (let index = 0; index <= trussCount; index += 1) {
-      const x = ox + (drawW * index) / trussCount;
-      const roofY = roofBaseAt(roofPoly, x);
-      ctx.line(x, chordY, x, Math.min(roofY + 2, topY - 1), { width: 0.3, gray: 0.45 });
-    }
-    ctx.line(ox - eave + 2, chordY, apexX, topY - roofPx + 2, { width: 0.35, gray: 0.4 });
-    ctx.line(ox + drawW + eave - 2, chordY, apexX, topY - roofPx + 2, { width: 0.35, gray: 0.4 });
-  }
-  ctx.polygon(roofPoly, { stroke: 0.08, width: 0.95 });
-  ctx.line(ox - eave - 2, topY, ox + drawW + eave + 2, topY, { width: 0.95 });
+  ctx.line(rx - 2, topY, rx + rw + 2, topY, { width: 0.95 });
 
   // Garis tanah
   ctx.line(ox - 40, groundY + slabT + 1.5, ox + drawW + 112, groundY + slabT + 1.5, { width: 1.7 });
@@ -1437,7 +1541,6 @@ function drawSection(ctx, frame, model, floors, axis) {
   }
 
   // Level di kiri & kanan
-  const roofTop = topY - roofPx;
   levels.forEach((level) => {
     const y = groundY - level * pt;
     drawLevelMarker(ctx, ox - wallT / 2 - 2, y, drawLevelSuffix(level), { side: 'left' });
@@ -1487,7 +1590,7 @@ function drawRoofPlan(ctx, frame, model, floors) {
   const ox = bounds.x1 + (maxW - w) / 2;
   const oy = bounds.y1 + (maxH - d) / 2;
 
-  drawSheet(ctx, { ...frame, title, subtitle: `Atap ${roof.type === 'hip' ? 'limas (hip)' : roof.type} · ridge sejajar sumbu ${roof.ridge.axis.toUpperCase()} · ${fmt(width)} × ${fmt(depth)} m`, scale: `1 : ${scale}` });
+  drawSheet(ctx, { ...frame, title, subtitle: `${roof.label || ROOF_LABEL[roof.type] || roof.type} · ${fmt(width)} × ${fmt(depth)} m`, scale: `1 : ${scale}` });
   drawAreaHeading(ctx, title, `${project?.name || ''} · rencana atap dari model yang sama dengan denah, tampak, dan potongan`);
 
   // Dinding di bawah atap (garis putus) & bidang atap dengan overstek.
@@ -1496,56 +1599,86 @@ function drawRoofPlan(ctx, frame, model, floors) {
   const ry = oy - overhang;
   const rw = w + overhang * 2;
   const rd = d + overhang * 2;
+  const roofType = roof.type || 'gable';
+  const roofLabel = roof.label || ROOF_LABEL[roofType] || roofType;
+  const roofH = Number(model.meta.roof_height ?? roof.height_m) || 0;
   ctx.rect(rx, ry, rw, rd, { fill: 0.982, stroke: 0.1, width: 1.1 });
-  // Arsiran penutup atap ringan.
-  for (let yy = ry + 4; yy < ry + rd - 1; yy += 6) {
-    ctx.line(rx + 2, yy, rx + rw - 2, yy, { width: 0.18, gray: 0.72, dash: [5, 2] });
-  }
 
-  const a = roof.ridge.a;
-  const b = roof.ridge.b;
-  const p1 = [ox + a[0] * pt, oy + a[1] * pt];
-  const p2 = [ox + b[0] * pt, oy + b[1] * pt];
-  const corners = [[rx, ry], [rx + rw, ry], [rx + rw, ry + rd], [rx, ry + rd]];
-  // Garis hip: hubungkan ujung ridge ke dua sudut terdekat sesuai arah.
-  if (roof.ridge.axis === 'x') {
-    ctx.line(p1[0], p1[1], corners[0][0], corners[0][1], { width: 0.95 });
-    ctx.line(p1[0], p1[1], corners[3][0], corners[3][1], { width: 0.95 });
-    ctx.line(p2[0], p2[1], corners[1][0], corners[1][1], { width: 0.95 });
-    ctx.line(p2[0], p2[1], corners[2][0], corners[2][1], { width: 0.95 });
-  } else {
-    ctx.line(p1[0], p1[1], corners[0][0], corners[0][1], { width: 0.95 });
-    ctx.line(p1[0], p1[1], corners[1][0], corners[1][1], { width: 0.95 });
-    ctx.line(p2[0], p2[1], corners[3][0], corners[3][1], { width: 0.95 });
-    ctx.line(p2[0], p2[1], corners[2][0], corners[2][1], { width: 0.95 });
-  }
-  ctx.line(p1[0], p1[1], p2[0], p2[1], { width: 1.5 });
-  ctx.line(p1[0], p1[1] - 2.4, p2[0], p2[1] - 2.4, { width: 0.4, gray: 0.35 });
-  // Arah kemiringan turun dari ridge ke tepi.
-  const slopeDir = roof.ridge.axis === 'x' ? 1 : 1;
-  const mid1 = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-  if (roof.ridge.axis === 'x') {
+  if (roofType === 'flat') {
+    // Atap cor datar: pelat atas + parapet keliling.
+    const inset = Math.max(2.8, Math.min(6, 0.22 * pt));
+    ctx.rect(rx + inset, ry + inset, rw - inset * 2, rd - inset * 2, { stroke: 0.05, width: 1.15 });
+    ctx.rect(rx + inset + 2, ry + inset + 2, rw - inset * 2 - 4, rd - inset * 2 - 4, { stroke: 0.35, width: 0.35 });
+    for (let xx = rx + 8; xx < rx + rw - 4; xx += 12) {
+      ctx.line(xx, ry + inset + 3, xx, ry + rd - inset - 3, { width: 0.15, gray: 0.78 });
+    }
+    for (let yy = ry + 8; yy < ry + rd - 4; yy += 12) {
+      ctx.line(rx + inset + 3, yy, rx + rw - inset - 3, yy, { width: 0.15, gray: 0.78 });
+    }
+    // Arah kemiringan tipis ke drainase (skematik).
+    [0.25, 0.5, 0.75].forEach((frac) => {
+      const px = rx + inset + (rw - inset * 2) * frac;
+      ctx.line(px, oy + d / 2, px, ry + rd - inset - 4, { width: 0.3, gray: 0.35 });
+      ctx.polygon([[px, ry + rd - inset - 1], [px - 2.4, ry + rd - inset - 6], [px + 2.4, ry + rd - inset - 6]], { fill: 0.3, stroke: 0, width: 0.2 });
+      ctx.line(px, oy + d / 2, px, ry + inset + 4, { width: 0.3, gray: 0.35 });
+      ctx.polygon([[px, ry + inset + 1], [px - 2.4, ry + inset + 6], [px + 2.4, ry + inset + 6]], { fill: 0.3, stroke: 0, width: 0.2 });
+    });
+    ctx.text(`ATAP COR DATAR + PARAPET · TINGGI PARAPET ${fmt(roofH, 2)} m (SKEMATIK)`, ox + w / 2, oy + d / 2, { size: 5.4, font: 'bold', align: 'center', gray: 0.3 });
+  } else if (roofType === 'arch') {
+    // Atap lengkung (hall): apex sejajar sumbu X, bidang melengkung ke depan/belakang.
+    const cy = oy + d / 2;
+    for (let k = 1; k <= 3; k += 1) {
+      const yy = ry + (rd * k) / 4;
+      ctx.line(rx + 2, yy, rx + rw - 2, yy, { width: 0.18, gray: 0.62, dash: [5, 2] });
+    }
+    ctx.line(rx, cy, rx + rw, cy, { width: 1.5 });
+    ctx.line(rx, cy - 2.4, rx + rw, cy - 2.4, { width: 0.4, gray: 0.35 });
     [0.25, 0.75].forEach((frac) => {
-      const x = p1[0] + (p2[0] - p1[0]) * frac;
-      ctx.line(x, p1[1], x, ry + rd - 8, { width: 0.32, gray: 0.35 });
+      const x = rx + rw * frac;
+      ctx.line(x, cy, x, ry + rd - 8, { width: 0.32, gray: 0.35 });
       ctx.polygon([[x, ry + rd - 3], [x - 3, ry + rd - 9], [x + 3, ry + rd - 9]], { fill: 0.3, stroke: 0, width: 0.2 });
-      ctx.line(x, p1[1], x, ry + 8, { width: 0.32, gray: 0.35 });
+      ctx.line(x, cy, x, ry + 8, { width: 0.32, gray: 0.35 });
       ctx.polygon([[x, ry + 3], [x - 3, ry + 9], [x + 3, ry + 9]], { fill: 0.3, stroke: 0, width: 0.2 });
     });
+    ctx.text(`ATAP LENGKUNG (HALL) · APEX SEJAJAR SUMBU X · TINGGI ${fmt(roofH, 2)} m (SKEMATIK)`, ox + w / 2, oy + d / 2 + 15, { size: 5.4, font: 'bold', align: 'center', gray: 0.3 });
   } else {
-    [0.25, 0.75].forEach((frac) => {
-      const y = p1[1] + (p2[1] - p1[1]) * frac;
-      ctx.line(p1[0], y, rx + 8, y, { width: 0.32, gray: 0.35 });
-      ctx.polygon([[rx + 3, y], [rx + 9, y - 3], [rx + 9, y + 3]], { fill: 0.3, stroke: 0, width: 0.2 });
-      ctx.line(p1[0], y, rx + rw - 8, y, { width: 0.32, gray: 0.35 });
-      ctx.polygon([[rx + rw - 3, y], [rx + rw - 9, y - 3], [rx + rw - 9, y + 3]], { fill: 0.3, stroke: 0, width: 0.2 });
-    });
+    // Atap miring pelana: ridge penuh sepanjang bangunan, dua bidang miring.
+    for (let yy = ry + 4; yy < ry + rd - 1; yy += 6) {
+      ctx.line(rx + 2, yy, rx + rw - 2, yy, { width: 0.18, gray: 0.72, dash: [5, 2] });
+    }
+    const ridge = roof.ridge || { axis: 'x', a: [0, depth / 2], b: [width, depth / 2] };
+    const alongX = ridge.axis !== 'y';
+    if (alongX) {
+      const cy = oy + depth / 2;
+      ctx.line(rx, cy, rx + rw, cy, { width: 1.5 });
+      ctx.line(rx, cy - 2.4, rx + rw, cy - 2.4, { width: 0.4, gray: 0.35 });
+      // Garis gable di kedua ujung (bidang segitiga tegak).
+      ctx.line(ox, ry, ox, ry + rd, { width: 0.45, gray: 0.3 });
+      ctx.line(ox + w, ry, ox + w, ry + rd, { width: 0.45, gray: 0.3 });
+      [0.25, 0.75].forEach((frac) => {
+        const x = rx + rw * frac;
+        ctx.line(x, cy, x, ry + rd - 8, { width: 0.32, gray: 0.35 });
+        ctx.polygon([[x, ry + rd - 3], [x - 3, ry + rd - 9], [x + 3, ry + rd - 9]], { fill: 0.3, stroke: 0, width: 0.2 });
+        ctx.line(x, cy, x, ry + 8, { width: 0.32, gray: 0.35 });
+        ctx.polygon([[x, ry + 3], [x - 3, ry + 9], [x + 3, ry + 9]], { fill: 0.3, stroke: 0, width: 0.2 });
+      });
+      ctx.text(`ATAP MIRING PELANA · RIDGE X · TINGGI ${fmt(roofH, 2)} m (SKEMATIK)`, ox + w / 2, cy + 15, { size: 5.4, font: 'bold', align: 'center', gray: 0.3 });
+    } else {
+      const cx = ox + width / 2;
+      ctx.line(cx, ry, cx, ry + rd, { width: 1.5 });
+      ctx.line(cx - 2.4, ry, cx - 2.4, ry + rd, { width: 0.4, gray: 0.35 });
+      [0.25, 0.75].forEach((frac) => {
+        const y = ry + rd * frac;
+        ctx.line(cx, y, rx + 8, y, { width: 0.32, gray: 0.35 });
+        ctx.polygon([[rx + 3, y], [rx + 9, y - 3], [rx + 9, y + 3]], { fill: 0.3, stroke: 0, width: 0.2 });
+        ctx.line(cx, y, rx + rw - 8, y, { width: 0.32, gray: 0.35 });
+        ctx.polygon([[rx + rw - 3, y], [rx + rw - 9, y - 3], [rx + rw - 9, y + 3]], { fill: 0.3, stroke: 0, width: 0.2 });
+      });
+      ctx.text(`ATAP MIRING PELANA · RIDGE Y · TINGGI ${fmt(roofH, 2)} m (SKEMATIK)`, ox + w / 2, oy + d / 2 + 15, { size: 5.4, font: 'bold', align: 'center', gray: 0.3 });
+    }
   }
-  void slopeDir;
-  void mid1;
   ctx.rect(rx, ry, rw, rd, { stroke: 0.08, width: 1.15 });
   ctx.rect(rx + 3.5, ry + 3.5, rw - 7, rd - 7, { stroke: 0.3, width: 0.4 });
-  ctx.text(`RIDGE ${roof.ridge.axis.toUpperCase()} · TINGGI ATAP ${fmt(roof.height_m, 2)} m (SKEMATIK)`, ox + w / 2, oy + d / 2 + (roof.ridge.axis === 'x' ? 15 : 15), { size: 5.4, font: 'bold', align: 'center', gray: 0.3 });
 
   // Grid dari model yang sama.
   const grid = architecture.grid;
@@ -2285,47 +2418,102 @@ function drawRoofFramePlan(ctx, frame, model) {
   const ox = bounds.x1 + (bounds.x2 - bounds.x1 - planW) / 2;
   const oy = bounds.y1 + (bounds.y2 - bounds.y1 - planD) / 2;
 
-  drawSheet(ctx, { ...frame, title, subtitle: 'Rangka atap skematik · jarak, profil & sambungan kuda-kuda belum dihitung', scale: `1 : ${scale}` });
-  drawAreaHeading(ctx, title, `${project?.name || ''} · tipe atap ${roof.type} · ridge ${roof.ridge.axis.toUpperCase()} · bentang pendek ${fmt(Math.min(width, depth), 2)} m`);
+  const roofType = roof.type || 'gable';
+  const roofLabel = roof.label || ROOF_LABEL[roofType] || roofType;
+  const frameSubtitle = roofType === 'flat'
+    ? 'Rangka atap datar (balok & pelat) skematik · tulangan & tebal pelat belum dihitung'
+    : roofType === 'arch'
+      ? 'Rangka atap lengkung (rib & purlin) skematik · profil & sambungan belum dihitung'
+      : 'Rangka atap pelana (kuda-kuda & gording) skematik · jarak, profil & sambungan belum dihitung';
+  drawSheet(ctx, { ...frame, title, subtitle: frameSubtitle, scale: `1 : ${scale}` });
+  drawAreaHeading(ctx, title, `${project?.name || ''} · ${roofLabel} · bentang pendek ${fmt(Math.min(width, depth), 2)} m`);
 
   ctx.rect(ox, oy, planW, planD, { fill: 0.997, stroke: 0.15, width: 0.55 });
   drawStructuralGrid(ctx, model, ox, oy, pt, width, depth, 'roof-frame');
-  const a = roof.ridge.a;
-  const b = roof.ridge.b;
-  ctx.line(ox + a[0] * pt, oy + a[1] * pt, ox + b[0] * pt, oy + b[1] * pt, { width: 1.3 });
-  // Kuda-kuda skematik tegak lurus ridge, jarak seragam skematik.
-  const alongX = roof.ridge.axis === 'x';
-  const spanLen = alongX ? width : depth;
-  const trussCount = Math.max(2, Math.round(spanLen / 3));
-  for (let i = 0; i <= trussCount; i += 1) {
-    const coord = (spanLen * i) / trussCount;
+
+  if (roofType === 'flat') {
+    // Balok rangka atap datar dua arah (skematik).
+    const nx = Math.max(2, Math.round(width / 3));
+    const ny = Math.max(2, Math.round(depth / 3));
+    for (let i = 1; i < nx; i += 1) {
+      const x = ox + (planW * i) / nx;
+      ctx.line(x, oy + 2, x, oy + planD - 2, { width: 0.75, gray: 0.25 });
+    }
+    for (let j = 1; j < ny; j += 1) {
+      const y = oy + (planD * j) / ny;
+      ctx.line(ox + 2, y, ox + planW - 2, y, { width: 0.75, gray: 0.25 });
+    }
+    ctx.line(ox, oy, ox + planW, oy, { width: 1.2 });
+    ctx.line(ox, oy + planD, ox + planW, oy + planD, { width: 1.2 });
+    ctx.line(ox, oy, ox, oy + planD, { width: 1.2 });
+    ctx.line(ox + planW, oy, ox + planW, oy + planD, { width: 1.2 });
+    ctx.text('BALOK & PELAT ATAP DATAR (SKEMATIK)', ox + planW / 2, oy + planD / 2, { size: 5.2, font: 'bold', align: 'center', gray: 0.3 });
+  } else if (roofType === 'arch') {
+    // Rib lengkung melintang bentang + purlin memanjang (skematik).
+    const a = roof.ridge.a;
+    const b = roof.ridge.b;
+    const alongX = roof.ridge.axis !== 'y';
+    ctx.line(ox + a[0] * pt, oy + a[1] * pt, ox + b[0] * pt, oy + b[1] * pt, { width: 1.3 });
     if (alongX) {
-      const x = ox + coord * pt;
-      ctx.line(x, oy, x, oy + planD, { width: 0.55, gray: 0.35, dash: [5, 2] });
-      // Bracing diagonal tipikal (skematik).
-      if (i > 0) {
-        const px = ox + ((spanLen * (i - 1)) / trussCount) * pt;
-        ctx.line(px, oy + planD, x, oy, { width: 0.28, gray: 0.55, dash: [3, 2] });
+      const ribCount = Math.max(2, Math.round(width / 3));
+      for (let i = 0; i <= ribCount; i += 1) {
+        const x = ox + (planW * i) / ribCount;
+        ctx.line(x, oy, x, oy + planD, { width: 0.8, gray: 0.2 });
+      }
+      for (let j = 1; j < 4; j += 1) {
+        const y = oy + (planD * j) / 4;
+        ctx.line(ox, y, ox + planW, y, { width: 0.35, gray: 0.45 });
       }
     } else {
-      const y = oy + coord * pt;
-      ctx.line(ox, y, ox + planW, y, { width: 0.55, gray: 0.35, dash: [5, 2] });
-      if (i > 0) {
-        const py = oy + ((spanLen * (i - 1)) / trussCount) * pt;
-        ctx.line(ox + planW, py, ox, y, { width: 0.28, gray: 0.55, dash: [3, 2] });
+      const ribCount = Math.max(2, Math.round(depth / 3));
+      for (let j = 0; j <= ribCount; j += 1) {
+        const y = oy + (planD * j) / ribCount;
+        ctx.line(ox, y, ox + planW, y, { width: 0.8, gray: 0.2 });
+      }
+      for (let i = 1; i < 4; i += 1) {
+        const x = ox + (planW * i) / 4;
+        ctx.line(x, oy, x, oy + planD, { width: 0.35, gray: 0.45 });
       }
     }
-  }
-  // Gording skematik sejajar ridge.
-  if (alongX) {
-    for (let j = 1; j < 4; j += 1) {
-      const y = oy + (planD * j) / 4;
-      ctx.line(ox, y, ox + planW, y, { width: 0.35, gray: 0.45 });
-    }
+    ctx.text('RIB LENGKUNG + PURLIN (SKEMATIK)', ox + planW / 2, oy + planD / 2 - 8, { size: 5.2, font: 'bold', align: 'center', gray: 0.3 });
   } else {
-    for (let j = 1; j < 4; j += 1) {
-      const x = ox + (planW * j) / 4;
-      ctx.line(x, oy, x, oy + planD, { width: 0.35, gray: 0.45 });
+    const a = roof.ridge.a;
+    const b = roof.ridge.b;
+    ctx.line(ox + a[0] * pt, oy + a[1] * pt, ox + b[0] * pt, oy + b[1] * pt, { width: 1.3 });
+    // Kuda-kuda skematik tegak lurus ridge, jarak seragam skematik.
+    const alongX = roof.ridge.axis === 'x';
+    const spanLen = alongX ? width : depth;
+    const trussCount = Math.max(2, Math.round(spanLen / 3));
+    for (let i = 0; i <= trussCount; i += 1) {
+      const coord = (spanLen * i) / trussCount;
+      if (alongX) {
+        const x = ox + coord * pt;
+        ctx.line(x, oy, x, oy + planD, { width: 0.55, gray: 0.35, dash: [5, 2] });
+        // Bracing diagonal tipikal (skematik).
+        if (i > 0) {
+          const px = ox + ((spanLen * (i - 1)) / trussCount) * pt;
+          ctx.line(px, oy + planD, x, oy, { width: 0.28, gray: 0.55, dash: [3, 2] });
+        }
+      } else {
+        const y = oy + coord * pt;
+        ctx.line(ox, y, ox + planW, y, { width: 0.55, gray: 0.35, dash: [5, 2] });
+        if (i > 0) {
+          const py = oy + ((spanLen * (i - 1)) / trussCount) * pt;
+          ctx.line(ox + planW, py, ox, y, { width: 0.28, gray: 0.55, dash: [3, 2] });
+        }
+      }
+    }
+    // Gording skematik sejajar ridge.
+    if (alongX) {
+      for (let j = 1; j < 4; j += 1) {
+        const y = oy + (planD * j) / 4;
+        ctx.line(ox, y, ox + planW, y, { width: 0.35, gray: 0.45 });
+      }
+    } else {
+      for (let j = 1; j < 4; j += 1) {
+        const x = ox + (planW * j) / 4;
+        ctx.line(x, oy, x, oy + planD, { width: 0.35, gray: 0.45 });
+      }
     }
   }
   // Balok level atap (LR) dari Engineering Record bila tersedia.

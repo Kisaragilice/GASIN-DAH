@@ -1203,6 +1203,25 @@ tidak memanggil LLM asli.
   frontend `npm run check` lulus; backend test 255/255. Dokumentasi
   `docs/TAHAP4.md`, `frontend/README.md`, `frontend/e2e/README.md` diperbarui.
 
+- **Iterasi 31 Des 2026 (lanjutan) — gambar kerja mengikuti 3D Pameran per tipe
+  bangunan**: modul deterministik `backend/src/construction/building-type.js`
+  memetakan `building_type` bebas ke tiga gaya yang sama dengan
+  `classifyBuildingShowcase()` frontend: rumah (termasuk kosong/tak dikenal) →
+  `gable` (atap miring pelana), gedung/hotel/sekolah/rumah sakit/ruko/kantor/
+  dll. (dicek sebelum rumah) → `flat` (atap cor datar + parapet), bangunan
+  lain (masjid/kafe/dsb.) → `arch` (atap lengkung hall). `architecture.roof`
+  menyimpan `showcase`, `type`, `label`, `note`, `height_m`, `overhang_m`,
+  `ridge`; `roofProfile()` mengembalikan `flat`/`arch`/`arch-parallel` selain
+  `triangle`/`trapezoid`. `drawings.js` menggambar tampak depan/belakang/kiri/
+  kanan, potongan A-A/B-B, rencana atap, dan rencana rangka atap sesuai gaya
+  (pelana: bidang miring + ridge penuh + kuda-kuda; datar: pelat + parapet +
+  balok & pelat; lengkung: vault setengah elips + rib & purlin), label lembar
+  ikut gaya. `building_type` tetap teks bebas; RAB tidak disentuh. Test backend
+  **256/256** (test baru tiga gaya + "rumah sakit" bukan rumah); frontend
+  `npm run check` lulus; PDF nyata ketiga gaya dihasilkan dan diperiksa
+  teksnya. Dokumentasi `docs/DETERMINISTIC_TOOLS.md`, `docs/TAHAP4.md`,
+  `docs/API_REFERENCE.md`, dan AGENTS.md diperbarui.
+
 ## Prioritas Pengembangan Berikutnya
 
 Urutan yang disarankan:

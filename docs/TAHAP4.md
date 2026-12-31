@@ -118,7 +118,10 @@ memprioritaskan ruang tamu/kerja di sisi depan (pintu masuk) sementara
 dapur/kamar mandi di sisi belakang; denah kustom yang sudah tersimpan tidak
 diubah. Gambar kerja PDF memakai model tersebut sehingga bukaan fasad, elevasi,
 bentuk atap, grid struktur, dan lembar validasi konsisten; status dokumen
-selalu skematik dan tidak mengklaim DED tervalidasi.
+selalu skematik dan tidak mengklaim DED tervalidasi. Bentuk atap pada tampak,
+potongan, rencana atap, dan rencana rangka atap mengikuti gaya 3D Pameran:
+rumah → pelana (gable), gedung → cor datar + parapet (flat), bangunan lain →
+lengkung (arch); klasifikasi deterministik ada di `building-type.js`.
 
 ## 5. Denah 2D interaktif
 
@@ -185,7 +188,9 @@ selalu skematik dan tidak mengklaim DED tervalidasi.
 Tombol **3D Pameran** (`#fp-showcase-3d`) di tab Denah membuka
 `frontend/src/components/building-showcase.ts` — pratinjau luaran bangunan
 seperti scene 3D landing page, **bukan** denah interior, hanya untuk pameran
-dan tidak memengaruhi RAB, gambar kerja, maupun analisis.
+dan tidak memengaruhi RAB maupun analisis. Bentuk atap dan tampak gambar kerja
+PDF mengikuti tiga gaya yang sama (`building-type.js`) agar konsisten dengan
+pratinjau 3D ini.
 
 - **Jumlah lantai** mengikuti denah proyek (`floors.length`), lebar/kedalaman
   maksimum diambil dari denah, tinggi lantai dari `ceiling_height_m`.
