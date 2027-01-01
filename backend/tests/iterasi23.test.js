@@ -52,6 +52,10 @@ function inferencePayload() {
       auto_unload: !inferenceState.keep_loaded,
       idle_unload_seconds: 300,
       updated_at: null,
+      sleeping: inferenceState.is_sleeping,
+      idle_since_s: inferenceState.is_sleeping ? 300 : 42,
+      idle_remaining_s: inferenceState.is_sleeping ? 0 : 258,
+      last_activity_at: new Date(Date.now() - 42000).toISOString(),
     },
   };
 }
@@ -240,6 +244,10 @@ test('admin overview: metrik GPU/CPU/RAM nyata dari inference & kebijakan idle',
   assert.equal(ai.idle_policy.available, true);
   assert.equal(ai.idle_policy.keep_loaded, false);
   assert.equal(ai.idle_policy.idle_unload_seconds, 300);
+  assert.equal(ai.idle_policy.sleeping, false);
+  assert.equal(typeof ai.idle_policy.idle_since_s, 'number');
+  assert.equal(typeof ai.idle_policy.idle_remaining_s, 'number');
+  assert.ok(ai.idle_policy.last_activity_at);
 });
 
 test('admin idle-policy: toggle tahan model di VRAM via API + validasi + hak akses', async () => {

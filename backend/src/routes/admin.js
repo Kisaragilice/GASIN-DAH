@@ -183,6 +183,10 @@ router.get('/overview', wrap(async (req, res) => {
       idle_unload_seconds: inferenceHealth.idle_policy.idle_unload_seconds ?? null,
       auto_unload: inferenceHealth.idle_policy.auto_unload ?? !inferenceHealth.idle_policy.keep_loaded,
       updated_at: inferenceHealth.idle_policy.updated_at ?? null,
+      sleeping: inferenceHealth.idle_policy.sleeping ?? inferenceHealth.sleeping ?? false,
+      idle_since_s: inferenceHealth.idle_policy.idle_since_s ?? null,
+      idle_remaining_s: inferenceHealth.idle_policy.idle_remaining_s ?? null,
+      last_activity_at: inferenceHealth.idle_policy.last_activity_at ?? null,
     }
     : {
       available: false,
@@ -190,6 +194,10 @@ router.get('/overview', wrap(async (req, res) => {
       idle_unload_seconds: null,
       auto_unload: true,
       updated_at: null,
+      sleeping: false,
+      idle_since_s: null,
+      idle_remaining_s: null,
+      last_activity_at: null,
     };
   const usersForPresence = db.prepare('SELECT id, name, email, role FROM users ORDER BY id ASC').all();
 

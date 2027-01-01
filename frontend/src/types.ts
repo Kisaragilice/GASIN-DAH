@@ -741,6 +741,10 @@ export interface AdminIdlePolicy {
   auto_unload: boolean;
   idle_unload_seconds: number | null;
   updated_at: string | null;
+  sleeping?: boolean;
+  idle_since_s?: number;
+  idle_remaining_s?: number | null;
+  last_activity_at?: string | null;
 }
 
 export interface AdminOverview {

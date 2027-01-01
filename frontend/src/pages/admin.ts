@@ -105,6 +105,17 @@ function renderOverview(
     available: false, keep_loaded: false, auto_unload: true, idle_unload_seconds: null, updated_at: null,
   };
   const idleMax = idlePolicy.idle_unload_seconds ?? 300;
+  const idleRemainingS = idlePolicy.sleeping
+    ? 0
+    : (typeof idlePolicy.idle_remaining_s === 'number' ? idlePolicy.idle_remaining_s : idleMax);
+  const idleCountdownMarkup = !idlePolicy.keep_loaded && idlePolicy.available
+    ? (idlePolicy.sleeping
+      ? '<span class="idle-countdown is-sleeping"><strong>Model sudah tidur</strong><small>VRAM tidak lagi menahan model</small></span>'
+      : `<span class="idle-countdown" data-idle-countdown="${idleRemainingS}" data-idle-max="${idleMax}">
+          <strong>Unload dalam <span data-idle-countdown-value>${duration(Math.max(0, idleRemainingS))}</span></strong>
+          <small>tanpa permintaan inference</small>
+        </span>`)
+    : '';
   const modelStatus = inference.reachable
     ? (inference.status === 'idle' || inference.sleeping
       ? { label: 'Tidur (VRAM dilepas)', tone: 'warning' }
@@ -334,6 +345,7 @@ function renderOverview(
               <small>${escapeHtml(idleDescription)}</small>
             </span>
           </label>
+          ${idleCountdownMarkup}
           <p class="muted small idle-policy-note">
             ${idlePolicy.available
     ? `${idlePolicy.keep_loaded
@@ -516,6 +528,26 @@ export async function renderAdmin(container: HTMLElement, _route: RouteInfo, use
       hasRendered = true;
       body.querySelectorAll<HTMLButtonElement>('[data-admin-refresh]').forEach((button) => {
         button.addEventListener('click', () => { void load({ manual: true }); });
+      });
+
+      // Countdown unload lokal: berkurang setiap detik, sinkron ulang dari
+      // `idle_remaining_s` setiap polling 5 detik. Tidak ditampilkan saat
+      // admin memilih “Tahan model AI di VRAM”.
+      body.querySelectorAll<HTMLElement>('[data-idle-countdown]').forEach((node) => {
+        let remaining = Number(node.dataset.idleCountdown);
+        if (!Number.isFinite(remaining) || remaining < 0) remaining = 0;
+        const value = qs<HTMLElement>('[data-idle-countdown-value]', node);
+        const interval = window.setInterval(() => {
+          if (disposed) {
+            window.clearInterval(interval);
+            return;
+          }
+          remaining = Math.max(0, remaining - 1);
+          if (value) value.textContent = duration(remaining);
+          if (remaining === 0) {
+            window.clearInterval(interval);
+          }
+        }, 1000);
       });
       const toggle = qs<HTMLInputElement>('#idle-keep-toggle', body);
       toggle?.addEventListener('change', () => {

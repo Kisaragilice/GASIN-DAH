@@ -654,6 +654,15 @@ Endpoint tambahan di port 5000:
 | POST | `/admin/idle-policy` | `{ keep_loaded: boolean }`; disimpan di `/status/idle-policy.json` (volume `gasin-dah-inference-status`). Saat `true`, thread keep-alive mengirim `POST /completion` `n_predict:1` sebelum batas idle agar model tidak pernah tidur. Jika model sudah tidur saat sakelar dinyalakan, keep-alive tidak memaksa muat ulang; model ditahan setelah aktif kembali. |
 | POST | `/admin/unload` | Selalu `409` dengan alasan: llama.cpp hanya melepas model lewat timer idle. |
 
+### Countdown unload otomatis
+
+Pada kebijakan `keep_loaded: false`, `/health` dan `idle_policy` membawa
+`idle_since_s`, `idle_remaining_s`, `last_activity_at`, serta `sleeping`.
+Countdown menghitung hanya permintaan inference nyata (completion/chat/embedding)
+dan keep-alive; `GET /health`, `/props`, `/slots`, serta endpoint kebijakan
+tidak menambah atau menunda waktu idle. Dashboard menampilkan countdown per
+detik pada mode otomatis, tetapi tidak menampilkannya saat model ditahan.
+
 Backend mengekspos kebijakan ini lewat `PUT /api/admin/inference/idle-policy`
 (khusus admin) dan menampilkannya sebagai sakelar di `/admin`. Catatan:
 file compose standalone lama (`inference/docker-compose.cpu.yml`,

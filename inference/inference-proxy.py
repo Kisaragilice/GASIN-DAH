@@ -132,9 +132,17 @@ class IdlePolicy:
 
     def set_keep_loaded(self, value: bool) -> dict:
         with self.lock:
+            was_keep_loaded = self.keep_loaded
             self.keep_loaded = bool(value)
             self.updated_at = iso_now()
             snapshot = self._snapshot_locked()
+        # Saat beralih dari tahan-VRAM ke otomatis, mulai ulang dasar countdown
+        # untuk mencegah unload tergantung timestamp lama atau restart. Jika
+        # model baru saja menerima permintaan, `/props` tetap menjadi kebenaran
+        # utama apakah model sudah benar-benar tidur.
+        if was_keep_loaded and not self.keep_loaded:
+            state.reset_idle_activity()
+
             payload = {"keep_loaded": self.keep_loaded, "updated_at": self.updated_at}
         try:
             directory = os.path.dirname(self.path)
@@ -491,7 +499,12 @@ class RuntimeState:
         self.requests = 0
         self.errors = 0
         self.last_error: str | None = None
+        # Waktu aktivitas proxy untuk countdown idle. Semua request inference
+        # nyata (completion/chat/embedding) dan keep-alive menolak ulang timer;
+        # GET /health, /props, /slots dan endpoint admin tidak dihitung sebagai
+        # permintaan model sehingga tidak dapat menunda unload secara tidak sengaja.
         self.last_activity = time.monotonic()
+        self.last_activity_at = iso_now()
 
     def note_inference(self, path: str, status: int, body: bytes) -> None:
         if not any(marker in path for marker in INFERENCE_MARKERS):
@@ -503,14 +516,38 @@ class RuntimeState:
                 text = body.decode("utf-8", "replace").strip()
                 self.last_error = text[:300] or f"HTTP {status}"
             self.last_activity = time.monotonic()
+            self.last_activity_at = iso_now()
 
     def mark_keepalive_activity(self) -> None:
         with self.lock:
             self.last_activity = time.monotonic()
+            self.last_activity_at = iso_now()
+
+    def reset_idle_activity(self) -> None:
+        with self.lock:
+            self.last_activity = time.monotonic()
+            self.last_activity_at = iso_now()
 
     def seconds_since_activity(self) -> float:
         with self.lock:
             return time.monotonic() - self.last_activity
+
+    def idle_snapshot(self, idle_seconds: int, sleeping: bool) -> dict:
+        with self.lock:
+            since_s = max(0.0, time.monotonic() - self.last_activity)
+            if sleeping:
+                remaining = 0
+            elif idle_seconds > 0:
+                remaining = max(0, int(idle_seconds - since_s))
+            else:
+                remaining = None
+            return {
+                "sleeping": sleeping,
+                "idle_unload_seconds": idle_seconds if idle_seconds > 0 else None,
+                "idle_since_s": int(since_s),
+                "idle_remaining_s": remaining,
+                "last_activity_at": self.last_activity_at,
+            }
 
     def update_model_status(self, status: str) -> dict:
         now = time.monotonic()
@@ -573,6 +610,12 @@ def build_health() -> tuple[int, dict]:
         last_error = state.last_error
 
     idle_snapshot = policy.snapshot()
+    idle_state = state.idle_snapshot(IDLE_SECONDS, status == "idle")
+    idle_snapshot.update({
+        "idle_since_s": idle_state["idle_since_s"],
+        "idle_remaining_s": idle_state["idle_remaining_s"],
+        "last_activity_at": idle_state["last_activity_at"],
+    })
     body = {
         "status": status,
         "model": props.get("model_alias") or MODEL_ALIAS_ENV or None,
@@ -592,7 +635,7 @@ def build_health() -> tuple[int, dict]:
         "gpu": snapshot.get("gpu"),
         "system": snapshot.get("system"),
         "queue": {"active": active_slots, "waiting": 0, "concurrency": 1},
-        "idle": {"sleeping": status == "idle", "idle_unload_seconds": IDLE_SECONDS if IDLE_SECONDS > 0 else None},
+        "idle": idle_state,
         "idle_policy": idle_snapshot,
         "runtime": None,
     }
