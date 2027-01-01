@@ -188,12 +188,17 @@ test('analisis, approval kontekstual, export Excel lengkap, dan gambar kerja ter
   const exported = await request(`/api/projects/${project.id}/rab/export`);
   assert.equal(exported.status, 200);
   const xlsx = readXlsx(exported.buffer);
-  for (const sheet of ['Ringkasan', 'RAB', 'Rekap Harga Dasar', 'Temuan', 'Validasi & Riwayat', 'Timeline', 'Denah']) {
+  for (const sheet of ['Ringkasan', 'RAB', 'Rekap Harga Dasar', 'Temuan', 'Validasi & Riwayat', 'Timeline', 'Denah', 'Glosarium']) {
     assert.ok(xlsx.sheets.includes(sheet), `sheet ${sheet} harus ada`);
   }
   assert.ok(xlsx.strings.some((s) => s.includes('DENAH 2D')), 'sheet Denah memuat judul denah');
   assert.ok(xlsx.strings.some((s) => s.includes('TIMELINE KONSTRUKSI')), 'sheet Timeline memuat jadwal');
-  assert.ok(xlsx.strings.some((s) => s.includes('Arti Kode')), 'Temuan memakai arti kode');
+  assert.ok(xlsx.strings.some((s) => s.includes('Glosarium singkatan')), 'Ringkasan memuat glosarium');
+  assert.ok(xlsx.strings.some((s) => s.includes('Work Breakdown Structure')), 'glosarium menjelaskan WBS');
+  assert.ok(xlsx.strings.some((s) => s.includes('Mekanikal, Elektrikal, dan Plumbing')), 'glosarium menjelaskan MEP');
+  assert.ok(xlsx.strings.some((s) => s.includes('Temuan RAB & solusi')), 'Temuan memakai arti yang mudah dibaca');
+  assert.ok(xlsx.strings.some((s) => s.includes('Tahun harga belum dicantumkan')), 'temuan QA memakai label manusia');
+  assert.ok(!xlsx.strings.includes('PRICE_YEAR_UNKNOWN'), 'kode temuan mesin tidak tampil mentah');
   const findingRows = xlsx.strings.filter((s) => s.includes('volume ') && s.includes('harga satuan'));
   assert.ok(findingRows.length > 0);
   assert.ok(findingRows.every((s) => !s.trim().startsWith('{')), 'bukti temuan bukan JSON mentah');

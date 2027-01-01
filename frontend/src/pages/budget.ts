@@ -10,9 +10,10 @@ import { animatePage } from '../animations.js';
 import { pickActiveProject, syncProjectUrl } from '../state/active-project.js';
 import { onRouteCleanup } from '../lifecycle.js';
 import { toast } from '../utils.js';
+import { glossaryBlock } from '../glossary.js';
 
 const RAB_LABELS: Record<string, string> = {
-  struktur: 'Struktur', finishing: 'Finishing', atap: 'Atap', mep: 'MEP', kontingensi: 'Kontingensi',
+  struktur: 'Struktur', finishing: 'Finishing', atap: 'Atap', mep: 'MEP*', kontingensi: 'Kontingensi',
 };
 
 interface BudgetSummary {
@@ -179,7 +180,8 @@ function renderBudgetContent(project: Project, summary: BudgetSummary, analysis:
       <tfoot><tr><td colspan="5">Total estimasi</td><td class="num"><strong>${money(total)}</strong></td></tr></tfoot>
     </table></div>` : '<p class="muted">Rincian item tidak tersedia.</p>'}
     ${rab.assumptions?.length ? `<p class="muted small">Asumsi: ${rab.assumptions.map((item) => escapeHtml(item)).join(' · ')}</p>` : ''}
-  </section>`;
+  </section>
+  ${glossaryBlock()}`;
 }
 
 function breakdownBlock(breakdown: Record<string, number | undefined>, total: number): string {

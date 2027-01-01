@@ -225,7 +225,9 @@ test('baris parsial: PRICE_UNAVAILABLE dipisah dari INCOMPLETE_ANALYSIS dan komp
     assert.equal(line.total, null);
   }
   assert.ok(result.warnings.some((warning) => /komponen belum berharga/i.test(warning)));
-  assert.ok(result.warnings.some((warning) => /dihitung parsial/i.test(warning)));
+  assert.ok(result.warnings.some((warning) => /dihitung sebagian/i.test(warning)));
+  assert.ok(result.warnings.every((warning) => !/PRICE_UNAVAILABLE|INCOMPLETE_ANALYSIS|\.issues\b/.test(warning)),
+    'peringatan memakai bahasa manusia, bukan kode internal');
 });
 
 test('Human-in-the-loop: rejection mengubah status RAB/proyek dan tercatat di audit trail', async () => {
@@ -335,7 +337,7 @@ test('Human-in-the-loop: approval penuh memvalidasi RAB, angka tetap, dan export
   const pricedItem = basic.items.find((item) => item.price_available);
   assert.ok(pricedItem && hargaDasar.includes(String(Math.round(pricedItem.harga_satuan))));
   const temuan = zip.readAsText('xl/worksheets/sheet5.xml');
-  assert.ok(temuan.includes('PRICE_YEAR_UNKNOWN') || temuan.includes('PARTIAL_COST_ESTIMATE'));
+  assert.ok(temuan.includes('Tahun harga belum dicantumkan') || temuan.includes('Total masih sebagian'));
   const riwayat = zip.readAsText('xl/worksheets/sheet6.xml');
   assert.ok(riwayat.includes('decided'));
   assert.ok(riwayat.includes('approved'));

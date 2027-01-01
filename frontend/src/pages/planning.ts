@@ -8,6 +8,7 @@ import { bindProjectSwitcher, pageHeader, projectSwitcher } from '../components/
 import { animatePage } from '../animations.js';
 import { pickActiveProject, syncProjectUrl } from '../state/active-project.js';
 import { onRouteCleanup } from '../lifecycle.js';
+import { friendlyIssueLabel } from '../glossary.js';
 
 let requestSeq = 0;
 
@@ -103,7 +104,7 @@ async function renderBody(container: HTMLElement, route: RouteInfo, animate = tr
           <div><h2>Rekomendasi QA</h2><p>${analysis ? `Dari analisis #${analysis.id} · ${shortDate(analysis.completed_at || analysis.created_at)}` : 'Belum ada analisis'}</p></div>
         </div>
         ${recs.length ? `<ul class="bullet-list">${recs.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : '<p class="muted">Belum ada rekomendasi. Jalankan analisis terlebih dahulu.</p>'}
-        ${issues.length ? `<ul class="finding-list">${issues.slice(0, 5).map((issue) => `<li><span class="pill tone-${issue.severity === 'critical' ? 'danger' : 'warning'}">${escapeHtml(issue.code || issue.severity || 'Temuan')}</span> ${escapeHtml(issue.message)}</li>`).join('')}</ul>` : ''}
+        ${issues.length ? `<ul class="finding-list">${issues.slice(0, 5).map((issue) => `<li><span class="pill tone-${issue.severity === 'critical' ? 'danger' : 'warning'}">${escapeHtml(friendlyIssueLabel(issue))}</span> ${escapeHtml(issue.message)}</li>`).join('')}</ul>` : ''}
       </section>
     </div>
 

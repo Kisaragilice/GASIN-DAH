@@ -17,6 +17,7 @@ import {
 import { mountOrchestrator } from '../components/orchestrator.js';
 import { mountFloorPlan } from '../components/floorplan.js';
 import { mountEngineeringPanel } from '../components/engineering.js';
+import { friendlyIssueLabel, glossaryBlock } from '../glossary.js';
 
 type Tab = 'ringkasan' | 'perencanaan' | 'denah' | 'rab' | 'timeline' | 'ai' | 'orkestrasi' | 'dokumen' | 'rekayasa';
 
@@ -43,7 +44,7 @@ const AGENT_LABEL: Record<string, string> = {
 };
 
 const RAB_LABELS: Record<string, string> = {
-  struktur: 'Struktur', finishing: 'Finishing', atap: 'Atap', mep: 'MEP', kontingensi: 'Kontingensi',
+  struktur: 'Struktur', finishing: 'Finishing', atap: 'Atap', mep: 'MEP*', kontingensi: 'Kontingensi',
 };
 
 export async function renderProjectDetail(container: HTMLElement, route: RouteInfo): Promise<void> {
@@ -344,7 +345,7 @@ function rabStatusTone(status: string | undefined): string {
 function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
   const rab = analysis?.rab_estimate;
   if (!rab) {
-    return `<div class="card">${emptyState('Belum ada RAB', 'Jalankan analisis untuk menghitung estimasi biaya material, upah, MEP, dan kontingensi.', `<button class="btn btn-primary" type="button" data-run-analysis>${icon('i-play')} Jalankan analisis</button>`)}</div>`;
+    return `<div class="card">${emptyState('Belum ada RAB', 'Jalankan analisis untuk menghitung estimasi biaya material, upah, MEP*, dan kontingensi.', `<button class="btn btn-primary" type="button" data-run-analysis>${icon('i-play')} Jalankan analisis</button>`)}</div>`;
   }
   const total = Number(rab.total_estimate) || 0;
   const limit = Number(project.budget_limit) || 0;
@@ -360,7 +361,7 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
 
   return `<div class="tab-grid">
     <section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Total RAB</h2><p>Hasil hitung otomatis dari standar satuan bangunan (AHSP) dan harga pada data proyek Anda.</p></div>
+      <div class="panel-head"><div><h2>Total RAB*</h2><p>Hasil hitung otomatis dari standar satuan bangunan (AHSP*) dan harga pada data proyek Anda.</p></div>
         <div class="row-actions">
           <span class="pill tone-${rabStatusTone(rabStatus)}">RAB: ${escapeHtml(RAB_STATUS_LABEL[rabStatus] || rabStatus)}</span>
           <span class="pill tone-${over ? 'danger' : 'success'}">${utilization !== null ? `${formatNumber(utilization, 1)}% dari anggaran` : 'Tanpa batas anggaran'}</span>
@@ -410,7 +411,7 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
       <div class="panel-head"><div><h2>Rincian item</h2><p>${lines.length ? `${lines.length} baris RAB aktual (termasuk yang belum dapat dihitung).` : `${items.length} item material &amp; upah.`}</p></div></div>
       ${lines.length && counts && (counts.partial || counts.unavailable) ? incompleteSummaryBlock(rab) : ''}
       ${lines.length ? `<div class="table-wrap"><table class="data-table">
-        <thead><tr><th>WBS</th><th>Uraian</th><th class="num">Volume</th><th>Satuan</th><th class="num">Harga satuan</th><th class="num">Jumlah</th><th>Status</th><th>Temuan / komponen kurang</th></tr></thead>
+        <thead><tr><th>WBS*</th><th>Uraian</th><th class="num">Volume</th><th>Satuan</th><th class="num">Harga satuan</th><th class="num">Jumlah</th><th>Status</th><th>Temuan / komponen kurang</th></tr></thead>
         <tbody>${lines.map((line) => `<tr>
           <td>${escapeHtml(line.wbs_code || '—')}${line.work_code ? `<br><small class="muted">${escapeHtml(line.work_code)}</small>` : ''}</td>
           <td>${escapeHtml(line.name || '—')}${line.volume_basis ? `<br><small class="muted">Volume: ${escapeHtml(line.volume_basis)}${line.volume_formula ? ` (${escapeHtml(line.volume_formula)})` : ''}</small>` : ''}</td>
@@ -438,6 +439,7 @@ function rabTab(project: ProjectDetail, analysis: Analysis | null): string {
       ${rab.warnings?.length ? `<ul class="bullet-list assumptions">${rab.warnings.slice(0, 8).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
       ${rab.assumptions?.length ? `<ul class="bullet-list assumptions">${rab.assumptions.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
     </section>
+    ${glossaryBlock()}
   </div>`;
 }
 
@@ -451,10 +453,16 @@ const STATUS_LINE_LABEL: Record<string, string> = {
 function issueDetailsHtml(line: RabLine): string {
   const details = line.issue_details?.length
     ? line.issue_details
-    : (line.issues || []).map((code) => ({ code, label: code, description: '', solution: '', severity: '' }));
+    : (line.issues || []).map((code) => ({
+      code,
+      label: friendlyIssueLabel({ code }),
+      description: '',
+      solution: '',
+      severity: '',
+    }));
   if (!details.length) return '';
   return details.map((detail) => `<div class="issue-note">
-      <strong>${escapeHtml(detail.label)}</strong> <code>${escapeHtml(detail.code)}</code>
+      <strong>${escapeHtml(friendlyIssueLabel(detail))}</strong>
       ${detail.description ? `<br><small class="muted">${escapeHtml(detail.description)}</small>` : ''}
       ${detail.solution ? `<br><small class="muted">Solusi: ${escapeHtml(detail.solution)}</small>` : ''}
     </div>`).join('');
@@ -484,8 +492,8 @@ const KIND_LABEL: Record<string, string> = { bahan: 'Bahan', upah: 'Upah', alat:
 function basicPriceBlock(basic: RabEstimate['basic_prices']): string {
   if (!basic || !Array.isArray(basic.items) || !basic.items.length) {
     return `<section class="card panel span-2" data-anim>
-      <div class="panel-head"><div><h2>Rekap harga dasar</h2><p>Harga satuan bahan, upah, dan alat dari komponen AHSP.</p></div></div>
-      <p class="muted">Rekap harga dasar belum tersedia untuk analisis ini. Jalankan ulang analisis agar komponen AHSP ikut dihitung, atau lihat baris yang belum berharga pada tabel rincian.</p>
+      <div class="panel-head"><div><h2>Rekap harga dasar</h2><p>Harga satuan bahan, upah, dan alat dari komponen AHSP*.</p></div></div>
+      <p class="muted">Rekap harga dasar belum tersedia untuk analisis ini. Jalankan ulang analisis agar komponen AHSP* ikut dihitung, atau lihat baris yang belum berharga pada tabel rincian.</p>
     </section>`;
   }
 
@@ -493,7 +501,7 @@ function basicPriceBlock(basic: RabEstimate['basic_prices']): string {
   const shown = basic.items.slice(0, 80);
   return `<section class="card panel span-2" data-anim id="rekap-harga-dasar">
     <div class="panel-head"><div><h2>Rekap harga dasar</h2>
-      <p>${formatNumber(basic.unique_components)} komponen unik dari ${formatNumber(basic.component_count)} pemakaian, dikelompokkan per jenis.</p></div>
+      <p>${formatNumber(basic.unique_components)} komponen unik dari ${formatNumber(basic.component_count)} pemakaian AHSP*, dikelompokkan per jenis.</p></div>
       <span class="pill tone-neutral">${formatNumber(basic.missing_price_count)} tanpa harga</span></div>
     <div class="rab-basic-summary">
       ${kinds.map((kind) => `
@@ -632,7 +640,7 @@ function aiTab(analysis: Analysis | null): string {
       ${qa ? `
         <div class="rab-total"><strong>${qa.quality_score !== undefined ? formatNumber(Number(qa.quality_score) * 100, 0) : '—'}</strong><span class="muted">skor kualitas</span></div>
         ${qa.issues?.length ? `<ul class="finding-list">${qa.issues.map((issue) => `<li>
-          <span class="pill tone-${issue.severity === 'critical' ? 'danger' : issue.severity === 'high' ? 'warning' : 'neutral'}">${escapeHtml(issue.code || issue.severity || 'Temuan')}</span>
+          <span class="pill tone-${issue.severity === 'critical' ? 'danger' : issue.severity === 'high' ? 'warning' : 'neutral'}">${escapeHtml(friendlyIssueLabel(issue))}</span>
           <strong>${escapeHtml(issue.message)}</strong>
           ${issue.risk ? `<p class="muted small">Risiko: ${escapeHtml(issue.risk)}</p>` : ''}
           ${issue.recommendation ? `<p class="small">Rekomendasi: ${escapeHtml(issue.recommendation)}</p>` : ''}

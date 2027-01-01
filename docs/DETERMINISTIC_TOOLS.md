@@ -79,10 +79,17 @@ LLM hanya menjelaskan hasil (POST …/:name/summary)
 
 ## Modul pendukung
 
-- `issue-guide.js` — kamus kode temuan (`label`, `description`, `solution`,
-  `severity`), `formatEvidence()` untuk bukti terbaca di Excel (mis.
+- `issue-guide.js` — kamus kode temuan RAB **dan QA** (`label`, `description`,
+  `solution`, `severity`) agar kode internal seperti `WORK_CODE_NOT_FOUND`,
+  `UNIT_MISMATCH`, `PRICE_UNAVAILABLE`, `PRICE_YEAR_UNKNOWN`, atau
+  `VOLUME_PRICE_SCALE_MISMATCH` tidak tampil mentah di UI/Excel;
+  `formatEvidence()` untuk bukti terbaca di Excel (mis.
   `volume: 12; total: Rp1.000`), dan `summarizeIssueCodes()` untuk ringkasan
-  per kode di UI/export.
+  per temuan di UI/export.
+- `glossary.js` — glosarium singkatan RAB (`RAB`, `WBS`, `AHSP`, `MEP`, `KDB`,
+  `KLB`, `PPN`, `QA`, `BOQ`, `DED`, `SNI`) yang ditulis di bawah sheet
+  Ringkasan, sheet `Glosarium`, catatan gambar kerja, dan tab RAB website;
+  singkatan bertanda `*` merujuk ke daftar ini.
 - `building-model.js` — **model bangunan deterministik**: satu sumber geometri
   untuk denah, tampak, potongan, atap, rencana struktur, dan validasi. Modul
   menormalkan `project_floors` (denah tersimpan/kustomisasi pengguna tidak
@@ -396,7 +403,7 @@ AHSP proyek konsisten; jadi ini cacat lokal, bukan data yang rusak total.
 - Export `GET /api/projects/:id/rab/export` dan
   `GET /api/analyses/:id/rab/export` menghasilkan `.xlsx` asli (ZIP
   SpreadsheetML tanpa dependensi besar) dari `analysis_results` aktual dengan
-  sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, dan Validasi &
+  sheet Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan, Glosarium, dan Validasi &
   Riwayat. Angka tidak dihitung ulang dan tidak diubah.
 - `summarizeBasicPrices(lines)` (dipanggil di `calculateRab`, hasil di
   `extra.basic_prices`) mengagregasi komponen AHSP setiap baris menjadi rekap

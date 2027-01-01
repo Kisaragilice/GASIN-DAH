@@ -331,18 +331,15 @@ test('budget optimization: tanpa skenario tidak mengarang angka', async () => {
 /* 5. Quality Assurance                                                */
 /* ------------------------------------------------------------------ */
 
-test('quality assurance: menemukan kesalahan skala nyata di data sumber', async () => {
+test('quality assurance: tidak ada lagi kesalahan skala setelah parser snapshot diperbaiki', async () => {
   const result = await runQualityAssurance({ input: {}, narrate: false, db });
 
-  // Dua baris data proyek memang salah skala seribu kali (terverifikasi manual).
-  assert.equal(result.result.scale_errors.length, 2);
-  const codes = result.result.scale_errors.map((item) => item.wbs_code).sort();
-  assert.deepEqual(codes, ['1.2.5', '1.3.5']);
-  assert.ok(result.result.scale_errors.every((item) => item.factor >= 100));
-
-  const critical = result.result.findings.filter((finding) => finding.severity === SEVERITY.CRITICAL);
-  assert.ok(critical.length >= 2);
-  assert.ok(critical.every((finding) => finding.evidence !== null), 'temuan wajib punya bukti');
+  // Baris 1.2.5 & 1.3.5 kini tersimpan sebagai 2,468 m3 (bukan 2.468).
+  assert.equal(result.result.scale_errors.length, 0);
+  assert.ok(!result.result.findings.some((finding) => finding.code === 'VOLUME_PRICE_SCALE_MISMATCH'));
+  assert.ok(result.result.findings.every((finding) => finding.evidence !== null), 'temuan wajib punya bukti');
+  assert.ok(result.result.findings.every((finding) => typeof finding.title === 'string' && finding.title.length > 0),
+    'setiap temuan membawa judul yang mudah dibaca');
 });
 
 test('quality assurance: tidak mengklaim keamanan struktur atau kepatuhan regulasi', async () => {

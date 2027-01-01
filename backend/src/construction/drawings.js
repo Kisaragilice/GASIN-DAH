@@ -14,6 +14,13 @@
  */
 import { createPdf, measureTextWidth } from '../export/pdf.js';
 import { buildBuildingModel, facadeOpenings, roofProfile } from './building-model.js';
+import { GLOSSARY } from './glossary.js';
+
+const DRAWING_GLOSSARY_TERMS = new Set(['RAB', 'KDB', 'MEP', 'DED']);
+const DRAWING_GLOSSARY_NOTE = `Singkatan bertanda *: ${GLOSSARY
+  .filter((item) => DRAWING_GLOSSARY_TERMS.has(item.term))
+  .map((item) => `${item.term} = ${item.meaning.split(' — ')[0]}`)
+  .join('; ')}.`;
 
 const PAGE = { width: 842, height: 595 };
 const FRAME = { x: 20, y: 20, w: 802, h: 555 };
@@ -3722,16 +3729,17 @@ function drawNotesPage(ctx, frame, model) {
 
   const notes = [
     'Gambar kerja dihasilkan otomatis dari data proyek dan denah 2D tersimpan; gambar arsitektur bersifat skematik.',
-    'Gambar kerja hanya memuat gambar teknis (denah, tampak, potongan, atap, catatan). Volume, harga, dan rekapitulasi biaya ada di PDF RAB.',
+    'Gambar kerja hanya memuat gambar teknis (denah, tampak, potongan, atap, catatan). Volume, harga, dan rekapitulasi biaya ada di ekspor RAB* (Excel).',
     'Dinding, bukaan pintu/jendela, dimensi, dan denah ruang mengikuti data tata letak ruang yang tersedia; bukan hasil gambar arsitek detail.',
     structureNote,
-    'Tidak memuat detail tulangan sambungan, kusen detail, sanitasi, listrik, atau MEP yang belum dihitung.',
+    'Tidak memuat detail tulangan sambungan, kusen detail, sanitasi, listrik, atau MEP* yang belum dihitung.',
     'Sebelum dipakai membangun, gambar wajib diperiksa, dilengkapi, dan ditandatangani arsitek/engineer berwenang.',
     meta.note,
     meta.land_area ? `Luas lahan tercatat: ${fmt(meta.land_area, 2)} m².` : 'Luas lahan belum tercatat.',
     meta.footprint
-      ? `Tapak denah yang digambar: ${fmt(meta.footprint.width, 2)} × ${fmt(meta.footprint.depth, 2)} m (lahan × KDB).`
+      ? `Tapak denah yang digambar: ${fmt(meta.footprint.width, 2)} × ${fmt(meta.footprint.depth, 2)} m (lahan × KDB*).`
       : 'Tapak denah belum tersedia.',
+    DRAWING_GLOSSARY_NOTE,
   ];
 
   let y = DRAW.y + 34;

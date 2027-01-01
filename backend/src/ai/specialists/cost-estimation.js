@@ -11,6 +11,7 @@
  */
 import { z } from 'zod';
 import { calculateRab, RAB_ISSUES } from '../../construction/rab.js';
+import { describeIssue } from '../../construction/issue-guide.js';
 import { calculateCost } from '../../construction/cost.js';
 import { deriveTakeoff } from '../../construction/takeoff.js';
 import {
@@ -407,15 +408,15 @@ export async function computeCostEstimation(input = {}, { db } = {}) {
   for (const line of unavailableLines) {
     missing.push(
       `${line.wbs_code || line.name || 'pekerjaan'}: belum dapat dihitung `
-      + `(${line.issues.join(', ') || 'data tidak lengkap'}).`,
+      + `(${line.issues.map((code) => describeIssue(code).label).join('; ') || 'data tidak lengkap'}).`,
     );
   }
   for (const line of partialLines) {
     const missingNames = (line.missing_components || []).map((c) => c.uraian).filter(Boolean);
     warnings.push(
-      `${line.wbs_code || line.name || 'pekerjaan'}: dihitung parsial (${line.status}, `
-      + `${line.issues.join(', ')})`
-      + `${missingNames.length ? `; ${missingNames.length} komponen belum berharga: ${missingNames.slice(0, 5).join(', ')}` : ''}.`,
+      `${line.wbs_code || line.name || 'pekerjaan'}: dihitung sebagian `
+      + `(${line.issues.map((code) => describeIssue(code).label).join('; ')}).`
+      + `${missingNames.length ? ` ${missingNames.length} komponen belum berharga: ${missingNames.slice(0, 5).join(', ')}.` : ''}`,
     );
   }
   const inconsistent = lines.filter((line) => line.issues.includes(RAB_ISSUES.SOURCE_PRICE_INCONSISTENT));

@@ -11,6 +11,7 @@
  * hanya membaca JSONL snapshot seperti dataset PUPR, sehingga runtime/Docker
  * tidak perlu mem-parsing Excel.
  */
+import { parseNumber } from './xlsx.js';
 
 export const PROJECT_DOC_ID = 'proyek_sekolah_bandar_lampung';
 
@@ -51,15 +52,8 @@ function cell(row, column) {
  * terstruktur dan API tidak meneruskan derau floating point.
  */
 function toNumber(value) {
-  if (value === null || value === undefined || value === '') return null;
-  const normalized = String(value).trim().replace(/\s/g, '');
-  let parsed;
-  if (/^-?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(normalized)) {
-    parsed = Number(normalized.replace(/\./g, '').replace(',', '.'));
-  } else {
-    parsed = Number(normalized.replace(',', '.'));
-  }
-  if (!Number.isFinite(parsed)) return null;
+  const parsed = parseNumber(value);
+  if (parsed === null) return null;
   return Math.round(parsed * 1e6) / 1e6;
 }
 

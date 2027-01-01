@@ -120,9 +120,11 @@ disebut di bagian “Baca Dulu”.
   `specialists/legacy.js`; `runLlmAgent()`/`validateAgentOutput()` dihapus dan
   kalkulator seed (`lookupMaterialPrice`, `identifyCostSavings`) tidak lagi
   menjadi sumber angka. Test backend **148/148** (22 test Fase 4 di
-  `tests/specialists.test.js`, memakai Knowledge Engine nyata). QA menemukan 2
-  baris data sumber salah skala seribu kali (1.2.5, 1.3.5) dan melaporkannya
-  sebagai Critical tanpa mengubah data. Dokumentasi `docs/SPECIALISTS.md`.
+  `tests/specialists.test.js`, memakai Knowledge Engine nyata). QA sempat
+  melaporkan 2 baris (1.2.5, 1.3.5) salah skala seribu kali; **koreksi 1 Jan
+  2027**: itu bug parser snapshot `parseNumber()` (nilai numerik Excel `2.468`
+  dibaca 2468), bukan data sumber. Parser & snapshot sudah diperbaiki. Lihat
+  iterasi 1 Jan 2027 di bawah. Dokumentasi `docs/SPECIALISTS.md`.
 - **Tahap 1 selesai (15 Des 2026) — Core planning & UX**: prompt dashboard
   dipertahankan dan kini mengisi `/projects/new?prefill=…`; wizard mengganti
   form statis dengan form dinamis dari `POST /api/planning/form`
@@ -1224,6 +1226,39 @@ tidak memanggil LLM asli.
   frontend `npm run check` lulus; PDF nyata ketiga gaya dihasilkan dan diperiksa
   teksnya. Dokumentasi `docs/DETERMINISTIC_TOOLS.md`, `docs/TAHAP4.md`,
   `docs/API_REFERENCE.md`, dan AGENTS.md diperbarui.
+
+- **Iterasi 1 Jan 2027 — parser angka snapshot, glosarium, temuan ramah**:
+  1. **Parser angka**: `parseNumber()` di `backend/src/knowledge/xlsx.js`
+     membaca titik tunggal sebagai desimal (`2.468` → `2.468`), sedangkan
+     format ribuan Indonesia multi-kelompok (`1.100.000`) dan koma desimal
+     (`1.234,56`) tetap didukung. `toNumber()` di `knowledge/project.js` kini
+     memakai parser yang sama. Snapshot `backend/knowledge/project_knowledge.jsonl`
+     diregenerasi via `npm run knowledge:snapshot`; volume WBS 1.2.5 & 1.3.5
+     menjadi `2,468 m³` dan beberapa koefisien desimal terkoreksi. Temuan QA
+     palsu `VOLUME_PRICE_SCALE_MISMATCH` (2468 vs 2,468) hilang; test QA
+     diperbarui. `npm run knowledge:build`/rebuild image diperlukan agar
+     `knowledge.db` memuat snapshot baru.
+  2. **Glosarium singkatan**: modul baru `backend/src/construction/glossary.js`
+     (RAB, WBS, AHSP, MEP, KDB, KLB, PPN, QA, BOQ, DED, SNI) dan salinan
+     frontend `frontend/src/glossary.ts`. Export RAB menandai singkatan (`*`)
+     di Ringkasan/RAB, menambah bagian "Glosarium singkatan" di bawah
+     Ringkasan, sheet **Glosarium**, dan catatan glosarium di PDF gambar kerja;
+     tab RAB (`project-detail.ts`) dan halaman Budget menampilkan blok
+     "Istilah & singkatan" di bawah konten dengan penanda `*` pada WBS/AHSP/MEP.
+  3. **Kode temuan ramah**: `issue-guide.js` dilengkapi label/penjelasan/solusi
+     untuk semua kode QA (`WBS_NOT_FOUND`, `ROW_INCOMPLETE`,
+     `VOLUME_PRICE_SCALE_MISMATCH`, `TOTAL_CELL_MISMATCH`,
+     `AHSP_REFERENCE_MISSING`, `PRICE_YEAR_UNKNOWN`, `OVERHEAD_PARAMETER_MISSING`,
+     `TAX_PARAMETER_MISSING`, `RAB_TOTAL_DIFFERS_FROM_SOURCE`,
+     `WORK_INCOMPLETE_ANALYSIS`, `PARTIAL_COST_ESTIMATE`,
+     `BUILDING_EXCEEDS_LAND`, `CLAIM_*`, `PROJECT_DOCUMENTS_CONTEXT`, dll.).
+     `quality-assurance.js` menambahkan `title`/`label` pada setiap finding;
+     UI (`project-detail.ts`, `planning.ts`) dan Excel menampilkan label +
+     penjelasan, bukan kode mesin mentah (`code` tetap ada di API untuk
+     kompatibilitas). Excel sheet Temuan/RAB tidak lagi menampilkan kolom kode
+     internal mentah.
+  Test backend diperbarui (regresi `parseNumber`, snapshot 2,468, QA tanpa
+  scale error, sheet Glosarium, label manusia); frontend `npm run check` lulus.
 
 ## Prioritas Pengembangan Berikutnya
 

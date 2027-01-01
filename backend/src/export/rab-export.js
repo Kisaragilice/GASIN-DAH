@@ -10,6 +10,7 @@
 import { buildXlsx } from './xlsx.js';
 import { buildFloorPlans } from '../construction/floors.js';
 import { describeIssue, explainIssues, formatEvidence, summarizeIssueCodes } from '../construction/issue-guide.js';
+import { glossaryRows } from '../construction/glossary.js';
 
 const STYLE = { DEFAULT: 0, HEADER: 1, CURRENCY: 2, TITLE: 3, SECTION: 4, BOLD_CURRENCY: 5 };
 const header = (text) => ({ value: text, style: STYLE.HEADER });
@@ -92,9 +93,9 @@ export function buildRabWorkbook({
     ['Mode analisis', analysis.mode || '—'],
     [],
     [section('Ringkasan biaya')],
-    ['Total RAB (sebelum PPN)', currency(rab.total_estimate ?? null)],
+    ['Total RAB* (sebelum PPN*)', currency(rab.total_estimate ?? null)],
     ['Subtotal terhitung', currency(rab.subtotal_calculated ?? null)],
-    ['PPN', rab.tax_rate !== null && rab.tax_rate !== undefined ? `${Number(rab.tax_rate) * 100}%` : 'Tidak diterapkan'],
+    ['PPN*', rab.tax_rate !== null && rab.tax_rate !== undefined ? `${Number(rab.tax_rate) * 100}%` : 'Tidak diterapkan'],
     ['Grand total', currency(rab.grand_total ?? null)],
     ['Sumber volume', rab.volume_source || '—'],
     ['Luas bangunan (m2)', rab.building_area ?? '—'],
@@ -110,10 +111,10 @@ export function buildRabWorkbook({
     ['Baris belum dapat dihitung (unavailable)', rab.counts?.unavailable ?? '—'],
     ['Total baris', lines.length],
     [],
-    [section('Arti kode temuan & solusi')],
-    [header('Kode'), header('Jumlah Baris'), header('Arti Kode'), header('Solusi')],
+    [section('Temuan RAB & solusi')],
+    [header('Temuan'), header('Jumlah Baris'), header('Penjelasan'), header('Solusi')],
     ...summarizeIssueCodes(lines).map((item) => [
-      item.code, item.count, item.label, item.solution,
+      item.label, item.count, item.description, item.solution,
     ]),
     [],
     [section('Sumber & asumsi')],
@@ -122,13 +123,19 @@ export function buildRabWorkbook({
       : [['Sumber', '—']]),
     ...(Array.isArray(rab.assumptions) ? rab.assumptions.map((item) => ['Asumsi', item]) : []),
     ...(Array.isArray(rab.warnings) ? rab.warnings.map((item) => ['Peringatan', item]) : []),
+    [],
+    [section('Glosarium singkatan')],
+    [header('Singkatan'), header('Arti')],
+    ...glossaryRows(),
+    [],
+    ['* Singkatan yang diberi tanda bintang dijelaskan pada daftar Glosarium di atas dan sheet "Glosarium".'],
   ];
 
   /* --------------------------------- RAB --------------------------------- */
   const rabRows = [[
-    header('Kode WBS'), header('Kode AHSP'), header('Uraian Pekerjaan'), header('Volume'),
+    header('Kode WBS*'), header('Kode AHSP*'), header('Uraian Pekerjaan'), header('Volume'),
     header('Satuan'), header('Harga Satuan'), header('Jumlah'), header('Status'),
-    header('Status Harga'), header('Tahun Harga'), header('Kode Temuan'), header('Arti Temuan'),
+    header('Status Harga'), header('Tahun Harga'), header('Temuan'), header('Penjelasan & Solusi'),
     header('Komponen Belum Berharga'),
   ]];
   for (const line of lines) {
@@ -143,9 +150,14 @@ export function buildRabWorkbook({
       line.status || '—',
       line.price_status || '—',
       line.price_year ?? '—',
-      Array.isArray(line.issues) && line.issues.length ? line.issues.join(', ') : '—',
       Array.isArray(line.issues) && line.issues.length
-        ? line.issues.map((code) => `${describeIssue(code).label} (${describeIssue(code).solution})`).join(' | ')
+        ? line.issues.map((code) => describeIssue(code).label).join('; ')
+        : '—',
+      Array.isArray(line.issues) && line.issues.length
+        ? line.issues.map((code) => {
+          const guide = describeIssue(code);
+          return `${guide.description} Solusi: ${guide.solution}`;
+        }).join(' | ')
         : '—',
       Array.isArray(line.missing_components) && line.missing_components.length
         ? line.missing_components.map((c) => c.uraian || c.identity || 'komponen').join('; ')
@@ -219,10 +231,11 @@ export function buildRabWorkbook({
   }
 
   /* --------------------------- Temuan & peringatan ----------------------- */
-  // Kolom "Arti Kode" dan "Solusi" menjawab pertanyaan "kode ini artinya apa
-  // dan harus bagaimana"; kolom "Bukti" berupa teks terbaca, bukan JSON mentah.
+  // Kolom "Temuan", "Penjelasan", dan "Solusi" menjawab pertanyaan "temuan ini
+  // artinya apa dan harus bagaimana"; kode mesin tidak ditampilkan mentah.
+  // Kolom "Bukti" berupa teks terbaca, bukan JSON mentah.
   const findingRows = [[
-    header('Sumber'), header('Kode'), header('Arti Kode'), header('Tingkat'), header('Penjelasan'),
+    header('Sumber'), header('Temuan'), header('Tingkat'), header('Penjelasan'),
     header('Risiko'), header('Rekomendasi'), header('Tindakan Pengguna'), header('Solusi'), header('Bukti'),
   ]];
   for (const issue of Array.isArray(qa.issues) ? qa.issues : []) {
@@ -230,12 +243,11 @@ export function buildRabWorkbook({
     try { guide = describeIssue(issue.code); } catch { guide = null; }
     findingRows.push([
       'Quality Assurance',
-      issue.code || '—',
-      issue.title || guide?.label || issue.code || '—',
+      issue.title || issue.label || guide?.label || 'Temuan',
       issue.severity || '—',
-      issue.message || '—',
-      issue.risk || '—',
-      issue.recommendation || '—',
+      issue.message || guide?.description || '—',
+      issue.risk || guide?.description || '—',
+      issue.recommendation || guide?.solution || '—',
       issue.user_action || '—',
       guide?.solution || '—',
       formatEvidence(issue.evidence),
@@ -262,7 +274,6 @@ export function buildRabWorkbook({
       const guide = describeIssue(code);
       findingRows.push([
         'RAB baris',
-        code,
         guide.label,
         guide.severity || line.status || '—',
         `${lineLabel}: ${guide.description}`,
@@ -277,7 +288,7 @@ export function buildRabWorkbook({
     }
   }
   for (const warning of Array.isArray(rab.warnings) ? rab.warnings : []) {
-    findingRows.push(['Peringatan RAB', 'RAB_WARNING', describeIssue('RAB_WARNING').label, 'info', warning, '—', '—', 'Tinjau ringkasan RAB.', describeIssue('RAB_WARNING').solution, '—']);
+    findingRows.push(['Peringatan RAB', describeIssue('RAB_WARNING').label, 'info', warning, '—', '—', 'Tinjau ringkasan RAB.', describeIssue('RAB_WARNING').solution, '—']);
   }
 
   /* -------------------------- Validasi & riwayat ------------------------- */
@@ -453,6 +464,18 @@ export function buildRabWorkbook({
     },
     { name: 'Timeline', columns: [10, 26, 14, 14, 16, 12, 14, 60], rows: timelineRows },
     { name: 'Denah', columns: [10, 30, 14, 14, 12, 12, 14, 16], rows: planRows },
+    {
+      name: 'Glosarium',
+      columns: [18, 110],
+      rows: [
+        [title('GLOSARIUM SINGKATAN RAB')],
+        [],
+        [header('Singkatan'), header('Arti')],
+        ...glossaryRows(),
+        [],
+        ['* Singkatan bertanda bintang pada dokumen RAB merujuk ke daftar ini.'],
+      ],
+    },
   ];
 
   return buildXlsx(sheets);

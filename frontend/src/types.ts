@@ -438,6 +438,8 @@ export interface Zonation {
 
 export interface QaIssue {
   code?: string;
+  title?: string;
+  label?: string;
   severity?: 'critical' | 'warning' | 'info' | string;
   message: string;
   risk?: string | null;

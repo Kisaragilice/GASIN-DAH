@@ -183,10 +183,20 @@ Pemeriksaan dan kode temuan:
 Setiap temuan punya `evidence` yang dapat ditelusuri. QA **tidak** menyatakan
 bangunan aman secara struktural dan **tidak** menyatakan kepatuhan regulasi.
 
-QA menemukan dua kesalahan skala nyata di data sumber (`1.2.5` dan `1.3.5`):
-sel volume berisi 2468 padahal seharusnya 2,468, sehingga sel jumlah salah
-seribu kali. Temuan ini **tidak** diperbaiki otomatis — data sumber tidak
-diubah.
+Temuan QA membawa `title`/`label` berbahasa manusia (dari `issue-guide.js`)
+di samping `code` internal; UI dan export menampilkan label/penjelasan, bukan
+kode mesin mentah. Setiap kode QA (termasuk `WBS_NOT_FOUND`, `ROW_INCOMPLETE`,
+`VOLUME_PRICE_SCALE_MISMATCH`, `PRICE_YEAR_UNKNOWN`, `UNIT_MISMATCH`, dan
+`CLAIM_*`) memiliki label, penjelasan, dan solusi di `issue-guide.js`.
+
+Catatan revisi: temuan lama `VOLUME_PRICE_SCALE_MISMATCH` pada baris `1.2.5`
+dan `1.3.5` (2468 vs 2,468) ternyata berasal dari parser snapshot yang membaca
+nilai numerik Excel `2.468` sebagai ribuan. Parser `parseNumber()` di
+`knowledge/xlsx.js` kini membaca satu titik sebagai desimal (format ribuan
+Indonesia seperti `1.100.000` tetap didukung), `toNumber()` di
+`knowledge/project.js` memakai parser yang sama, dan snapshot
+`project_knowledge.jsonl` sudah diregenerasi. QA tidak lagi menemukan
+kesalahan skala tersebut. Data/sumber Excel tidak diubah.
 
 ## 8. API
 

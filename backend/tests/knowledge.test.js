@@ -16,6 +16,7 @@ process.env.KNOWLEDGE_DB_PATH = tmpDb;
 process.env.EMBEDDING_PROVIDER = 'hash';
 
 const { buildKnowledgeIndex } = await import('../src/knowledge/build.js');
+const { parseNumber } = await import('../src/knowledge/xlsx.js');
 const { projectsToDocuments } = await import('../src/knowledge/dataset.js');
 const { assessAnswerable, dataCurrencyFor } = await import('../src/knowledge/retrieve.js');
 const { KnowledgeEngine, resetKnowledgeEngine } = await import('../src/knowledge/retrieve.js');
@@ -200,6 +201,28 @@ test('API status publik dan pencarian memerlukan autentikasi', async () => {
   assert.equal(detail.status, 200);
   assert.equal(detail.body.data.found, true);
   assert.ok(detail.body.data.components.bahan.length > 0);
+});
+
+/* ------------------------------------------------------------------ */
+/* Parser angka snapshot                                               */
+/* ------------------------------------------------------------------ */
+
+test('parser angka: titik tunggal dibaca desimal, format ribuan Indonesia tetap didukung', () => {
+  // Nilai sel numerik Excel `2.468` berarti 2,468 — bukan 2.468 ribuan.
+  assert.equal(parseNumber('2.468'), 2.468);
+  assert.equal(parseNumber('13.632'), 13.632);
+  assert.equal(parseNumber('1.100.000'), 1100000);
+  assert.equal(parseNumber('1.234,56'), 1234.56);
+  assert.equal(parseNumber('24,68'), 24.68);
+  assert.equal(parseNumber('abc'), null);
+});
+
+test('snapshot data proyek menyimpan volume 1.2.5 & 1.3.5 sebesar 2,468 m3', () => {
+  const rows = engine.db.prepare(
+    "SELECT work_code, value FROM knowledge_items WHERE category = 'volume' AND work_code IN ('1.2.5', '1.3.5') ORDER BY work_code",
+  ).all();
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((row) => row.value), [2.468, 2.468]);
 });
 
 /* ------------------------------------------------------------------ */

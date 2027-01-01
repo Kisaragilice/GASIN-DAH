@@ -13,6 +13,7 @@ import { calculateRab } from '../../construction/rab.js';
 import { combineSpecialistStatus, createEnvelope, runSpecialist, SEVERITY, SPECIALIST_STATUS } from './runtime.js';
 import { listWorkCatalog, resolveCostParameters, findWorkByWbs } from './knowledge.js';
 import { documentSources, documentContextStats } from '../documents.js';
+import { describeIssue } from '../../construction/issue-guide.js';
 
 export const qualityAssuranceInputSchema = z.object({
   /** Program ruang dari House Planning (opsional). */
@@ -161,8 +162,11 @@ function makeFinding({
   code, severity, message, evidence, recommendation, user_action, risk, traceable = true, category = 'proven',
 }) {
   const guide = FINDING_GUIDANCE[code] || FINDING_GUIDANCE.DEFAULT;
+  const friendly = describeIssue(code);
   return {
     code,
+    title: friendly.label,
+    label: friendly.label,
     severity,
     risk: risk || guide.risk,
     message,

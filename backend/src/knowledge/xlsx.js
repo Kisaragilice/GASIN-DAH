@@ -182,10 +182,19 @@ export function readWorkbookProperties(filePath) {
 export function parseNumber(value) {
   if (value === undefined || value === null || value === '') return null;
   const normalized = String(value).trim().replace(/\s/g, '');
-  // Format Indonesia: titik ribuan, koma desimal.
-  const id = /^-?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(normalized)
-    ? normalized.replace(/\./g, '').replace(',', '.')
-    : normalized.replace(',', '.');
-  const parsed = Number(id);
+  if (!normalized) return null;
+  let numeric;
+  if (normalized.includes(',')) {
+    // Format Indonesia: titik ribuan, koma desimal (mis. 1.234,56).
+    numeric = normalized.replace(/\./g, '').replace(',', '.');
+  } else if (/^-?\d{1,3}(?:\.\d{3}){2,}$/.test(normalized)) {
+    // Beberapa kelompok titik tiga angka: pemisah ribuan (mis. 1.100.000).
+    numeric = normalized.replace(/\./g, '');
+  } else {
+    // Nilai numerik Excel tersimpan dengan titik desimal apa adanya
+    // (mis. 2.468 berarti 2,468 — bukan 2.468 ribuan).
+    numeric = normalized;
+  }
+  const parsed = Number(numeric);
   return Number.isFinite(parsed) ? parsed : null;
 }

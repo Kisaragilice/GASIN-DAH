@@ -140,8 +140,10 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
   mencantumkan tahun berlaku dan batas KDB/KLB wilayah tidak dikarang.
 - **Export RAB + gambar kerja** — tombol **Export Excel** menghasilkan satu
   workbook berisi Ringkasan, RAB, Rekap Bagian, Rekap Harga Dasar, Temuan
-  (kode + arti + solusi + bukti terbaca), Validasi & Riwayat, **Timeline**, dan
-  **Denah**. Tombol **Gambar kerja (PDF)** terpisah menghasilkan berkas PDF
+  (label manusia + penjelasan + solusi + bukti terbaca), Validasi & Riwayat,
+  **Timeline**, **Denah**, dan **Glosarium** (singkatan bertanda `*` seperti
+  WBS, AHSP, MEP, KDB, KLB, PPN dijelaskan di bawah Ringkasan dan sheet
+  Glosarium; tab RAB website juga memuat daftar yang sama). Tombol **Gambar kerja (PDF)** terpisah menghasilkan berkas PDF
   vektor A4 landscape bergaya gambar teknik (kop gambar, daftar gambar, denah
   tiap lantai dengan as/grid, dimensi berantai, dinding terarsir, bukaan pintu/
   jendela & tangga yang diturunkan dari satu model bangunan, tampak depan/
@@ -153,9 +155,10 @@ Catatan: setelah build dan unduhan pertama selesai, runtime sepenuhnya offline.
   perbedaan luas dengan RAB dilaporkan sebagai peringatan. Tabel volume, harga,
   dan jadwal volume tidak digambar di gambar kerja — keduanya ada di dokumen
   RAB. Skematik, wajib diverifikasi arsitek/engineer.
-- **Temuan yang bisa dipahami** — kode temuan RAB diterjemahkan menjadi arti,
-  penyebab, dan solusi; baris yang belum/parsial dihitung diringkas beserta
-  langkah perbaikannya di web dan Excel.
+- **Temuan yang bisa dipahami** — kode temuan RAB dan QA (internal) diterjemahkan
+  menjadi label, arti, penyebab, dan solusi; kode mesin tidak ditampilkan
+  mentah di web maupun Excel. Baris yang belum/parsial dihitung diringkas
+  beserta langkah perbaikannya.
 - **Denah 2D interaktif + kustomisasi** — tab **Denah** pada detail proyek
   menampilkan denah per lantai yang digenerate deterministik dari data proyek
   (lahan, jumlah lantai, daftar ruang). Ruang bisa digeser/diubah ukurannya

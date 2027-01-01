@@ -329,6 +329,12 @@ input[type="range"]::-moz-range-thumb {
 }
 .inline-alert .icon { width: 17px; height: 17px; flex: none; }
 .inline-alert.tone-danger { background: var(--danger-soft); color: var(--danger); }
+/* Ringkasan temuan bertingkat: jangan jadikan semua anak flex item sejajar. */
+.inline-alert.issue-summary-alert { display: block; }
+.issue-summary-alert .icon { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+.issue-summary-alert .bullet-list { margin: 8px 0 6px; }
+.issue-summary-alert small { display: block; color: inherit; opacity: .85; }
+.issue-summary-alert ul li { overflow-wrap: anywhere; }
 
 .insight-line {
   display: flex;
@@ -612,3 +618,14 @@ button, .btn, .icon-btn, .seg, .chip, .tab, .nav-item, .link-btn, .prompt-exampl
 .eng-advanced .field { margin-top: 10px; }
 .eng-advanced textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .panel h3 { font-size: 13px; margin: 14px 0 6px; }
+
+/* Glosarium singkatan pada tab RAB / halaman anggaran */
+.glossary-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; margin: 14px 0 0; }
+.glossary-list > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.glossary-list dt { font-weight: 700; color: var(--cat-yellow-ink, var(--text)); }
+.glossary-list dd { margin: 0; font-size: .82rem; color: var(--muted); line-height: 1.45; }
+.issue-note + .issue-note { margin-top: 6px; }
+.issue-note strong { font-size: .82rem; }
+@media (max-width: 760px) {
+  .glossary-list { grid-template-columns: 1fr; }
+}

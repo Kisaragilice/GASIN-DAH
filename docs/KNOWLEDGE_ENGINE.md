@@ -115,6 +115,17 @@ Varian `Basic price +10%`, `AHSP +10%`, dan `RAB +10%` disimpan sebagai
 `variant: 'increase'` pada metadata, bukan digabung, agar tidak tertukar dengan
 harga dasar.
 
+**Parser angka (1 Jan 2027):** `parseNumber()` membaca nilai numerik Excel
+dengan titik desimal apa adanya (`2.468` = 2,468; `13.632` = 13,632) agar
+tidak menggandakan skala seribu kali. Format ribuan Indonesia dengan beberapa
+kelompok titik (`1.100.000`) dan koma desimal (`1.234,56`) tetap didukung.
+`toNumber()` di `project.js` memakai parser yang sama. Snapshot
+`project_knowledge.jsonl` sudah diregenerasi: volume WBS `1.2.5` dan `1.3.5`
+kini `2,468 m³` (sebelumnya keliru `2468`), beberapa koefisien bahan/tanah
+yang bertitik desimal juga terkoreksi. Indeks lokal/Docker perlu dibangun
+ulang (`knowledge:build` / rebuild image) agar `knowledge.db` memakai snapshot
+baru.
+
 Metadata harga proyek selalu jujur tentang usianya:
 
 ```json
