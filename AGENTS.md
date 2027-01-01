@@ -1291,7 +1291,12 @@ tidak memanggil LLM asli.
      status online/offline di samping nama pengguna, panel sumber daya ala
      btop (CPU, RAM, GPU/VRAM, proses inference), dan sakelar "Tahan model AI
      di VRAM" beserta penjelasan batas idle. Kegagalan toggle dikembalikan.
-  5. Test backend **262/262** (3 test baru `tests/iterasi23.test.js`); frontend
+  5. **Fallback unload**: bila timer sleep llama.cpp tidak melepas VRAM meski
+     countdown habis, `inference-proxy.py` menghentikan proses llama-server setelah
+     batas idle dan slot kosong. `/health` tetap membalas idle, dan permintaan
+     berikutnya memulai ulang proses secara lazy. Uji nyata: 15 detik idle → VRAM
+     turun dari ±3,280 GB menjadi ±15 MB, lalu completion berikutnya memuat ulang.
+  6. Test backend **262/262** (3 test baru `tests/iterasi23.test.js`); frontend
      `npm run check` lulus; proxy diuji terhadap container inference nyata
      (metrik terbaca, toggle policy tersimpan) dan stub upstream (keep-alive
      menahan model tetap aktif lalu tidur setelah dimatikan); dokumentasi

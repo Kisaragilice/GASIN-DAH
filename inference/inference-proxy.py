@@ -453,11 +453,72 @@ def metrics_loop() -> None:
 metrics_state_lock = threading.Lock()
 CHILD_PID: int | None = None
 CHILD: subprocess.Popen | None = None
+LLAMA_ARGV: list[str] = []
+UNLOAD_REQUESTED = False
 
 
 # --------------------------------------------------------------------------
 # Komunikasi ke llama.cpp upstream
 # --------------------------------------------------------------------------
+def unload_llama() -> bool:
+    """Uninstall model process on idle threshold.
+
+    llama.cpp upstream should sleep on its own, but its sleep timer is not
+    reliable across all builds/GPU states. Terminating/restarting the child is
+    the only deterministic way to guarantee VRAM release on this host. Proxy
+    stays alive, so `/health` remains available and reports `idle`.
+    """
+    global CHILD, CHILD_PID, UNLOAD_REQUESTED
+    child = CHILD
+    if child is None:
+        return True
+    try:
+        if child.poll() is None:
+            UNLOAD_REQUESTED = True
+            child.terminate()
+            try:
+                child.wait(timeout=12)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait(timeout=5)
+    except Exception:
+        pass
+    finally:
+        CHILD = None
+        CHILD_PID = None
+    log("model process dihentikan untuk melepas VRAM (auto-unload fallback)")
+    state.update_model_status("idle")
+    return True
+
+
+def spawn_llama() -> tuple[bool, str | None]:
+    """Start llama-server lazily after it was unloaded deterministically."""
+    global CHILD, CHILD_PID, UNLOAD_REQUESTED
+    UNLOAD_REQUESTED = False
+    if CHILD is not None and CHILD.poll() is None:
+        return True, None
+    if not LLAMA_ARGV:
+        return False, "Perintah llama-server tidak tersimpan"
+    try:
+        child = subprocess.Popen(LLAMA_ARGV)
+        CHILD = child
+        CHILD_PID = child.pid
+    except Exception as error:
+        return False, str(error)
+    deadline = time.monotonic() + 120.0
+    while time.monotonic() < deadline:
+        if child.poll() is not None:
+            return False, f"llama-server berhenti saat muat (kode {child.returncode})"
+        try:
+            status, _, data = upstream_request("GET", "/health", timeout=1.5)
+            if status == 200:
+                return True, None
+        except Exception:
+            pass
+        time.sleep(0.25)
+    return False, "llama-server tidak siap dalam 120 detik"
+
+
 def upstream_request(method: str, path: str, body: bytes | None = None,
                      headers: dict | None = None, timeout: float = 300.0) -> tuple[int, list[tuple[str, str]], bytes]:
     conn = http.client.HTTPConnection(UPSTREAM_HOST, UPSTREAM_PORT, timeout=timeout)
@@ -574,6 +635,38 @@ state = RuntimeState()
 
 
 def build_health() -> tuple[int, dict]:
+    if CHILD is None:
+        with state.lock:
+            requests = state.requests
+            errors = state.errors
+            last_error = state.last_error
+        idle_snapshot = policy.snapshot()
+        idle_state = state.idle_snapshot(IDLE_SECONDS, True)
+        idle_snapshot.update({
+            "idle_since_s": idle_state["idle_since_s"],
+            "idle_remaining_s": 0,
+            "last_activity_at": idle_state["last_activity_at"],
+        })
+        with metrics_state_lock:
+            snapshot = metrics.snapshot
+        return 200, {
+            "status": "idle",
+            "model": MODEL_ALIAS_ENV or None,
+            "model_alias": MODEL_ALIAS_ENV or None,
+            "is_sleeping": True,
+            "sleeping": True,
+            "model_loaded": False,
+            "loaded_at": None,
+            "load_seconds": None,
+            "requests": requests,
+            "errors": errors,
+            "last_error": last_error,
+            "gpu": snapshot.get("gpu"),
+            "system": snapshot.get("system"),
+            "queue": {"active": 0, "waiting": 0, "concurrency": 1},
+            "idle": idle_state,
+            "idle_policy": idle_snapshot,
+        }
     if CHILD is not None and CHILD.poll() is not None:
         return 503, {"status": "unavailable", "error": "Proses llama-server berhenti."}
     try:
@@ -645,6 +738,36 @@ def build_health() -> tuple[int, dict]:
 # --------------------------------------------------------------------------
 # Keep-alive saat admin menahan model di VRAM
 # --------------------------------------------------------------------------
+def auto_unload_loop() -> None:
+    """Fallback unload mandiri: aman bila timer upstream tidak tidur.
+
+    Loop ini menghentikan proses llama-server deterministik setelah batas idle
+    proxy tercapai. Ini menjamin proses GPU dilepas tanpa menunggu /props atau
+    sleep-state upstream. GET health/props/slots tidak pernah memperbarui
+    last_activity, sedangkan completion/chat/embedding meresetnya.
+    """
+    while True:
+        time.sleep(2.0)
+        try:
+            current = policy.snapshot()
+            if current["keep_loaded"]:
+                continue
+            if CHILD is None:
+                continue
+            idle_seconds = IDLE_SECONDS
+            if idle_seconds <= 0:
+                continue
+            if state.seconds_since_activity() < idle_seconds:
+                continue
+            props_status, props_body = upstream_json("/slots", timeout=1.5)
+            if props_status == 200 and isinstance(props_body, list):
+                if any(isinstance(slot, dict) and slot.get("is_processing") for slot in props_body):
+                    continue
+            unload_llama()
+        except Exception as error:
+            log(f"auto-unload fallback error: {error}")
+
+
 def keepalive_loop() -> None:
     if IDLE_SECONDS <= 0:
         return
@@ -734,6 +857,18 @@ class ProxyHandler(BaseHTTPRequestHandler):
 
     def _proxy(self, method: str) -> None:
         body = self._read_body()
+        # After deterministic unload, a real inference request restarts
+        # llama-server lazily and waits until /health is ready.
+        if any(marker in self.path.split("?", 1)[0] for marker in INFERENCE_MARKERS):
+            if CHILD is None:
+                state.reset_idle_activity()
+                ready, error = spawn_llama()
+                if not ready:
+                    self._send_json(503, {
+                        "status": "loading",
+                        "error": error or "llama-server sedang memuat model",
+                    })
+                    return
         headers = {key: value for key, value in self.headers.items()}
         try:
             status, response_headers, data = upstream_request(method, self.path, body=body, headers=headers, timeout=600.0)
@@ -800,13 +935,15 @@ class ReusableThreadingHTTPServer(ThreadingHTTPServer):
 
 
 def main() -> int:
-    global CHILD_PID, CHILD
+    global CHILD_PID, CHILD, LLAMA_ARGV
     argv = sys.argv[1:]
     if "--" in argv:
         argv = argv[argv.index("--") + 1:]
     if not argv:
         log("perintah llama-server tidak diberikan setelah '--'")
         return 2
+
+    LLAMA_ARGV = list(argv)
 
     runtime = read_json_file(RUNTIME_FILE)
     if runtime and runtime.get("mode"):
@@ -833,10 +970,11 @@ def main() -> int:
 
     threading.Thread(target=metrics_loop, daemon=True).start()
     threading.Thread(target=keepalive_loop, daemon=True).start()
+    threading.Thread(target=auto_unload_loop, daemon=True).start()
 
     def watch_child():
         code = child.wait()
-        if not stop_event.is_set():
+        if not stop_event.is_set() and not UNLOAD_REQUESTED:
             log(f"llama-server berhenti (kode {code}); menghentikan container")
             stop_event.set()
             threading.Thread(target=server.shutdown, daemon=True).start()

@@ -654,6 +654,18 @@ Endpoint tambahan di port 5000:
 | POST | `/admin/idle-policy` | `{ keep_loaded: boolean }`; disimpan di `/status/idle-policy.json` (volume `gasin-dah-inference-status`). Saat `true`, thread keep-alive mengirim `POST /completion` `n_predict:1` sebelum batas idle agar model tidak pernah tidur. Jika model sudah tidur saat sakelar dinyalakan, keep-alive tidak memaksa muat ulang; model ditahan setelah aktif kembali. |
 | POST | `/admin/unload` | Selalu `409` dengan alasan: llama.cpp hanya melepas model lewat timer idle. |
 
+### Fallback unload deterministik
+
+Jika build llama.cpp upstream tidak benar-benar menandai `is_sleeping: true`
+atau VRAM tidak turun meski countdown 300 detik habis, proxy menjalankan
+fallback mandiri: setelah batas idle dan tidak ada slot aktif, proses
+llama-server dihentikan oleh proxy. Ini benar-benar melepas VRAM dan membuat
+`/health` membalas `idle`/`model_loaded:false`. Permintaan inference berikutnya
+memulai ulang llama-server secara lazy, menunggu `/health` ready, lalu memproses
+permintaan. Ini menghindari ketergantungan pada fitur sleep upstream yang
+belum andal di beberapa build Vulkan. Uji pada 15 detik: VRAM turun dari
+3.280 GB menjadi ±15 MB; permintaan berikutnya mengembalikan model ke ready.
+
 ### Countdown unload otomatis
 
 Pada kebijakan `keep_loaded: false`, `/health` dan `idle_policy` membawa
