@@ -20,7 +20,7 @@ COPY package.json ./
 COPY scripts/knowledge-fetch-model.mjs scripts/knowledge-build.mjs ./scripts/
 COPY src/config.js src/db.js ./src/
 COPY src/knowledge/embedder.js src/knowledge/dataset.js src/knowledge/store.js \
-     src/knowledge/build.js src/knowledge/project.js ./src/knowledge/
+     src/knowledge/build.js src/knowledge/project.js src/knowledge/xlsx.js ./src/knowledge/
 COPY knowledge ./knowledge
 
 # JWT_SECRET build-only: config.js menolak NODE_ENV=production tanpa secret,

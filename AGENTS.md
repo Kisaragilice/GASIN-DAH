@@ -1259,6 +1259,9 @@ tidak memanggil LLM asli.
      internal mentah.
   Test backend diperbarui (regresi `parseNumber`, snapshot 2,468, QA tanpa
   scale error, sheet Glosarium, label manusia); frontend `npm run check` lulus.
+  `backend/Dockerfile`: tahap build pengetahuan kini ikut menyalin
+  `src/knowledge/xlsx.js` karena `project.js` mengimpor `parseNumber` dari
+  sana (sebelumnya `docker compose build` gagal `ERR_MODULE_NOT_FOUND`).
 
 ## Prioritas Pengembangan Berikutnya
 
