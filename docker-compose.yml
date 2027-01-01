@@ -74,11 +74,12 @@ services:
     volumes:
       - gasin-dah-models:/models:ro
       - ./inference/start-inference.sh:/scripts/start-inference.sh:ro
+      - ./inference/inference-proxy.py:/scripts/inference-proxy.py:ro
       # Bind direktori DRI (bukan `devices:` yang gagal bila /dev/dri tidak
       # ada). Bila host tanpa GPU, Docker membuat direktori kosong dan skrip
       # otomatis memakai CPU. Aturan cgroup 226 = device DRM (GPU AMD).
       - /dev/dri:/dev/dri
-      # Status mode runtime (CPU/GPU) dibaca backend untuk dashboard admin.
+      # Status mode runtime (CPU/GPU) & kebijakan tahan-VRAM disimpan di sini.
       - gasin-dah-inference-status:/status
     device_cgroup_rules:
       - "c 226:* rwm"

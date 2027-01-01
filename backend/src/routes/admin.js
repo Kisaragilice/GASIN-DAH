@@ -2,14 +2,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Router } from 'express';
+import { z } from 'zod';
 import { getDb, transaction } from '../db.js';
-import { ApiError, ok, parseJson, wrap } from '../http.js';
+import { ApiError, ok, parseJson, validate, wrap } from '../http.js';
 import { authRequired, adminOnly } from '../middleware/auth.js';
 import { config } from '../config.js';
 import { LLMClient } from '../ai/llm.js';
 import { getAiQueue, quotaLimitForRole } from '../ai/queue.js';
 import { getKnowledgeEngine } from '../knowledge/retrieve.js';
 import { logSystem } from '../logger.js';
+import { clearPresence, presenceSnapshot, presenceState } from '../presence.js';
 
 /**
  * Tahap 3 — dashboard monitoring administrator.
@@ -88,6 +90,7 @@ function usagePerUser(db, queue = null) {
   ).all().map((row) => {
     const limit = quotaLimitForRole(row.role);
     const live = queued.get(row.user_id) || null;
+    const presence = presenceState(row.user_id);
     return {
       ...row,
       quota_limit: limit,
@@ -98,6 +101,8 @@ function usagePerUser(db, queue = null) {
       queue_position: live?.current?.position ?? null,
       queue_kind: live?.current?.kind ?? null,
       queue_label: live?.current?.label ?? null,
+      online: presence.online,
+      last_seen_at: presence.last_seen_at,
     };
   });
 }
@@ -171,16 +176,34 @@ router.get('/overview', wrap(async (req, res) => {
       source: 'inference',
       note: 'Metrik RAM proses inference tidak tersedia.',
     };
+  const idlePolicy = inferenceHealth.idle_policy && typeof inferenceHealth.idle_policy === 'object'
+    ? {
+      available: true,
+      keep_loaded: Boolean(inferenceHealth.idle_policy.keep_loaded),
+      idle_unload_seconds: inferenceHealth.idle_policy.idle_unload_seconds ?? null,
+      auto_unload: inferenceHealth.idle_policy.auto_unload ?? !inferenceHealth.idle_policy.keep_loaded,
+      updated_at: inferenceHealth.idle_policy.updated_at ?? null,
+    }
+    : {
+      available: false,
+      keep_loaded: false,
+      idle_unload_seconds: null,
+      auto_unload: true,
+      updated_at: null,
+    };
+  const usersForPresence = db.prepare('SELECT id, name, email, role FROM users ORDER BY id ASC').all();
 
   return ok(res, {
     timestamp: new Date().toISOString(),
     server: serverStatus(),
     database: databaseStatus(db),
+    presence: presenceSnapshot(usersForPresence),
     ai: {
       model: aiHealth,
       inference: inferenceHealth,
       runtime,
       knowledge,
+      idle_policy: idlePolicy,
       // Klaim GPU/RAM hanya dari metrik yang benar-benar dilaporkan service.
       gpu,
       system_memory: system,
@@ -191,6 +214,42 @@ router.get('/overview', wrap(async (req, res) => {
     recent_errors: logs(db, { level: 'error', limit: 20 }).items,
     recent_activity: logs(db, { limit: 30 }).items,
   }, 'Ringkasan monitoring admin');
+}));
+
+const idlePolicySchema = z.object({
+  keep_loaded: z.boolean(),
+});
+
+/**
+ * Ubah kebijakan idle-unload model AI (khusus admin).
+ * `keep_loaded: true` menahan model di VRAM (layanan inference mengirim
+ * keep-alive ringan sebelum batas idle); `false` mengembalikan perilaku
+ * otomatis (lepas model setelah `idle_unload_seconds` tanpa permintaan).
+ */
+router.put('/inference/idle-policy', wrap(async (req, res) => {
+  const input = validate(idlePolicySchema, req.body);
+  const llm = new LLMClient({ timeoutMs: 5000 });
+  if (!llm.configured) throw new ApiError(409, 'AI_NOT_CONFIGURED', 'AI_BASE_URL belum dikonfigurasi');
+  let policy;
+  try {
+    policy = await llm.setInferenceIdlePolicy(input.keep_loaded);
+  } catch (error) {
+    throw new ApiError(
+      error.status && error.status < 500 ? error.status : 502,
+      error.code || 'INFERENCE_POLICY_ERROR',
+      error.message || 'Gagal mengubah kebijakan idle layanan inference',
+    );
+  }
+  logSystem('info', 'admin', input.keep_loaded
+    ? 'Admin menahan model AI di VRAM (idle unload dinonaktifkan)'
+    : 'Admin mengembalikan pelepasan model AI ke mode otomatis', {
+    userId: req.user.id,
+    requestId: req.requestId || null,
+    meta: { keep_loaded: Boolean(policy?.keep_loaded), idle_unload_seconds: policy?.idle_unload_seconds ?? null },
+  });
+  return ok(res, policy, input.keep_loaded
+    ? 'Model AI ditahan di VRAM'
+    : 'Pelepasan model AI dikembalikan ke otomatis');
 }));
 
 /**
@@ -239,6 +298,7 @@ router.get('/users', wrap(async (req, res) => {
   return ok(res, rows.map((row) => {
     const live = queued.get(row.id) || null;
     const limit = quotaLimitForRole(row.role);
+    const presence = presenceState(row.id);
     return {
       ...row,
       is_verified: Boolean(row.is_verified),
@@ -246,6 +306,8 @@ router.get('/users', wrap(async (req, res) => {
       quota_remaining: limit === 0 ? null : Math.max(0, limit - Number(row.ai_requests_today || 0)),
       queue_active: live?.active ?? 0,
       queue_pending: live?.pending ?? 0,
+      online: presence.online,
+      last_seen_at: presence.last_seen_at,
     };
   }), 'Daftar pengguna (admin)');
 }));
@@ -290,6 +352,7 @@ router.delete('/users/:id', wrap(async (req, res) => {
   transaction((database) => {
     database.prepare('DELETE FROM users WHERE id = ?').run(targetId);
   });
+  clearPresence(targetId);
 
   const uploadRoot = path.resolve(config.uploadDir);
   let removedFiles = 0;

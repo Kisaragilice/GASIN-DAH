@@ -17,6 +17,7 @@ import { renderBudget } from './pages/budget.js';
 import { renderTimeline } from './pages/timeline.js';
 import { renderSettings } from './pages/settings.js';
 import { renderAdmin } from './pages/admin.js';
+import { startHeartbeat, stopHeartbeat } from './state/presence.js';
 
 let bootstrapping = false;
 let routeSeq = 0;
@@ -57,6 +58,8 @@ async function handleRoute(route: RouteInfo): Promise<void> {
   const seq = ++routeSeq;
   // Hentikan timer/loop dari halaman sebelumnya sebelum merender halaman baru.
   runRouteCleanups();
+  if (getToken()) startHeartbeat();
+  else stopHeartbeat();
   const container = view();
 
   if (route.name === 'landing') {

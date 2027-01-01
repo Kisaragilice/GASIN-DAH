@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { getDb } from '../db.js';
 import { ApiError } from '../http.js';
+import { touchPresence } from '../presence.js';
 
 export function publicUser(row) {
   if (!row) return null;
@@ -41,6 +42,8 @@ export function authRequired(req, res, next) {
     if (!user) return next(new ApiError(401, 'UNAUTHORIZED', 'Pengguna tidak ditemukan'));
     req.user = publicUser(user);
     req.jwt = payload;
+    // Setiap request terautentikasi menandai pengguna sedang aktif.
+    touchPresence(user.id);
     return next();
   } catch (error) {
     return next(new ApiError(401, 'INVALID_TOKEN', 'Token tidak valid atau kedaluwarsa'));

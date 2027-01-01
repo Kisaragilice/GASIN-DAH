@@ -627,3 +627,44 @@ sudo systemctl enable --now gpu-recover.service
 Untuk penggunaan normal, jangan jalankan Vulkan lagi: gunakan
 `inference/docker-compose.cpu.yml`. Selama GPU bermasalah, alur deterministik
 (`construction/`, take-off, RAB) tetap berfungsi penuh tanpa GPU.
+
+## Proxy inference & monitoring admin (service `inference` root compose)
+
+Sejak iterasi 1 Jan 2027, service `inference` di root `docker-compose.yml`
+menjalankan `inference/inference-proxy.py` (Python stdlib, tanpa dependensi)
+sebagai pintu masuk port 5000; llama-server berjalan internal di loopback
+`127.0.0.1:5001`. Proxy meneruskan semua request (termasuk `/v1/*`) dan
+memperkaya `GET /health` untuk dashboard admin:
+
+- `status`: `ready`, `idle` (model tidur — dibaca dari `/props`
+  `is_sleeping`, karena `/health` llama.cpp selalu `ok` walau tidur), atau
+  `loading`.
+- `gpu`: VRAM terpakai/total, utilisasi GPU/VRAM, suhu, daya, kipas — dari
+  `/sys/class/drm/card*/device/*` (sysfs amdgpu). `available: false` bila
+  tidak ada GPU (mode CPU-only).
+- `system`: CPU%, load, RAM/swap, uptime host, serta `process` (RSS, RSS
+  puncak, CPU proses, jumlah thread, uptime PID llama-server) — dari `/proc`.
+- `idle_policy`, `is_sleeping`, `model_loaded`, `requests`, `errors`.
+
+Endpoint tambahan di port 5000:
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/admin/idle-policy` | `{ available, keep_loaded, auto_unload, idle_unload_seconds, updated_at, source }` |
+| POST | `/admin/idle-policy` | `{ keep_loaded: boolean }`; disimpan di `/status/idle-policy.json` (volume `gasin-dah-inference-status`). Saat `true`, thread keep-alive mengirim `POST /completion` `n_predict:1` sebelum batas idle agar model tidak pernah tidur. Jika model sudah tidur saat sakelar dinyalakan, keep-alive tidak memaksa muat ulang; model ditahan setelah aktif kembali. |
+| POST | `/admin/unload` | Selalu `409` dengan alasan: llama.cpp hanya melepas model lewat timer idle. |
+
+Backend mengekspos kebijakan ini lewat `PUT /api/admin/inference/idle-policy`
+(khusus admin) dan menampilkannya sebagai sakelar di `/admin`. Catatan:
+file compose standalone lama (`inference/docker-compose.cpu.yml`,
+`inference/docker-compose.vulkan.yml`) masih menjalankan llama-server langsung
+tanpa proxy, sehingga metrik terperinci/kebijakan idle hanya tersedia pada
+jalur root compose (`docker compose up -d`).
+
+Verifikasi cepat:
+
+```bash
+curl -s http://127.0.0.1:5001/health | jq '{status,is_sleeping,gpu,system,idle_policy}'
+curl -s -X POST -H 'Content-Type: application/json' \
+  -d '{"keep_loaded":true}' http://127.0.0.1:5001/admin/idle-policy
+```

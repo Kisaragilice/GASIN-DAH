@@ -49,7 +49,8 @@ Gagal:
 | POST | `/api/auth/avatar` | multipart `avatar` (JPG/PNG/WebP/GIF/BMP, maks 5 MB) |
 | DELETE | `/api/auth/avatar` | - |
 | GET | `/api/avatar/{file}` | publik; nama file acak dari backend, cache immutable |
-| POST | `/api/auth/logout` | - |
+| POST | `/api/auth/logout` | - (JWT stateless; menandai pengguna offline di presence) |
+| POST | `/api/auth/heartbeat` | - (heartbeat presence; dipanggil frontend tiap 15 detik) |
 
 Catatan foto profil: `publicUser` mengembalikan `avatar` (nama file atau `null`) dan
 `avatar_url` (`/api/avatar/<file>`). Backend memvalidasi format dari magic bytes
@@ -103,7 +104,8 @@ untuk progres).
 | GET | `/api/analyses/:id/cost` | Token & biaya |
 | GET | `/api/analyses/:id/rab/export` | Export RAB analisis ke `.xlsx` |
 | GET | `/api/analyses/:id/audit` | Jejak audit keputusan manusia |
-| POST | `/api/admin/inference/unload` | (admin) Lepas model AI dari VRAM sekarang; `409 INFERENCE_BUSY` bila ada generasi berjalan |
+| POST | `/api/admin/inference/unload` | (admin) Lepas model AI dari VRAM sekarang; bergantung layanan inference (`409` beserta alasan bila tidak didukung) |
+| PUT | `/api/admin/inference/idle-policy` | (admin) `{ keep_loaded: boolean }` — tahan model AI di VRAM (keep-alive ringan) atau lepas otomatis saat idle |
 
 Analisis async mengembalikan `202` dengan `analysis_id` dan `poll_url`. Gunakan
 `?wait=1` atau `body.wait=true` untuk menunggu sampai selesai.
@@ -291,8 +293,8 @@ mengembalikan `503 KNOWLEDGE_NOT_READY`.
 | Method | Path | Keterangan |
 | --- | --- | --- |
 | GET | `/api/ai/usage` | Kuota AI harian pengguna, status antrean agregat, riwayat permintaan sendiri |
-| GET | `/api/admin/overview` | Monitoring server, DB, model/inference, **mode komputasi AI (`ai.runtime`: `gpu`/`cpu`/`unknown` + perangkat)**, GPU/VRAM/RAM (bila tersedia), antrean, penggunaan, log (admin) |
-| GET | `/api/admin/users` | Daftar pengguna + pemakaian AI, sisa kuota, dan antrean aktif/menunggu per pengguna (admin) |
+| GET | `/api/admin/overview` | Monitoring server, DB, model/inference, **mode komputasi AI (`ai.runtime`: `gpu`/`cpu`/`unknown` + perangkat)**, metrik GPU/VRAM (`ai.gpu`), CPU/RAM/proses inference (`ai.system_memory`), **kebijakan tahan-VRAM (`ai.idle_policy`)**, **pengguna online (`presence`)**, antrean, penggunaan, log (admin) |
+| GET | `/api/admin/users` | Daftar pengguna + pemakaian AI, sisa kuota, antrean aktif/menunggu, dan status `online`/`last_seen_at` per pengguna (admin) |
 | DELETE | `/api/admin/users/:id` | (admin) Hapus akun + proyek/analisis/notifikasi/berkas/avatar. `422 CANNOT_DELETE_SELF`/`LAST_ADMIN`; pengguna biasa `403`; log aktivitas `admin` dicatat |
 | GET | `/api/admin/logs?level=&category=&limit=&offset=` | Log sistem/aktivitas/error (admin) |
 

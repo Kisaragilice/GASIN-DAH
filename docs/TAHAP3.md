@@ -36,9 +36,35 @@
   status yang ditulis entrypoint inference (lihat `docs/INFERENCE_SERVICE.md`).
   Metrik VRAM tetap hanya ditampilkan bila dilaporkan service.
 - **Metrik GPU/VRAM/RAM**: hanya ditampilkan bila inference service benar-benar
-  melaporkannya di `/health` (`gpu`, `system`, `queue` dari PyTorch/CUDA dan
-  `/proc/meminfo`). Bila service mati atau nilai tidak tersedia, UI/API
-  menyatakan `available: false` — tidak ada klaim metrik karangan.
+  melaporkannya di `/health` (`gpu`, `system`, `queue`). Proxy
+  `inference/inference-proxy.py` (dipakai service `inference` root compose)
+  membaca metrik nyata dari sysfs/proc: VRAM terpakai/total (`/sys/class/drm`),
+  utilisasi GPU, suhu/daya, CPU host, RAM/swap, load, serta RSS/CPU/thread/
+  uptime proses llama-server. Status tidur dibaca dari `/props` (`is_sleeping`).
+  Bila service mati atau nilai tidak tersedia, UI/API menyatakan
+  `available: false` — tidak ada klaim metrik karangan.
+- **Kebijakan tahan-VRAM**: `PUT /api/admin/inference/idle-policy`
+  `{ keep_loaded: boolean }` → proxy `POST /admin/idle-policy`. Saat aktif,
+  proxy mengirim keep-alive inference minimal (1 token) sebelum batas idle
+  sehingga model tidak dilepas; saat nonaktif, llama.cpp melepas model setelah
+  `LLAMA_SLEEP_IDLE_SECONDS` (default 300 s). Kebijakan tersimpan di volume
+  `gasin-dah-inference-status` (`/status/idle-policy.json`) agar tahan restart.
+  `POST /api/admin/inference/unload` tetap ada tetapi proxy membalas `409`
+  dengan alasan (llama.cpp hanya melepas lewat timer idle).
+- **Pengguna online**: modul in-memory `backend/src/presence.js`. Setiap
+  request terautentikasi (`authRequired`) memperbarui `last_seen`; frontend
+  mengirim `POST /api/auth/heartbeat` tiap 15 detik saat tab terlihat dan
+  memanggil `POST /api/auth/logout` saat keluar. Pengguna dianggap **online**
+  bila aktif dalam 60 detik terakhir (`ONLINE_TTL_MS`). `/api/admin/overview`
+  memuat `presence` (`total_users`, `online_count`, `online_users`, `users`);
+  `/api/admin/users` dan `usage_per_user` membawa `online` + `last_seen_at`.
+  Presence hanya per proses (restart backend mengosongkan status online sampai
+  heartbeat berikutnya) — cukup untuk deployment single-server.
+- **Dashboard admin `/admin`**: refresh otomatis tiap **5 detik**, tombol
+  **Muat ulang** manual, kartu total pengguna & online, daftar pengguna online,
+  status online/offline di samping nama pengguna (daftar pengguna & pemakaian),
+  panel sumber daya ala btop (CPU/RAM/GPU-VRAM/proses inference), dan sakelar
+  **Tahan model AI di VRAM**.
 - **Komunikasi AI & timeout**: `LLMError.code` (`AI_TIMEOUT`, `AI_UNREACHABLE`,
   `AI_NOT_READY`, `AI_HTTP_ERROR`), pesan 503 inference lebih jelas,
   `LLMClient.inferenceHealth()`, timeout nginx dinaikkan ke 480 s (di atas
@@ -58,8 +84,9 @@
 
 ## Pengujian
 
-- `cd backend && npm test` — 198/198 lulus (termasuk 8 test Tahap 3 di
-  `backend/tests/tahap3.test.js`: antrean, kuota, privilege admin/demo/user,
+- `cd backend && npm test` — 262/262 lulus (termasuk test Tahap 3 di
+  `backend/tests/tahap3.test.js` dan monitoring presence/kebijakan VRAM di
+  `backend/tests/iterasi23.test.js`: antrean, kuota, privilege admin/demo/user,
   privasi akun, dashboard admin, log, klasifikasi timeout/503 LLM).
 - `cd frontend && npm run check` — typecheck + build lulus.
 - `docker compose --env-file .env.docker.example config -q` — konfigurasi valid.

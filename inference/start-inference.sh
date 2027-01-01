@@ -45,7 +45,19 @@ if mkdir -p "$(dirname "$STATUS_FILE")" 2>/dev/null; then
     && mv "$TMP" "$STATUS_FILE" \
     || rm -f "$TMP"
 fi
-exec /app/llama-server \
+# llama.cpp berjalan di loopback internal (5001). Proxy (inference-proxy.py)
+# melayani port 5000 untuk meneruskan request, memperkaya /health dengan metrik
+# GPU/RAM/CPU nyata, dan mengatur kebijakan tahan-VRAM (keep-alive ringan).
+export INFERENCE_LISTEN_HOST=0.0.0.0
+export INFERENCE_LISTEN_PORT=5000
+export INFERENCE_UPSTREAM_PORT=5001
+export INFERENCE_IDLE_SECONDS="$SLEEP"
+export INFERENCE_STATUS_FILE="$STATUS_FILE"
+export INFERENCE_POLICY_FILE="${INFERENCE_POLICY_FILE:-/status/idle-policy.json}"
+export LLAMA_ALIAS="$ALIAS"
+
+exec python3 /scripts/inference-proxy.py -- \
+  /app/llama-server \
   --model "$MODEL" \
   --lora "$LORA" \
   --alias "$ALIAS" \
@@ -56,6 +68,6 @@ exec /app/llama-server \
   --ubatch-size 512 \
   --reasoning-budget 0 \
   --parallel 1 \
-  --host 0.0.0.0 \
-  --port 5000 \
+  --host 127.0.0.1 \
+  --port 5001 \
   --sleep-idle-seconds "$SLEEP"

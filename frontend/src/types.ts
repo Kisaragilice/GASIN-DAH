@@ -665,8 +665,87 @@ export interface AdminInferenceRuntime {
   source?: string;
 }
 
+export interface AdminPresenceUser {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  online: boolean;
+  last_seen_at: string | null;
+  online_since: string | null;
+  seconds_since_seen: number | null;
+}
+
+export interface AdminPresence {
+  threshold_s: number;
+  total_users: number;
+  online_count: number;
+  online_users: AdminPresenceUser[];
+  users: AdminPresenceUser[];
+}
+
+export interface AdminGpuMetrics {
+  available: boolean;
+  source?: string;
+  note?: string;
+  name?: string | null;
+  pci_id?: string | null;
+  driver?: string | null;
+  vram_used_gb?: number | null;
+  vram_allocated_gb?: number | null;
+  vram_reserved_gb?: number | null;
+  vram_total_gb?: number | null;
+  vram_free_gb?: number | null;
+  vram_percent?: number | null;
+  utilization_percent?: number | null;
+  mem_utilization_percent?: number | null;
+  temperature_c?: number | null;
+  power_w?: number | null;
+  fan_rpm?: number | null;
+  torch?: string | null;
+}
+
+export interface AdminSystemProcessMetrics {
+  available: boolean;
+  note?: string;
+  pid?: number;
+  rss_mb?: number | null;
+  rss_hwm_mb?: number | null;
+  cpu_percent?: number | null;
+  threads?: number | null;
+  uptime_s?: number | null;
+}
+
+export interface AdminSystemMemoryMetrics {
+  available: boolean;
+  source?: string;
+  note?: string;
+  cpu_count?: number | null;
+  cpu_percent?: number | null;
+  load_avg?: number[] | null;
+  ram_total_gb?: number | null;
+  ram_used_gb?: number | null;
+  ram_available_gb?: number | null;
+  ram_free_gb?: number | null;
+  ram_percent?: number | null;
+  swap_total_gb?: number | null;
+  swap_used_gb?: number | null;
+  swap_percent?: number | null;
+  uptime_s?: number | null;
+  process?: AdminSystemProcessMetrics | null;
+}
+
+export interface AdminIdlePolicy {
+  available: boolean;
+  keep_loaded: boolean;
+  auto_unload: boolean;
+  idle_unload_seconds: number | null;
+  updated_at: string | null;
+}
+
 export interface AdminOverview {
   timestamp: string;
+  presence?: AdminPresence;
   server: {
     status: string;
     uptime_s: number;
@@ -711,32 +790,22 @@ export interface AdminOverview {
       max_prompt_tokens?: number | null;
       cuda?: boolean | null;
       device?: string | null;
-      gpu?: { available?: boolean; name?: string; vram_allocated_gb?: number; vram_reserved_gb?: number; vram_total_gb?: number; torch?: string; source?: string } | null;
-      system?: { available?: boolean; ram_total_gb?: number; ram_available_gb?: number; cpu_count?: number } | null;
+      is_sleeping?: boolean | null;
+      sleeping?: boolean | null;
+      model_loaded?: boolean | null;
+      model_alias?: string | null;
+      idle_policy?: AdminIdlePolicy | null;
+      gpu?: AdminGpuMetrics | null;
+      system?: AdminSystemMemoryMetrics | null;
       queue?: { active?: number; waiting?: number; concurrency?: number } | null;
       runtime?: AdminInferenceRuntime;
       error?: string;
     };
     runtime?: AdminInferenceRuntime;
     knowledge: { ready: boolean; documents?: number; provider?: string; model?: string; indexed_at?: string | null; error?: string };
-    gpu: {
-      available: boolean;
-      source?: string;
-      note?: string;
-      name?: string;
-      vram_allocated_gb?: number;
-      vram_reserved_gb?: number;
-      vram_total_gb?: number;
-      torch?: string;
-    };
-    system_memory: {
-      available: boolean;
-      source?: string;
-      note?: string;
-      ram_total_gb?: number;
-      ram_available_gb?: number;
-      cpu_count?: number;
-    };
+    idle_policy?: AdminIdlePolicy;
+    gpu: AdminGpuMetrics;
+    system_memory: AdminSystemMemoryMetrics;
   };
   queue: {
     concurrency: number;
@@ -818,6 +887,8 @@ export interface AdminOverview {
     queue_position: number | null;
     queue_kind: string | null;
     queue_label: string | null;
+    online?: boolean;
+    last_seen_at?: string | null;
   }>;
   recent_errors: AdminLogEntry[];
   recent_activity: AdminLogEntry[];
@@ -840,6 +911,8 @@ export interface AdminUser {
   quota_remaining: number | null;
   queue_active: number;
   queue_pending: number;
+  online?: boolean;
+  last_seen_at?: string | null;
 }
 
 export interface AdminLogsResponse {

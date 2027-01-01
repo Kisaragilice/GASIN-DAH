@@ -8,6 +8,7 @@ import {
 import { brandMarkup } from './components/brand.js';
 import { avatarMarkup } from './components/avatar.js';
 import { startAnalysisBar, stopAnalysisBar } from './components/analysis-bar.js';
+import { stopHeartbeat } from './state/presence.js';
 
 interface NavItem {
   route: RouteName;
@@ -318,6 +319,8 @@ function bindShellEvents(): void {
 
   qs('#logout-btn')?.addEventListener('click', () => {
     stopAnalysisBar();
+    stopHeartbeat();
+    void api.logout().catch(() => { /* tetap keluar lokal bila jaringan gagal */ });
     clearSession();
     closePopovers();
     toast('Kamu telah keluar.', 'info');

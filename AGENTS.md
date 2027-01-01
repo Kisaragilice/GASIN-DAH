@@ -1262,6 +1262,41 @@ tidak memanggil LLM asli.
   `backend/Dockerfile`: tahap build pengetahuan kini ikut menyalin
   `src/knowledge/xlsx.js` karena `project.js` mengimpor `parseNumber` dari
   sana (sebelumnya `docker compose build` gagal `ERR_MODULE_NOT_FOUND`).
+- **Iterasi 1 Jan 2027 — monitoring admin lanjutan (VRAM, resource, online)**:
+  1. **Proxy inference** `inference/inference-proxy.py` (Python stdlib):
+     service `inference` root compose kini listen port 5000 dan meneruskan ke
+     llama-server internal `127.0.0.1:5001`. `/health` diperkaya status
+     `ready`/`idle`/`loading` (tidur dibaca dari `/props.is_sleeping` karena
+     `/health` llama.cpp selalu `ok`), metrik nyata GPU/VRAM/utilisasi/suhu/
+     daya (sysfs amdgpu), CPU/RAM/swap/load host, serta RSS/CPU/thread/uptime
+     proses llama-server (`/proc`). Metrik tak tersedia → `available:false`.
+  2. **Tahan model di VRAM**: `GET/POST /admin/idle-policy` di proxy +
+     `PUT /api/admin/inference/idle-policy` (admin). `keep_loaded:true`
+     mengirim keep-alive `POST /completion` `n_predict:1` sebelum batas idle
+     (teruji mock upstream); kebijakan disimpan di volume
+     `gasin-dah-inference-status` (`/status/idle-policy.json`). Bila model
+     sedang tidur saat sakelar dinyalakan, keep-alive tidak memaksa muat ulang.
+     `POST /api/admin/inference/unload` kini dibalas proxy `409` dengan alasan
+     (llama.cpp hanya melepas lewat timer idle). Compose me-mount
+     `inference/inference-proxy.py`; `start-inference.sh` menjalankan proxy.
+  3. **Pengguna online**: `backend/src/presence.js` in-memory (TTL 60 detik);
+     `authRequired` memperbarui `last_seen`, login/register menandai online,
+     `POST /api/auth/heartbeat` (frontend tiap 15 detik saat tab terlihat,
+     `frontend/src/state/presence.ts`), `POST /api/auth/logout` menandai
+     offline. `/api/admin/overview` membawa `presence` (`total_users`,
+     `online_count`, `online_users`, `users`), `/api/admin/users` dan
+     `usage_per_user` membawa `online`/`last_seen_at`.
+  4. **Dashboard admin** `/admin`: refresh otomatis 5 detik + tombol "Muat
+     ulang" manual, kartu pengguna online/total, panel pengguna online,
+     status online/offline di samping nama pengguna, panel sumber daya ala
+     btop (CPU, RAM, GPU/VRAM, proses inference), dan sakelar "Tahan model AI
+     di VRAM" beserta penjelasan batas idle. Kegagalan toggle dikembalikan.
+  5. Test backend **262/262** (3 test baru `tests/iterasi23.test.js`); frontend
+     `npm run check` lulus; proxy diuji terhadap container inference nyata
+     (metrik terbaca, toggle policy tersimpan) dan stub upstream (keep-alive
+     menahan model tetap aktif lalu tidur setelah dimatikan); dokumentasi
+     `docs/TAHAP3.md`, `docs/INFERENCE_SERVICE.md`, `docs/API_REFERENCE.md`,
+     dan OpenAPI diperbarui.
 
 ## Prioritas Pengembangan Berikutnya
 

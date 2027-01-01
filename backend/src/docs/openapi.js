@@ -112,7 +112,15 @@ export const openapi = {
       },
     },
     '/api/auth/verify-status': { post: { tags: ['Auth'], summary: 'Verifikasi status pelajar/mahasiswa', responses: { 200: { description: 'OK' } } } },
-    '/api/auth/logout': { post: { tags: ['Auth'], summary: 'Logout (stateless)', responses: { 200: { description: 'OK' } } } },
+    '/api/auth/logout': { post: { tags: ['Auth'], summary: 'Logout (JWT stateless; menandai pengguna offline di presence)', responses: { 200: { description: 'OK' } } } },
+    '/api/auth/heartbeat': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Heartbeat presence pengguna yang sedang login',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: '{ online, last_seen_at, online_since, server_time }' }, 401: { description: 'Perlu login' } },
+      },
+    },
 
     '/api/projects': {
       get: { tags: ['Projects'], summary: 'Daftar proyek', parameters: [{ name: 'status', in: 'query', schema: { type: 'string' } }, { name: 'q', in: 'query', schema: { type: 'string' } }, { name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }], responses: { 200: { description: 'OK' } } },
@@ -767,7 +775,7 @@ export const openapi = {
     '/api/admin/overview': {
       get: {
         tags: ['Admin'],
-        summary: 'Monitoring server, model AI, mode komputasi AI (CPU/GPU), GPU/VRAM/RAM (bila tersedia), antrean, penggunaan per pengguna, log',
+        summary: 'Monitoring server, model AI, mode komputasi AI (CPU/GPU), metrik GPU/VRAM/CPU/RAM/proses inference, kebijakan tahan-VRAM, pengguna online, antrean, penggunaan per pengguna, log',
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Ringkasan monitoring' }, 401: { description: 'Perlu login' }, 403: { description: 'Hanya admin' } },
       },
@@ -775,7 +783,7 @@ export const openapi = {
     '/api/admin/users': {
       get: {
         tags: ['Admin'],
-        summary: 'Daftar pengguna + pemakaian AI (khusus admin)',
+        summary: 'Daftar pengguna + pemakaian AI + status online/offline (khusus admin)',
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Daftar pengguna' }, 403: { description: 'Hanya admin' } },
       },
@@ -811,18 +819,49 @@ export const openapi = {
         responses: { 200: { description: '{ items, total, limit, offset }' }, 403: { description: 'Hanya admin' }, 422: { description: 'Level tidak valid' } },
       },
     },
+    '/api/admin/inference/idle-policy': {
+      put: {
+        tags: ['Admin'],
+        summary: 'Atur model AI ditahan di VRAM (keep_loaded) atau dilepas otomatis saat idle',
+        description: 'Meneruskan ke `POST /admin/idle-policy` layanan inference. Saat `keep_loaded: true`, '
+          + 'proxy inference mengirim keep-alive ringan sebelum batas idle sehingga model tidak dilepas; '
+          + '`false` mengembalikan pelepasan otomatis setelah `idle_unload_seconds`. Kebijakan disimpan '
+          + 'di volume status sehingga bertahan setelah restart container.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['keep_loaded'],
+                properties: { keep_loaded: { type: 'boolean' } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: '{ available, keep_loaded, auto_unload, idle_unload_seconds, updated_at, source }' },
+          403: { description: 'Hanya admin' },
+          409: { description: 'AI_NOT_CONFIGURED' },
+          422: { description: 'VALIDATION_ERROR' },
+          502: { description: 'Inference tidak menjawab/menolak' },
+        },
+      },
+    },
     '/api/admin/inference/unload': {
       post: {
         tags: ['Admin'],
-        summary: 'Lepas model AI dari VRAM sekarang (khusus admin)',
-        description: 'Inference service juga melepas model otomatis setelah IDLE_UNLOAD_SECONDS '
-          + 'tanpa permintaan; endpoint ini untuk pelepasan segera. Kegagalan tidak pernah '
-          + 'dilaporkan sebagai sukses — `released` diambil dari jawaban service.',
+        summary: 'Lepas model AI dari VRAM sekarang (khusus admin; bergantung dukungan layanan inference)',
+        description: 'Proxy llama.cpp (`inference/inference-proxy.py`) tidak dapat melepas model seketika '
+          + '(llama.cpp hanya melepas lewat timer idle); endpoint membalas 409 dengan alasan. '
+          + 'Gunakan `PUT /api/admin/inference/idle-policy { keep_loaded: false }` lalu tunggu batas idle. '
+          + 'Kegagalan tidak pernah dilaporkan sebagai sukses.',
         security: [{ bearerAuth: [] }],
         responses: {
           200: { description: '{ released, status, idle_unload_seconds }' },
           403: { description: 'Hanya admin' },
-          409: { description: 'INFERENCE_BUSY: masih ada generasi berjalan/menunggu' },
+          409: { description: 'INFERENCE_BUSY atau alasan pelepasan manual tidak didukung' },
           502: { description: 'Inference tidak menjawab/tidak mendukung' },
         },
       },

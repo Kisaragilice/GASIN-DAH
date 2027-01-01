@@ -9,6 +9,7 @@ import { pageHeader } from '../components/ui.js';
 import { avatarMarkup } from '../components/avatar.js';
 import { syncShellUser } from '../layout.js';
 import { animatePage } from '../animations.js';
+import { stopHeartbeat } from '../state/presence.js';
 
 export async function renderSettings(container: HTMLElement, route: RouteInfo, user: User): Promise<void> {
   void route;
@@ -225,6 +226,8 @@ function bindAvatar(container: HTMLElement): void {
 
 function bindAccount(container: HTMLElement): void {
   qs('#logout', container)?.addEventListener('click', () => {
+    stopHeartbeat();
+    void api.logout().catch(() => { /* tetap keluar lokal bila jaringan gagal */ });
     api.clearSession();
     toast('Kamu telah keluar.', 'info');
     navigate('/login');

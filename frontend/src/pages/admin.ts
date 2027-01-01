@@ -11,12 +11,12 @@ import { onRouteCleanup } from '../lifecycle.js';
 /**
  * Tahap 3 — dashboard monitoring administrator.
  *
- * Semua data berasal dari `/api/admin/*` (khusus admin). Metrik GPU/RAM hanya
- * ditampilkan bila inference service benar-benar melaporkannya; selain itu
- * UI menyatakan "tidak tersedia" — tidak pernah mengarang angka.
+ * Semua data berasal dari `/api/admin/*` (khusus admin). Metrik GPU/RAM/CPU
+ * hanya ditampilkan bila inference service benar-benar melaporkannya; selain
+ * itu UI menyatakan "tidak tersedia" — tidak pernah mengarang angka.
  */
 
-const REFRESH_MS = 8000;
+const REFRESH_MS = 5000;
 
 function gb(value: unknown): string {
   const n = Number(value);
@@ -26,6 +26,12 @@ function gb(value: unknown): string {
 function mb(value: unknown): string {
   const n = Number(value);
   return Number.isFinite(n) ? `${formatNumber(n, 0)} MB` : '—';
+}
+
+function pctNumber(value: unknown): number | null {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.min(100, n));
 }
 
 function duration(seconds: unknown): string {
@@ -40,6 +46,26 @@ function duration(seconds: unknown): string {
   if (h > 0) return `${h}j ${m}m`;
   if (m > 0) return `${m}m ${s}s`;
   return `${s}s`;
+}
+
+function idleDuration(seconds: unknown): string {
+  const n = Number(seconds);
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  if (n >= 3600) return `${formatNumber(n / 3600, 1)} jam`;
+  if (n >= 60) return `${formatNumber(n / 60, n % 60 === 0 ? 0 : 1)} menit`;
+  return `${Math.floor(n)} detik`;
+}
+
+function meter(value: unknown): string {
+  const n = pctNumber(value);
+  if (n === null) return '<div class="meter large"><span style="width:0%"></span></div>';
+  const tone = n >= 90 ? 'is-danger' : n >= 70 ? 'is-warning' : '';
+  return `<div class="meter large ${tone}"><span style="width:${n.toFixed(1)}%"></span></div>`;
+}
+
+function presenceBadge(online: boolean | undefined): string {
+  return `<span class="presence-pill ${online ? 'is-online' : 'is-offline'}">
+    <span class="presence-dot" aria-hidden="true"></span>${online ? 'Online' : 'Offline'}</span>`;
 }
 
 function logList(items: AdminLogEntry[], emptyText: string): string {
@@ -57,33 +83,60 @@ function renderOverview(
   data: AdminOverview,
   users: AdminUser[],
   currentUserId: number,
+  animate = false,
 ): void {
   const gpu = data.ai.gpu;
   const sysMem = data.ai.system_memory;
+  const proc = sysMem.process;
   const inference = data.ai.inference;
   const runtime = data.ai.runtime || inference.runtime || { mode: 'unknown', label: 'Mode tidak diketahui' };
   const runtimeTone = runtime.mode === 'gpu' ? 'success' : runtime.mode === 'cpu' ? 'warning' : 'neutral';
   const runtimeMarkup = `<span class="pill tone-${runtimeTone}">${escapeHtml(runtime.label)}</span>`;
   const queue = data.queue;
   const errorsToday = data.recent_errors.length;
+  const presence = data.presence;
+  const onlineCount = presence?.online_count ?? users.filter((u) => u.online).length;
+  const totalUsers = presence?.total_users ?? users.length;
+  const onlineUsers = presence?.online_users ?? users.filter((u) => u.online).map((u) => ({
+    id: u.id, name: u.name, email: u.email, role: u.role, online: true,
+    last_seen_at: u.last_seen_at ?? null, online_since: null, seconds_since_seen: 0,
+  }));
+  const idlePolicy = data.ai.idle_policy || {
+    available: false, keep_loaded: false, auto_unload: true, idle_unload_seconds: null, updated_at: null,
+  };
+  const idleMax = idlePolicy.idle_unload_seconds ?? 300;
+  const modelStatus = inference.reachable
+    ? (inference.status === 'idle' || inference.sleeping
+      ? { label: 'Tidur (VRAM dilepas)', tone: 'warning' }
+      : inference.status === 'loading'
+        ? { label: 'Memuat model…', tone: 'info' }
+        : inference.available
+          ? { label: 'Aktif di VRAM', tone: 'success' }
+          : { label: 'Belum siap', tone: 'warning' })
+    : { label: 'Tidak terjangkau', tone: 'danger' };
+  const inferenceTone = inference.available ? (inference.sleeping ? 'warning' : 'success') : inference.reachable ? 'warning' : 'danger';
+  const inferenceLabel = inference.available
+    ? modelStatus.label
+    : inference.reachable ? 'Inference belum siap' : 'Inference tidak terjangkau';
 
-  const gpuMarkup = gpu.available
-    ? `<dl class="detail-block">
-        <div><dt>Perangkat</dt><dd>${escapeHtml(gpu.name || '—')}</dd></div>
-        <div><dt>VRAM terpakai</dt><dd>${gb(gpu.vram_allocated_gb)}</dd></div>
-        <div><dt>VRAM dicadangkan</dt><dd>${gb(gpu.vram_reserved_gb)}</dd></div>
-        <div><dt>VRAM total</dt><dd>${gb(gpu.vram_total_gb)}</dd></div>
-        <div><dt>Sumber</dt><dd>${escapeHtml(gpu.source || '—')}${gpu.torch ? ` · torch ${escapeHtml(gpu.torch)}` : ''}</dd></div>
-      </dl>`
-    : `<p class="muted small">${icon('i-info')} ${escapeHtml(gpu.note || 'Metrik GPU tidak tersedia.')} Tidak ada data GPU yang diklaim tanpa sumber nyata.</p>`;
-
-  const memMarkup = sysMem.available
-    ? `<dl class="detail-block">
-        <div><dt>RAM total</dt><dd>${gb(sysMem.ram_total_gb)}</dd></div>
-        <div><dt>RAM tersedia</dt><dd>${gb(sysMem.ram_available_gb)}</dd></div>
-        <div><dt>CPU</dt><dd>${escapeHtml(String(sysMem.cpu_count ?? '—'))} core</dd></div>
-      </dl>`
-    : `<p class="muted small">${icon('i-info')} ${escapeHtml(sysMem.note || 'Metrik RAM inference tidak tersedia.')}</p>`;
+  const usageRows = data.usage_per_user.length
+    ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Pengguna</th><th>Peran</th><th class="num">Hari ini</th><th class="num">Sisa kuota</th><th class="num">Selesai</th><th class="num">Gagal</th><th>Antrean</th><th class="num">Token (in/out)</th><th>Terakhir</th></tr></thead>
+        <tbody>${data.usage_per_user.map((row) => `<tr>
+          <td><div class="user-presence-cell"><strong>${escapeHtml(row.name)}</strong>${presenceBadge(row.online)}</div><small class="muted">${escapeHtml(row.email)}</small></td>
+          <td><span class="pill tone-${row.role === 'admin' ? 'success' : row.role === 'demo' ? 'info' : 'neutral'}">${escapeHtml(row.role)}</span></td>
+          <td class="num">${row.used_today}</td>
+          <td class="num">${row.quota_unlimited ? 'tanpa batas' : `${row.quota_remaining ?? 0}/${row.quota_limit}`}</td>
+          <td class="num">${row.completed_today}</td>
+          <td class="num">${row.failed_today}</td>
+          <td>${row.queue_active || row.queue_pending
+    ? `${row.queue_active} aktif · ${row.queue_pending} menunggu${row.queue_position ? ` (#${row.queue_position})` : ''}${row.queue_kind ? `<br><small class="muted">${escapeHtml(row.queue_kind)}${row.queue_label ? ` · ${escapeHtml(row.queue_label)}` : ''}</small>` : ''}`
+    : '—'}</td>
+          <td class="num">${row.tokens_input}/${row.tokens_output}</td>
+          <td>${row.last_request_at ? shortDate(row.last_request_at) : '—'}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>`
+    : `<p class="muted small">Belum ada pengguna.</p>`;
 
   const activeRows = queue.active_requests.length
     ? `<div class="table-wrap"><table class="data-table">
@@ -126,25 +179,6 @@ function renderOverview(
       </table></div>`
     : `<p class="muted small" style="margin-top:10px">Belum ada antrean aktif per pengguna.</p>`;
 
-  const usageRows = data.usage_per_user.length
-    ? `<div class="table-wrap"><table class="data-table">
-        <thead><tr><th>Pengguna</th><th>Peran</th><th class="num">Hari ini</th><th class="num">Sisa kuota</th><th class="num">Selesai</th><th class="num">Gagal</th><th>Antrean</th><th class="num">Token (in/out)</th><th>Terakhir</th></tr></thead>
-        <tbody>${data.usage_per_user.map((row) => `<tr>
-          <td><strong>${escapeHtml(row.name)}</strong><br><small class="muted">${escapeHtml(row.email)}</small></td>
-          <td><span class="pill tone-${row.role === 'admin' ? 'success' : row.role === 'demo' ? 'info' : 'neutral'}">${escapeHtml(row.role)}</span></td>
-          <td class="num">${row.used_today}</td>
-          <td class="num">${row.quota_unlimited ? 'tanpa batas' : `${row.quota_remaining ?? 0}/${row.quota_limit}`}</td>
-          <td class="num">${row.completed_today}</td>
-          <td class="num">${row.failed_today}</td>
-          <td>${row.queue_active || row.queue_pending
-    ? `${row.queue_active} aktif · ${row.queue_pending} menunggu${row.queue_position ? ` (#${row.queue_position})` : ''}${row.queue_kind ? `<br><small class="muted">${escapeHtml(row.queue_kind)}${row.queue_label ? ` · ${escapeHtml(row.queue_label)}` : ''}</small>` : ''}`
-    : '—'}</td>
-          <td class="num">${row.tokens_input}/${row.tokens_output}</td>
-          <td>${row.last_request_at ? shortDate(row.last_request_at) : '—'}</td>
-        </tr>`).join('')}</tbody>
-      </table></div>`
-    : `<p class="muted small">Belum ada pengguna.</p>`;
-
   const recentRows = data.recent_requests.length
     ? `<div class="table-wrap"><table class="data-table">
         <thead><tr><th>ID</th><th>Pengguna</th><th>Jenis</th><th>Status</th><th class="num">Tunggu</th><th class="num">Durasi</th><th>Waktu</th></tr></thead>
@@ -164,7 +198,8 @@ function renderOverview(
     ? `<div class="table-wrap"><table class="data-table">
         <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th class="num">AI hari ini</th><th class="num">Total AI</th><th>Antrean</th><th>Terakhir AI</th><th>Aksi</th></tr></thead>
         <tbody>${users.map((u) => `<tr>
-          <td>${escapeHtml(u.name)}${u.is_verified ? ' <span class="pill tone-success">terverifikasi</span>' : ''}</td>
+          <td><div class="user-presence-cell"><strong>${escapeHtml(u.name)}</strong>${presenceBadge(u.online)}${u.is_verified ? ' <span class="pill tone-success">terverifikasi</span>' : ''}</div>
+            ${u.last_seen_at ? `<small class="muted">terakhir terlihat ${shortDate(u.last_seen_at)}</small>` : ''}</td>
           <td>${escapeHtml(u.email)}</td>
           <td>${escapeHtml(u.role)}</td>
           <td class="num">${u.ai_requests_today}${u.quota_remaining !== null && u.quota_remaining !== undefined ? `<br><small class="muted">sisa ${u.quota_remaining}</small>` : ''}</td>
@@ -178,17 +213,99 @@ function renderOverview(
       </table></div>`
     : `<p class="muted small">Belum ada pengguna.</p>`;
 
+  const onlineMarkup = onlineUsers.length
+    ? `<div class="presence-grid">${onlineUsers.map((entry) => `<div class="presence-card">
+        <div class="user-presence-cell"><strong>${escapeHtml(entry.name)}</strong>${presenceBadge(true)}</div>
+        <span class="muted small">${escapeHtml(entry.email)}</span>
+        <div class="presence-meta"><span class="pill tone-${entry.role === 'admin' ? 'success' : entry.role === 'demo' ? 'info' : 'neutral'}">${escapeHtml(entry.role)}</span>
+          ${entry.online_since ? `<small class="muted">online sejak ${shortDate(entry.online_since)}</small>` : ''}</div>
+      </div>`).join('')}</div>`
+    : `<p class="muted small">Tidak ada pengguna yang sedang online.</p>`;
+
+  const idleDescription = idlePolicy.keep_loaded
+    ? `Aktif — model AI ditahan tetap di VRAM setelah idle. Pengguna berikutnya tidak perlu menunggu model dimuat ulang.`
+    : `${idlePolicy.idle_unload_seconds
+      ? `Otomatis — model AI dilepas dari VRAM setelah ${idleDuration(idlePolicy.idle_unload_seconds)} tanpa permintaan. Permintaan pertama sesudahnya memuat ulang model (bisa 40–60 detik).`
+      : 'Otomatis — batas idle tidak diatur oleh layanan inference.'}`;
+
+  const gpuMarkup = gpu.available
+    ? `<div class="resource-head">
+        <div><strong>GPU / VRAM</strong><small class="muted">${escapeHtml(gpu.name || 'GPU')}${gpu.driver ? ` · ${escapeHtml(gpu.driver)}` : ''}</small></div>
+        <span class="resource-value">${gb(gpu.vram_used_gb ?? gpu.vram_allocated_gb)} / ${gb(gpu.vram_total_gb)}</span>
+      </div>
+      ${meter(gpu.vram_percent ?? (Number(gpu.vram_used_gb ?? gpu.vram_allocated_gb) / Number(gpu.vram_total_gb) * 100))}
+      <dl class="resource-facts">
+        <div><dt>VRAM terpakai</dt><dd>${gb(gpu.vram_used_gb ?? gpu.vram_allocated_gb)}</dd></div>
+        <div><dt>VRAM bebas</dt><dd>${gb(gpu.vram_free_gb)}</dd></div>
+        <div><dt>Utilisasi GPU</dt><dd>${gpu.utilization_percent !== null && gpu.utilization_percent !== undefined ? `${formatNumber(Number(gpu.utilization_percent), 0)}%` : '—'}</dd></div>
+        <div><dt>Utilisasi VRAM</dt><dd>${gpu.mem_utilization_percent !== null && gpu.mem_utilization_percent !== undefined ? `${formatNumber(Number(gpu.mem_utilization_percent), 0)}%` : '—'}</dd></div>
+        <div><dt>Suhu</dt><dd>${gpu.temperature_c !== null && gpu.temperature_c !== undefined ? `${formatNumber(Number(gpu.temperature_c), 0)} °C` : '—'}</dd></div>
+        <div><dt>Daya</dt><dd>${gpu.power_w !== null && gpu.power_w !== undefined ? `${formatNumber(Number(gpu.power_w), 0)} W` : '—'}</dd></div>
+        ${gpu.fan_rpm ? `<div><dt>Kipas</dt><dd>${formatNumber(Number(gpu.fan_rpm), 0)} RPM</dd></div>` : ''}
+      </dl>`
+    : `<p class="muted small">${icon('i-info')} ${escapeHtml(gpu.note || 'Metrik GPU tidak tersedia.')} Tidak ada data GPU yang diklaim tanpa sumber nyata.</p>`;
+
+  const cpuMarkup = sysMem.available
+    ? `<div class="resource-head">
+        <div><strong>CPU host</strong><small class="muted">${escapeHtml(String(sysMem.cpu_count ?? '—'))} core · load ${(sysMem.load_avg || []).map((v) => formatNumber(Number(v), 2)).join(' / ') || '—'}</small></div>
+        <span class="resource-value">${sysMem.cpu_percent !== null && sysMem.cpu_percent !== undefined ? `${formatNumber(Number(sysMem.cpu_percent), 1)}%` : '—'}</span>
+      </div>
+      ${meter(sysMem.cpu_percent)}
+      <dl class="resource-facts">
+        <div><dt>Uptime host</dt><dd>${duration(sysMem.uptime_s)}</dd></div>
+        <div><dt>Sumber</dt><dd>${escapeHtml(sysMem.source || 'proc')}</dd></div>
+      </dl>`
+    : `<p class="muted small">${icon('i-info')} ${escapeHtml(sysMem.note || 'Metrik CPU/RAM tidak tersedia.')}</p>`;
+
+  const ramPercent = sysMem.ram_percent ?? (Number(sysMem.ram_used_gb) / Number(sysMem.ram_total_gb) * 100);
+  const ramMarkup = sysMem.available
+    ? `<div class="resource-head">
+        <div><strong>RAM host</strong><small class="muted">tersedia ${gb(sysMem.ram_available_gb)}${sysMem.ram_free_gb !== null && sysMem.ram_free_gb !== undefined ? ` · bebas ${gb(sysMem.ram_free_gb)}` : ''}</small></div>
+        <span class="resource-value">${gb(sysMem.ram_used_gb)} / ${gb(sysMem.ram_total_gb)}</span>
+      </div>
+      ${meter(ramPercent)}
+      <dl class="resource-facts">
+        <div><dt>Terpakai</dt><dd>${gb(sysMem.ram_used_gb)}</dd></div>
+        <div><dt>Tersedia</dt><dd>${gb(sysMem.ram_available_gb)}</dd></div>
+        <div><dt>Swap</dt><dd>${sysMem.swap_total_gb ? `${gb(sysMem.swap_used_gb)} / ${gb(sysMem.swap_total_gb)}` : '—'}</dd></div>
+      </dl>`
+    : `<p class="muted small">${icon('i-info')} ${escapeHtml(sysMem.note || 'Metrik RAM inference tidak tersedia.')}</p>`;
+
+  const procMarkup = sysMem.available
+    ? (proc?.available
+      ? `<div class="resource-head">
+          <div><strong>Proses inference</strong><small class="muted">PID ${escapeHtml(String(proc.pid ?? '—'))} · ${escapeHtml(String(proc.threads ?? '—'))} thread</small></div>
+          <span class="resource-value">${mb(proc.rss_mb)}</span>
+        </div>
+        <div class="meter large"><span style="width:${Math.min(100, Number(proc.cpu_percent) || 0)}%"></span></div>
+        <dl class="resource-facts">
+          <div><dt>RSS saat ini</dt><dd>${mb(proc.rss_mb)}</dd></div>
+          <div><dt>RSS puncak</dt><dd>${mb(proc.rss_hwm_mb)}</dd></div>
+          <div><dt>CPU proses</dt><dd>${proc.cpu_percent !== null && proc.cpu_percent !== undefined ? `${formatNumber(Number(proc.cpu_percent), 1)}%` : '—'}</dd></div>
+          <div><dt>Uptime proses</dt><dd>${duration(proc.uptime_s)}</dd></div>
+        </dl>`
+      : `<p class="muted small">${icon('i-info')} ${escapeHtml(proc?.note || 'Metrik proses inference tidak tersedia.')}</p>`)
+    : `<p class="muted small">${icon('i-info')} ${escapeHtml(sysMem.note || 'Metrik proses inference tidak tersedia.')}</p>`;
+
   container.innerHTML = `
+    <div class="admin-live-bar">
+      <div class="admin-live-status">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>Diperbarui ${escapeHtml(shortDate(data.timestamp))} · refresh otomatis setiap ${REFRESH_MS / 1000} detik</span>
+      </div>
+      <button class="btn btn-secondary btn-sm" type="button" data-admin-refresh>${icon('i-trending')} Muat ulang</button>
+    </div>
+
     <section class="stats-grid" data-anim>
       <div class="card stat-card">
         <div class="stat-top"><span class="stat-icon tone-info">${icon('i-bot')}</span><span class="stat-hint">antrean AI</span></div>
         <div class="stat-value">${queue.active}/${queue.concurrency} · ${queue.pending} antre</div>
-        <div class="stat-label">Aktif / kapasitas · menunggu (maks ${queue.max_pending})</div>
+        <div class="stat-label">Aktif / kapasitas · menunggu (maks ${queue.max_pending}) · ${queue.totals.completed} selesai · ${queue.totals.failed} gagal</div>
       </div>
       <div class="card stat-card">
-        <div class="stat-top"><span class="stat-icon tone-success">${icon('i-check-circle')}</span><span class="stat-hint">sesi ini</span></div>
-        <div class="stat-value">${queue.totals.completed}</div>
-        <div class="stat-label">Selesai · ${queue.totals.failed} gagal · ${queue.totals.timed_out} timeout · ${queue.totals.cancelled} dibatalkan</div>
+        <div class="stat-top"><span class="stat-icon tone-success">${icon('i-user')}</span><span class="stat-hint">pengguna</span></div>
+        <div class="stat-value">${onlineCount}/${totalUsers}</div>
+        <div class="stat-label">Sedang online / total pengguna · ${totalUsers} akun terdaftar</div>
       </div>
       <div class="card stat-card">
         <div class="stat-top"><span class="stat-icon tone-warning">${icon('i-calendar')}</span><span class="stat-hint">server</span></div>
@@ -202,26 +319,34 @@ function renderOverview(
       </div>
     </section>
 
-    <div class="split-grid">
-      <section class="card panel">
-        <div class="panel-head"><div><h2>Status server & GPU</h2><p>Diperbarui ${escapeHtml(shortDate(data.timestamp))} · polling ${REFRESH_MS / 1000} s.</p></div>
-          <span class="pill tone-${inference.available ? 'success' : inference.reachable ? 'warning' : 'danger'}">${inference.available ? 'Inference siap' : inference.reachable ? 'Inference belum siap' : 'Inference tidak terjangkau'}</span>
+    <section class="card panel idle-policy-panel">
+      <div class="panel-head">
+        <div><h2>Model AI & kebijakan VRAM</h2><p>Status model inference dan pilihan menahan model di VRAM.</p></div>
+        <span class="pill tone-${inferenceTone}">${escapeHtml(inferenceLabel)}</span>
+      </div>
+      <div class="idle-policy-layout">
+        <div class="idle-policy-control ${idlePolicy.keep_loaded ? 'is-on' : ''}">
+          <label class="idle-switch-label">
+            <input type="checkbox" id="idle-keep-toggle" ${idlePolicy.keep_loaded ? 'checked' : ''} ${idlePolicy.available ? '' : 'disabled'}>
+            <span class="idle-switch" aria-hidden="true"></span>
+            <span class="idle-switch-copy">
+              <strong>Tahan model AI di VRAM</strong>
+              <small>${escapeHtml(idleDescription)}</small>
+            </span>
+          </label>
+          <p class="muted small idle-policy-note">
+            ${idlePolicy.available
+    ? `${idlePolicy.keep_loaded
+      ? 'Saat aktif, layanan mengirim keep-alive ringan sebelum batas idle agar model tidak dilepas. Konsumsi VRAM tetap terpakai.'
+      : `Batas idle saat ini ${escapeHtml(idleDuration(idleMax))}. Waktu analisis pengguna pertama setelah model tidur akan lebih lama karena muat ulang model.`}`
+    : 'Layanan inference tidak mengirim kebijakan idle; sakelar dinonaktifkan.'}
+            ${idlePolicy.updated_at ? ` · Diubah ${escapeHtml(shortDate(idlePolicy.updated_at))}` : ''}
+          </p>
         </div>
-        <dl class="detail-block">
-          <div><dt>Server</dt><dd>${escapeHtml(data.server.platform)} · ${data.server.cpu_count} core · load ${data.server.load_avg.map((v) => v ?? '—').join(' / ')}</dd></div>
-          <div><dt>RSS proses</dt><dd>${mb(data.server.memory.process_rss_mb)} · heap ${mb(data.server.memory.heap_used_mb)} / ${mb(data.server.memory.heap_total_mb)}</dd></div>
-          <div><dt>RAM host server</dt><dd>${mb(data.server.memory.system_total_mb)} total · ${mb(data.server.memory.system_free_mb)} bebas</dd></div>
-          <div><dt>Database</dt><dd>${data.database.status === 'ok'
-    ? `${data.database.counts?.users ?? 0} pengguna · ${data.database.counts?.projects ?? 0} proyek · ${data.database.counts?.analyses ?? 0} analisis · ${data.database.counts?.ai_usage ?? 0} permintaan AI`
-    : escapeHtml(data.database.error || 'error')}</dd></div>
-        </dl>
-      </section>
-
-      <section class="card panel">
-        <div class="panel-head"><div><h2>Status model AI</h2><p>Model inference & Knowledge Engine.</p></div></div>
-        <dl class="detail-block">
+        <dl class="detail-block admin-model-facts">
           <div><dt>Model LLM</dt><dd>${escapeHtml(data.ai.model.model || '—')} · ${data.ai.model.reachable ? (data.ai.model.model_available ? 'tersedia' : 'tidak cocok') : escapeHtml(data.ai.model.error || 'tidak terjangkau')}</dd></div>
-          <div><dt>Mode komputasi AI</dt><dd>${runtimeMarkup} ${escapeHtml(runtime.mode === 'gpu' ? `layanan inference berjalan di GPU (${runtime.gpu_layers ?? '—'} layer GPU)` : runtime.mode === 'cpu' ? `layanan inference berjalan CPU-only (${runtime.threads ?? '—'} thread, tanpa GPU)` : 'status mode belum tersedia dari layanan inference')}${runtime.updated_at ? ` · ${escapeHtml(shortDate(runtime.updated_at))}` : ''}</dd></div>
+          <div><dt>Status model</dt><dd><span class="pill tone-${modelStatus.tone}">${escapeHtml(modelStatus.label)}</span>${inference.load_seconds ? ` · muat ${formatNumber(inference.load_seconds, 1)} s` : ''}${inference.loaded_at ? ` · sejak ${escapeHtml(shortDate(inference.loaded_at))}` : ''}</dd></div>
+          <div><dt>Mode komputasi AI</dt><dd>${runtimeMarkup} ${escapeHtml(runtime.mode === 'gpu' ? `layanan berjalan di GPU (${runtime.gpu_layers ?? '—'} layer GPU)` : runtime.mode === 'cpu' ? `layanan berjalan CPU-only (${runtime.threads ?? '—'} thread, tanpa GPU)` : 'status mode belum tersedia')}</dd></div>
           <div><dt>Inference</dt><dd>${escapeHtml(inference.status || (inference.reachable ? 'unknown' : 'tidak terjangkau'))}${inference.device ? ` · ${escapeHtml(inference.device)}` : ''}${inference.error ? ` · ${escapeHtml(inference.error)}` : ''}</dd></div>
           <div><dt>Aktivitas inference</dt><dd>${inference.reachable
     ? `${inference.requests ?? '—'} permintaan · ${inference.errors ?? '—'} error · antrean GPU ${inference.queue?.active ?? '—'} aktif / ${inference.queue?.waiting ?? '—'} menunggu`
@@ -231,17 +356,53 @@ function renderOverview(
     ? `${data.ai.knowledge.documents ?? 0} dokumen · ${escapeHtml(data.ai.knowledge.provider || '')} ${escapeHtml(data.ai.knowledge.model || '')}`
     : escapeHtml(data.ai.knowledge.error || 'belum siap')}</dd></div>
         </dl>
-      </section>
-    </div>
+      </div>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head">
+        <div><h2>Pemantauan sumber daya</h2><p>CPU, RAM, GPU/VRAM, dan proses inference (setara btop) — diperbarui tiap ${REFRESH_MS / 1000} detik.</p></div>
+        <span class="pill tone-${gpu.available ? 'success' : 'neutral'}">${gpu.available ? 'Metrik GPU aktif' : 'GPU tidak terbaca'}</span>
+      </div>
+      <div class="resource-grid">
+        <div class="resource-card">${cpuMarkup}</div>
+        <div class="resource-card">${ramMarkup}</div>
+        <div class="resource-card">${gpuMarkup}</div>
+        <div class="resource-card">${procMarkup}</div>
+      </div>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head">
+        <div><h2>Pengguna online</h2><p>Aktif dalam ${presence?.threshold_s ?? 60} detik terakhir · heartbeat frontend tiap 15 detik.</p></div>
+        <span class="pill tone-${onlineCount ? 'success' : 'neutral'}">${onlineCount} / ${totalUsers} online</span>
+      </div>
+      ${onlineMarkup}
+    </section>
 
     <div class="split-grid">
       <section class="card panel">
-        <div class="panel-head"><div><h2>VRAM GPU</h2><p>${gpu.available ? 'Dilaporkan layanan AI.' : `Mode AI: ${runtime.label}`}</p></div></div>
-        ${gpuMarkup}
+        <div class="panel-head"><div><h2>Status server</h2><p>Diperbarui ${escapeHtml(shortDate(data.timestamp))} · polling ${REFRESH_MS / 1000} s.</p></div>
+          <span class="pill tone-${inference.available ? 'success' : inference.reachable ? 'warning' : 'danger'}">${inference.available ? 'Inference siap' : inference.reachable ? 'Inference belum siap' : 'Inference tidak terjangkau'}</span>
+        </div>
+        <dl class="detail-block">
+          <div><dt>Server</dt><dd>${escapeHtml(data.server.platform)} · ${data.server.cpu_count} core · load ${data.server.load_avg.map((v) => v ?? '—').join(' / ')}</dd></div>
+          <div><dt>RSS proses backend</dt><dd>${mb(data.server.memory.process_rss_mb)} · heap ${mb(data.server.memory.heap_used_mb)} / ${mb(data.server.memory.heap_total_mb)}</dd></div>
+          <div><dt>RAM host backend</dt><dd>${mb(data.server.memory.system_total_mb)} total · ${mb(data.server.memory.system_free_mb)} bebas</dd></div>
+          <div><dt>Database</dt><dd>${data.database.status === 'ok'
+    ? `${data.database.counts?.users ?? 0} pengguna · ${data.database.counts?.projects ?? 0} proyek · ${data.database.counts?.analyses ?? 0} analisis · ${data.database.counts?.ai_usage ?? 0} permintaan AI`
+    : escapeHtml(data.database.error || 'error')}</dd></div>
+        </dl>
       </section>
+
       <section class="card panel">
-        <div class="panel-head"><div><h2>RAM proses inference</h2><p>${sysMem.available ? 'Dilaporkan layanan AI.' : 'Tidak tersedia.'}</p></div></div>
-        ${memMarkup}
+        <div class="panel-head"><div><h2>Ringkasan pengguna</h2><p>Total akun, sesi online, dan peran.</p></div></div>
+        <dl class="detail-block">
+          <div><dt>Total pengguna</dt><dd>${totalUsers} akun</dd></div>
+          <div><dt>Sedang online</dt><dd>${onlineCount} pengguna login aktif</dd></div>
+          <div><dt>Offline</dt><dd>${Math.max(0, totalUsers - onlineCount)} pengguna</dd></div>
+          <div><dt>Ambang online</dt><dd>${presence?.threshold_s ?? 60} detik sejak aktivitas terakhir</dd></div>
+        </dl>
       </section>
     </div>
 
@@ -262,7 +423,7 @@ function renderOverview(
     </section>
 
     <section class="card panel">
-      <div class="panel-head"><div><h2>Daftar pengguna</h2><p>Termasuk akun demo & admin. Hapus akun akan menghapus proyek, analisis, dan berkasnya secara permanen.</p></div></div>
+      <div class="panel-head"><div><h2>Daftar pengguna</h2><p>Status online/offline di samping nama. Hapus akun akan menghapus proyek, analisis, dan berkasnya secara permanen.</p></div></div>
       ${userRows}
     </section>
 
@@ -281,7 +442,7 @@ function renderOverview(
         ${logList(data.recent_activity, 'Belum ada aktivitas tercatat.')}
       </section>
     </div>`;
-  animatePage(container);
+  if (animate) animatePage(container);
 }
 
 function openDeleteUserDialog(id: number, name: string, email: string, onDeleted: () => void): void {
@@ -333,51 +494,75 @@ export async function renderAdmin(container: HTMLElement, _route: RouteInfo, use
   container.innerHTML = `${pageHeader({
     eyebrow: 'Administrator',
     title: 'Monitoring Admin',
-    subtitle: 'Status server, inference/GPU, antrean AI, penggunaan per pengguna, dan log sistem.',
+    subtitle: 'Status server, inference/GPU, antrean AI, pengguna online, penggunaan per pengguna, dan log sistem.',
     actions: '<a class="btn btn-secondary" href="/agents">Agen AI</a>',
   })}
     <div id="admin-body">${skeleton(4)}</div>`;
 
   const body = qs<HTMLElement>('#admin-body', container)!;
   let disposed = false;
-  let timer: number | null = null;
-  const release = onRouteCleanup(() => {
-    disposed = true;
-    if (timer) { window.clearTimeout(timer); timer = null; }
-  });
+  let hasRendered = false;
+  let loading = false;
+  let idleBusy = false;
 
-  async function load(): Promise<void> {
-    if (disposed) return;
+  async function load({ manual = false } = {}): Promise<void> {
+    if (disposed || loading || idleBusy) return;
+    loading = true;
     try {
       const [overview, users] = await Promise.all([api.adminOverview(), api.adminUsers()]);
       if (disposed) return;
-      renderOverview(body, overview, users, user.id);
-      qs('[data-admin-refresh]', body)?.addEventListener('click', () => { void load(); });
+      const shouldAnimate = !hasRendered;
+      renderOverview(body, overview, users, user.id, shouldAnimate);
+      hasRendered = true;
+      body.querySelectorAll<HTMLButtonElement>('[data-admin-refresh]').forEach((button) => {
+        button.addEventListener('click', () => { void load({ manual: true }); });
+      });
+      const toggle = qs<HTMLInputElement>('#idle-keep-toggle', body);
+      toggle?.addEventListener('change', () => {
+        const next = toggle.checked;
+        idleBusy = true;
+        toggle.disabled = true;
+        void api.adminSetIdlePolicy(next)
+          .then(() => {
+            toast(next
+              ? 'Model AI ditahan di VRAM; tidak akan dilepas saat idle.'
+              : 'Pelepasan model otomatis saat idle diaktifkan.', 'success');
+          })
+          .catch((error) => {
+            toggle.checked = !next;
+            toast(error instanceof Error ? error.message : 'Gagal mengubah kebijakan VRAM.', 'error');
+          })
+          .finally(() => {
+            idleBusy = false;
+            void load();
+          });
+      });
       body.querySelectorAll<HTMLButtonElement>('[data-admin-delete-user]').forEach((button) => {
         button.addEventListener('click', () => {
           const id = Number(button.dataset.adminDeleteUser);
           const email = button.dataset.userEmail || '';
           const name = button.dataset.userName || email;
-          openDeleteUserDialog(id, name, email, () => { void load(); });
+          openDeleteUserDialog(id, name, email, () => { void load({ manual: true }); });
         });
       });
     } catch (error) {
       if (disposed) return;
       const message = error instanceof Error ? error.message : 'Gagal memuat monitoring.';
-      body.innerHTML = errorState(message);
-      toast(message, 'error');
+      if (!hasRendered) {
+        body.innerHTML = errorState(message);
+      } else if (manual) {
+        toast(message, 'error');
+      }
+    } finally {
+      loading = false;
     }
   }
 
-  function schedule(): void {
-    if (disposed) return;
-    timer = window.setTimeout(async () => {
-      await load();
-      schedule();
-    }, REFRESH_MS);
-  }
+  const timer = window.setInterval(() => { void load(); }, REFRESH_MS);
+  onRouteCleanup(() => {
+    disposed = true;
+    window.clearInterval(timer);
+  });
 
   await load();
-  schedule();
-  onRouteCleanup(() => { release(); });
 }

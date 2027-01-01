@@ -10,6 +10,7 @@ import { ApiError, ok, validate, wrap } from '../http.js';
 import { authRequired, publicUser, signToken } from '../middleware/auth.js';
 import { config } from '../config.js';
 import { logSystem } from '../logger.js';
+import { clearPresence, presenceState, touchPresence } from '../presence.js';
 
 const AVATAR_DIR = path.join(config.uploadDir, 'avatars');
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
@@ -121,6 +122,7 @@ router.post('/register', wrap(async (req, res) => {
   );
 
   const user = getDb().prepare('SELECT * FROM users WHERE id = ?').get(result.lastInsertRowid);
+  touchPresence(user.id);
   return ok(res, { user: publicUser(user), token: signToken(user) }, 'Registrasi berhasil', 201);
 }));
 
@@ -136,7 +138,18 @@ router.post('/login', wrap(async (req, res) => {
     getDb().prepare(`UPDATE users SET role = 'admin' WHERE id = ?`).run(user.id);
     user = getDb().prepare('SELECT * FROM users WHERE id = ?').get(user.id);
   }
+  touchPresence(user.id);
   return ok(res, { user: publicUser(user), token: signToken(user) }, 'Login berhasil');
+}));
+
+// Heartbeat presence dari frontend yang sedang login. Request ini juga
+// melewati authRequired sehingga otomatis memperbarui cap waktu online.
+router.post('/heartbeat', authRequired, wrap(async (req, res) => {
+  touchPresence(req.user.id);
+  return ok(res, {
+    ...presenceState(req.user.id),
+    server_time: new Date().toISOString(),
+  }, 'Presence diperbarui');
 }));
 
 router.get('/me', authRequired, wrap(async (req, res) => {
@@ -229,7 +242,8 @@ router.post('/verify-status', authRequired, wrap(async (req, res) => {
 }));
 
 router.post('/logout', authRequired, wrap(async (req, res) => {
-  // JWT stateless: klien menghapus token. Endpoint disediakan untuk kontrak API.
+  // JWT stateless: klien menghapus token. Presence langsung ditandai offline.
+  clearPresence(req.user.id);
   return ok(res, null, 'Logout berhasil');
 }));
 

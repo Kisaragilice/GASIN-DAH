@@ -1,6 +1,7 @@
 import { API_BASE, ORCHESTRATOR_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from './config.js';
 import { clearSession, getToken, getUser, setSession, setUser } from './state/session.js';
 import type {
+  AdminIdlePolicy,
   AdminLogsResponse,
   AdminOverview,
   AdminUser,
@@ -144,6 +145,11 @@ export const api = {
   register: (payload: Record<string, unknown>) =>
     request<LoginResult>('/auth/register', { method: 'POST', body: payload, auth: false }),
   me: () => request<User>('/auth/me'),
+  logout: () => request<null>('/auth/logout', { method: 'POST' }),
+  heartbeat: () => request<{ online: boolean; last_seen_at: string | null; online_since?: string | null; server_time: string }>(
+    '/auth/heartbeat',
+    { method: 'POST' },
+  ),
   updateProfile: (payload: Partial<User>) => request<User>('/auth/profile', { method: 'PUT', body: payload }),
   changePassword: (payload: { current_password: string; new_password: string; confirm_password: string }) =>
     request<null>('/auth/password', { method: 'POST', body: payload }),
@@ -230,6 +236,10 @@ export const api = {
   aiUsage: () => request<AiUsageResponse>('/ai/usage'),
   adminOverview: () => request<AdminOverview>('/admin/overview'),
   adminUsers: () => request<AdminUser[]>('/admin/users'),
+  adminSetIdlePolicy: (keepLoaded: boolean) => request<AdminIdlePolicy>('/admin/inference/idle-policy', {
+    method: 'PUT',
+    body: { keep_loaded: keepLoaded },
+  }),
   adminDeleteUser: (id: number) => request<{ id: number; email: string; deleted_projects: number; deleted_files: number }>(
     `/admin/users/${id}`,
     { method: 'DELETE' },

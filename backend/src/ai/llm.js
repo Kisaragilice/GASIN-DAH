@@ -175,15 +175,17 @@ export class LLMClient {
       if (!body) {
         return { reachable: false, available: false, error: `Health inference HTTP ${response.status}` };
       }
+      const sleeping = body.is_sleeping === true || body.status === 'idle' || body.status === 'sleeping';
       return {
         reachable: true,
         // `idle` = service sehat, model sengaja dilepas dari VRAM setelah tidak
         // dipakai. Permintaan berikutnya memicu muat ulang otomatis, jadi ini
         // tetap "tersedia" (bukan mati) dan wajib dibedakan di UI.
-        available: body.status === 'ready' || body.status === 'idle' || body.status === 'ok',
+        available: body.status === 'ready' || body.status === 'ok' || body.status === 'idle' || body.status === 'loading' || sleeping,
         runtime,
-        status: body.status ?? 'unknown',
+        status: sleeping ? 'idle' : (body.status ?? 'unknown'),
         model: body.model ?? null,
+        model_alias: body.model_alias ?? null,
         loaded_at: body.loaded_at ?? null,
         load_seconds: body.load_seconds ?? null,
         requests: body.requests ?? null,
@@ -197,7 +199,10 @@ export class LLMClient {
         system: body.system ?? null,
         queue: body.queue ?? null,
         idle: body.idle ?? null,
-        sleeping: body.status === 'idle',
+        is_sleeping: sleeping,
+        sleeping,
+        idle_policy: body.idle_policy ?? null,
+        model_loaded: body.model_loaded ?? null,
       };
     } catch (error) {
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
@@ -206,6 +211,65 @@ export class LLMClient {
         available: false,
         error: timedOut ? 'Health inference timeout' : error.message,
       };
+    }
+  }
+
+  /**
+   * Kebijakan idle-unload model AI (ditahan di VRAM atau dilepas otomatis).
+   * Endpoint `/admin/idle-policy` disediakan proxy layanan inference.
+   */
+  async inferenceIdlePolicy({ timeoutMs = 3000 } = {}) {
+    if (!this.configured) throw new LLMError('AI_BASE_URL / AI_MODEL belum dikonfigurasi');
+    try {
+      const response = await fetch(`${this.inferenceBase()}/admin/idle-policy`, {
+        headers: this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {},
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body) {
+        throw new LLMError(
+          body?.reason || body?.error || `Layanan inference menolak permintaan kebijakan idle (HTTP ${response.status})`,
+          { status: response.status || 502, code: 'INFERENCE_POLICY_ERROR', body },
+        );
+      }
+      return body;
+    } catch (error) {
+      if (error instanceof LLMError) throw error;
+      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      throw new LLMError(
+        timedOut ? 'Layanan inference tidak merespons (timeout)' : `Gagal menghubungi layanan inference: ${error.message}`,
+        { cause: error, status: 502, code: timedOut ? 'AI_TIMEOUT' : 'INFERENCE_UNREACHABLE' },
+      );
+    }
+  }
+
+  async setInferenceIdlePolicy(keepLoaded, { timeoutMs = 5000 } = {}) {
+    if (!this.configured) throw new LLMError('AI_BASE_URL / AI_MODEL belum dikonfigurasi');
+    try {
+      const response = await fetch(`${this.inferenceBase()}/admin/idle-policy`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+        },
+        body: JSON.stringify({ keep_loaded: Boolean(keepLoaded) }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body) {
+        throw new LLMError(
+          body?.reason || body?.error || `Layanan inference menolak perubahan kebijakan idle (HTTP ${response.status})`,
+          { status: response.status || 502, code: 'INFERENCE_POLICY_ERROR', body },
+        );
+      }
+      return body;
+    } catch (error) {
+      if (error instanceof LLMError) throw error;
+      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      throw new LLMError(
+        timedOut ? 'Layanan inference tidak merespons (timeout)' : `Gagal menghubungi layanan inference: ${error.message}`,
+        { cause: error, status: 502, code: timedOut ? 'AI_TIMEOUT' : 'INFERENCE_UNREACHABLE' },
+      );
     }
   }
 
